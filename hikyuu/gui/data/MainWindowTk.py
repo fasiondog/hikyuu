@@ -9,7 +9,7 @@ from tkinter import ttk
 
 from hikyuu.gui.data.tk_widgets import (
     CheckBox, ComboBox, DateEdit, GroupBox, Label, Line, LineEdit, ProgressBar, PushButton,
-    RadioButton, RichTextLabel, SpinBox, TabWidget, TextEdit, TimeEdit)
+    RadioButton, RichTextLabel, ScrollArea, SpinBox, TabWidget, TextEdit, TimeEdit)
 from hikyuu.gui.i18n import tr
 
 _COLLECT_NOTES = (
@@ -386,8 +386,11 @@ class Ui_MainWindow:
         page.columnconfigure(0, weight=1)
         page.rowconfigure(0, weight=1)
 
-        group = self._group(page, '预加载设置')
-        group.grid(row=0, column=0, sticky='nsew')
+        scroll = ScrollArea(page)
+        scroll.grid(row=0, column=0, sticky='nsew')
+
+        group = self._group(scroll.body, '预加载设置')
+        group.pack(fill='both', expand=True)
         group.columnconfigure(0, weight=1)
         group.columnconfigure(2, weight=1)
 
@@ -416,8 +419,10 @@ class Ui_MainWindow:
         last_row = 5 + len(_PRELOAD_ITEMS)
         self.label_59 = self._label(group, '0 - 表示不限制')
         self.label_59.grid(row=last_row, column=0, columnspan=3, sticky='w', pady=(4, 0))
-        self.save_pushButton = self._button(group, '保存设置')
-        self.save_pushButton.grid(row=last_row + 1, column=2, sticky='e', pady=(6, 0))
+
+        # 保存按钮固定在页面底部，配置项较多时始终可见
+        self.save_pushButton = self._button(page, '保存设置')
+        self.save_pushButton.grid(row=1, column=0, sticky='e', pady=(6, 0))
 
     def _build_collect_page(self):
         page = self._page('行情采集服务')

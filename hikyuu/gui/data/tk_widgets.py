@@ -469,6 +469,57 @@ class TimeEdit(ttk.Frame):
         self._ms.configure(state=state)
 
 
+class ScrollArea(ttk.Frame):
+    """竖向滚动容器：内容放入 body，超出可视高度时显示滚动条，支持鼠标滚轮。"""
+
+    def __init__(self, master, **kw):
+        super().__init__(master, **kw)
+        background = ttk.Style().lookup('TFrame', 'background') or master.winfo_toplevel().cget('background')
+        self._canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, background=background,
+                                 yscrollincrement=20)
+        self._scroll = ttk.Scrollbar(self, orient='vertical', command=self._canvas.yview)
+        self._canvas.configure(yscrollcommand=self._scroll.set)
+        self._canvas.grid(row=0, column=0, sticky='nsew')
+        self._scroll.grid(row=0, column=1, sticky='ns')
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.body = ttk.Frame(self._canvas)
+        self._window = self._canvas.create_window((0, 0), window=self.body, anchor='nw')
+        self.body.bind('<Configure>', self._sync)
+        self._canvas.bind('<Configure>', self._sync)
+        self._scrollbar_visible = True
+        self._canvas.bind_all('<MouseWheel>', self._on_mouse_wheel, add='+')
+        self._canvas.bind_all('<Button-4>', self._on_mouse_wheel, add='+')
+        self._canvas.bind_all('<Button-5>', self._on_mouse_wheel, add='+')
+
+    def _sync(self, _event=None):
+        width = max(self._canvas.winfo_width(), self.body.winfo_reqwidth())
+        self._canvas.itemconfigure(self._window, width=width)
+        self._canvas.configure(scrollregion=self._canvas.bbox('all'))
+        need = self.body.winfo_reqheight() > self._canvas.winfo_height()
+        if need != self._scrollbar_visible:
+            self._scrollbar_visible = need
+            if need:
+                self._scroll.grid()
+            else:
+                self._scroll.grid_remove()
+
+    def _on_mouse_wheel(self, event):
+        # 仅滚动鼠标所在的滚动区域，避免影响其他可滚动控件
+        widget = self.winfo_containing(self.winfo_pointerx(), self.winfo_pointery())
+        while widget is not None and widget != self:
+            widget = getattr(widget, 'master', None)
+        if widget is None:
+            return
+        if event.num == 4:
+            step = -1
+        elif event.num == 5:
+            step = 1
+        else:
+            step = -3 if event.delta > 0 else 3
+        self._canvas.yview_scroll(step, 'units')
+
+
 class TabWidget(ttk.Notebook):
     def addTab(self, frame, title):
         self.add(frame, text=title)
