@@ -38,7 +38,7 @@ from hikyuu.gui.data.ImportHistoryFinanceTask import ImportHistoryFinanceTask
 from hikyuu.gui.data.ImportBlockInfoTask import ImportBlockInfoTask
 from hikyuu.gui.data.ImportZhBond10Task import ImportZhBond10Task
 from pytdx.hq import TdxHq_API
-from hikyuu.data.common_pytdx import search_best_tdx
+from hikyuu.data.common_pytdx import search_best_tdx, apply_pytdx_setup_cmd3
 
 from hikyuu.data.common import *
 from hikyuu.data.common_sqlite3 import import_new_holidays as sqlite_import_new_holidays
@@ -139,10 +139,10 @@ class UsePytdxImportToH5Thread(HkuThread):
         use_hosts = []
         for i in range(use_tdx_number):
             for j in range(split):
-                use_hosts.append((self.hosts[i][2], self.hosts[i][3]))
+                use_hosts.append((self.hosts[i][2], self.hosts[i][3], self.hosts[i][4]))
         if len(use_hosts) < task_count:
             for i in range(task_count - len(use_hosts)):
-                use_hosts.insert(0, (self.hosts[0][2], self.hosts[0][3]))
+                use_hosts.insert(0, (self.hosts[0][2], self.hosts[0][3], self.hosts[0][4]))
         # for i in range(len(use_hosts)):
         #     print(i, use_hosts[i])
 
@@ -159,7 +159,8 @@ class UsePytdxImportToH5Thread(HkuThread):
                         '5MIN', self.quotations, use_hosts[cur_host][0],
                         use_hosts[cur_host][1], dest_dir,
                         start_date.year * 100000000 +
-                        start_date.month * 1000000 + start_date.day * 10000))
+                        start_date.month * 1000000 + start_date.day * 10000,
+                        use_hosts[cur_host][2]))
                 cur_host += 1
 
         if self.config.getboolean('ktype', 'day', fallback=False):
@@ -172,7 +173,8 @@ class UsePytdxImportToH5Thread(HkuThread):
                         self.quotations, use_hosts[cur_host][0],
                         use_hosts[cur_host][1], dest_dir,
                         start_date.year * 100000000 +
-                        start_date.month * 1000000 + start_date.day * 10000))
+                        start_date.month * 1000000 + start_date.day * 10000,
+                        use_hosts[cur_host][2]))
                 cur_host += 1
 
         if self.config.getboolean('ktype', 'trans', fallback=False):
@@ -186,7 +188,7 @@ class UsePytdxImportToH5Thread(HkuThread):
                                          self.config, market, self.quotations,
                                          use_hosts[cur_host][0],
                                          use_hosts[cur_host][1], dest_dir,
-                                         trans_max_days))
+                                         trans_max_days, use_hosts[cur_host][2]))
                 cur_host += 1
 
         if self.config.getboolean('ktype', 'min', fallback=False):
@@ -199,7 +201,8 @@ class UsePytdxImportToH5Thread(HkuThread):
                         '1MIN', self.quotations, use_hosts[cur_host][0],
                         use_hosts[cur_host][1], dest_dir,
                         start_date.year * 100000000 +
-                        start_date.month * 1000000 + start_date.day * 10000))
+                        start_date.month * 1000000 + start_date.day * 10000,
+                        use_hosts[cur_host][2]))
                 cur_host += 1
 
         if self.config.getboolean('ktype', 'time', fallback=False):
@@ -214,7 +217,7 @@ class UsePytdxImportToH5Thread(HkuThread):
                                         self.quotations,
                                         use_hosts[cur_host][0],
                                         use_hosts[cur_host][1], dest_dir,
-                                        time_max_days))
+                                        time_max_days, use_hosts[cur_host][2]))
                 cur_host += 1
 
         if self.config.getboolean('weight', 'enable', fallback=False):
@@ -222,12 +225,12 @@ class UsePytdxImportToH5Thread(HkuThread):
                 self.tasks.append(
                     ImportWeightToSqliteTask(self.log_queue, self.queue,
                                              self.config, dest_dir, market, 'weight', use_hosts[cur_host][0],
-                                             use_hosts[cur_host][1]))
+                                             use_hosts[cur_host][1], use_hosts[cur_host][2]))
                 cur_host += 1
                 self.tasks.append(
                     ImportWeightToSqliteTask(self.log_queue, self.queue,
                                              self.config, dest_dir, market, 'finance', use_hosts[cur_host][0],
-                                             use_hosts[cur_host][1]))
+                                             use_hosts[cur_host][1], use_hosts[cur_host][2]))
                 cur_host += 1
 
     def run(self):
@@ -290,6 +293,7 @@ class UsePytdxImportToH5Thread(HkuThread):
 
         create_database(connect)
 
+        apply_pytdx_setup_cmd3(self.hosts[0][4])
         pytdx_api = TdxHq_API()
         hku_check(pytdx_api.connect(self.hosts[0][2], self.hosts[0][3]),
                   "failed connect pytdx {}:{}", self.hosts[0][2],

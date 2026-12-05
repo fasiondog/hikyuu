@@ -26,6 +26,7 @@ import logging
 import sqlite3
 import mysql.connector
 from pytdx.hq import TdxHq_API
+from hikyuu.data.common_pytdx import apply_pytdx_setup_cmd3
 from hikyuu.data.pytdx_to_h5 import import_data as h5_import_data
 from hikyuu.data.pytdx_to_mysql import import_data as mysql_import_data
 from hikyuu.data.pytdx_to_clickhouse import import_data as clickhouse_import_data
@@ -43,7 +44,8 @@ class ProgressBar:
 
 
 class ImportPytdxToH5:
-    def __init__(self, log_queue, queue, config, market, ktype, quotations, ip, port, dest_dir, start_datetime):
+    def __init__(self, log_queue, queue, config, market, ktype, quotations, ip, port, dest_dir, start_datetime,
+                 setup_cmd3_version='std'):
         self.logger = logging.getLogger(self.__class__.__name__)
         self.task_name = 'IMPORT_KDATA'
         self.queue = queue
@@ -56,6 +58,7 @@ class ImportPytdxToH5:
         self.port = port
         self.dest_dir = dest_dir
         self.startDatetime = start_datetime
+        self.setup_cmd3_version = setup_cmd3_version
         self.status = "no run"
 
     @hku_catch(trace=True)
@@ -95,6 +98,7 @@ class ImportPytdxToH5:
             progress = ProgressBar(self)
             api = TdxHq_API()
             hku_info("导入 {} {} 数据 from {}", self.market, self.ktype, self.ip)
+            apply_pytdx_setup_cmd3(self.setup_cmd3_version)
             hku_check(api.connect(self.ip, self.port), "failed connect pytdx: {}:{}", self.ip, self.port)
             count = import_data(
                 connect, self.market, self.ktype, self.quotations, api, self.dest_dir, self.startDatetime, progress

@@ -210,7 +210,7 @@ class TestTdxImport(unittest.TestCase):
                 self.send_message(['THREAD', 'FINISHED'])
 
         # 配置mock, 模拟 search_best_tdx 返回符合其真实数据结构的虚拟服务器地址
-        mock_search.return_value = [(True, 0.0, '127.0.0.1', 7709)]
+        mock_search.return_value = [(True, 0.0, '127.0.0.1', 7709, 'std')]
 
         # 配置mock, 模拟 TdxHq_API 的行为
         mock_api_instance = MagicMock()
@@ -259,7 +259,7 @@ class TestTdxImport(unittest.TestCase):
                 self.send_message(['THREAD', 'FINISHED'])
 
         # 配置mock, 模拟 search_best_tdx 返回符合其真实数据结构的虚拟服务器地址
-        mock_search.return_value = [(True, 0.0, '127.0.0.1', 7709)]
+        mock_search.return_value = [(True, 0.0, '127.0.0.1', 7709, 'std')]
 
         # 配置mock, 模拟 TdxHq_API 的行为
         mock_api_instance = MagicMock()

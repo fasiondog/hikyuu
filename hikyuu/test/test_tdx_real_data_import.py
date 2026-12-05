@@ -206,7 +206,7 @@ class TestTdxRealDataImport(unittest.TestCase):
                         task()
                 self.send_message(['THREAD', 'FINISHED'])
 
-        mock_search.return_value = [(True, 0.0, '127.0.0.1', 7709)]
+        mock_search.return_value = [(True, 0.0, '127.0.0.1', 7709, 'std')]
         mock_api_instance = MagicMock()
         mock_api_instance.connect.return_value = True
         mock_api.return_value = mock_api_instance

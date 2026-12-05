@@ -32,7 +32,7 @@ import clickhouse_connect
 
 from pytdx.hq import TdxHq_API
 from hikyuu.data.common import MARKET, g_market_list
-from hikyuu.data.common_pytdx import search_best_tdx
+from hikyuu.data.common_pytdx import search_best_tdx, apply_pytdx_setup_cmd3
 from hikyuu.data.weight_to_sqlite import qianlong_import_weight
 from hikyuu.data.pytdx_weight_to_sqlite import pytdx_import_weight_to_sqlite
 from hikyuu.data.pytdx_weight_to_mysql import pytdx_import_weight_to_mysql
@@ -45,7 +45,7 @@ from hikyuu.util.check import hku_catch, hku_check
 
 
 class ImportWeightToSqliteTask:
-    def __init__(self, log_queue, queue, config, dest_dir, market, cmd, host, port):
+    def __init__(self, log_queue, queue, config, dest_dir, market, cmd, host, port, setup_cmd3_version='std'):
         self.logger = logging.getLogger(self.__class__.__name__)
         self.log_queue = log_queue
         self.queue = queue
@@ -57,6 +57,7 @@ class ImportWeightToSqliteTask:
         self.cmd = cmd  # "weight" | "finance"
         self.host = host
         self.port = port
+        self.setup_cmd3_version = setup_cmd3_version
 
     @hku_catch(trace=True)
     def __call__(self):
@@ -102,6 +103,7 @@ class ImportWeightToSqliteTask:
 
         try:
             api = TdxHq_API()
+            apply_pytdx_setup_cmd3(self.setup_cmd3_version)
             hku_check(api.connect(self.host, self.port), "failed connect pytdx {}:{}!", self.host, self.port)
 
             if self.cmd == 'weight':

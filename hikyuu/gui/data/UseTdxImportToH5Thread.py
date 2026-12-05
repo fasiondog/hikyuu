@@ -37,7 +37,7 @@ from hikyuu.gui.data.ImportHistoryFinanceTask import ImportHistoryFinanceTask
 from hikyuu.gui.data.ImportBlockInfoTask import ImportBlockInfoTask
 from hikyuu.gui.data.ImportZhBond10Task import ImportZhBond10Task
 from pytdx.hq import TdxHq_API
-from hikyuu.data.common_pytdx import search_best_tdx
+from hikyuu.data.common_pytdx import search_best_tdx, apply_pytdx_setup_cmd3
 
 from hikyuu.data.common import *
 from hikyuu.data.common_sqlite3 import import_new_holidays as sqlite_import_new_holidays
@@ -151,14 +151,14 @@ class UseTdxImportToH5Thread(HkuThread):
                 self.tasks.append(
                     ImportWeightToSqliteTask(self.log_queue, self.queue,
                                              self.config, dest_dir, market, 'weight', self.hosts[cur_host][2],
-                                             self.hosts[cur_host][3]))
+                                             self.hosts[cur_host][3], self.hosts[cur_host][4]))
                 cur_host += 1
                 if cur_host >= len(self.hosts):
                     cur_host = 0
                 self.tasks.append(
                     ImportWeightToSqliteTask(self.log_queue, self.queue,
                                              self.config, dest_dir, market, 'finance', self.hosts[cur_host][2],
-                                             self.hosts[cur_host][3]))
+                                             self.hosts[cur_host][3], self.hosts[cur_host][4]))
                 cur_host += 1
                 if cur_host >= len(self.hosts):
                     cur_host = 0
@@ -256,6 +256,7 @@ class UseTdxImportToH5Thread(HkuThread):
 
         create_database(connect)
 
+        apply_pytdx_setup_cmd3(self.hosts[0][4])
         pytdx_api = TdxHq_API()
         hku_check(pytdx_api.connect(self.hosts[0][2], self.hosts[0][3]),
                   "failed connect pytdx {}:{}", self.hosts[0][2],
