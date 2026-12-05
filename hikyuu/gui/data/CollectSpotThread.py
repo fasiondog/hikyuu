@@ -3,18 +3,15 @@
 # cp936
 
 import logging
-import time
-import datetime
-from math import ceil
-from PySide6.QtCore import QThread, QWaitCondition, QMutex
 
+from hikyuu.gui.threads import HkuThread
 from hikyuu.util import *
 from hikyuu.gui.spot_server import collect, release_nng_senders
 
 
-class CollectSpotThread(QThread):
+class CollectSpotThread(HkuThread):
     def __init__(self, config, hku_config_file):
-        super(self.__class__, self).__init__()
+        super().__init__()
         self.working = True
         self._config = config
         self.hku_config_file = hku_config_file
@@ -28,16 +25,22 @@ class CollectSpotThread(QThread):
         self._source = config.get('collect', 'source', fallback='qq')
 
     def __del__(self):
+        try:
+            release_nng_senders()
+            hku_info("Quit CollectSpotThread")
+        except Exception:
+            pass
+
+    def _on_terminate(self):
         release_nng_senders()
-        hku_info("Quit CollectSpotThread")
 
     @hku_catch(trace=True)
     def run(self):
         self.logger.info("current data source: {}".format(self._source))
         collect(self._quotation_server, self._use_zhima_proxy, self._source, self._interval,
                 '{}-{}'.format(self._phase1_start_time,
-                               self._phase1_end_time), '{}-{}'.format(self._phase2_start_time, self._phase2_end_time), True
-                )
+                               self._phase1_end_time), '{}-{}'.format(self._phase2_start_time, self._phase2_end_time),
+                True, stop_event=self._stop_event)
 
 
 class_logger(CollectSpotThread)

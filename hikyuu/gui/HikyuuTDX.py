@@ -1,23 +1,20 @@
 # -*- coding: utf-8 -*-
 
 import os
+import queue
 import sys
 import shutil
 import logging
 import datetime
 import multiprocessing
+import tkinter as tk
+import tkinter.font as tkfont
 from configparser import ConfigParser
 from logging.handlers import QueueListener
+from tkinter import filedialog, messagebox
 
 # 优先加载，处理 VS 17.10 升级后依赖 dll 不兼容问题
 import hikyuu
-
-# 替换PyQt5导入为PySide6
-from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QFileDialog, QMessageBox,
-    QLabel, QRadioButton, QCheckBox, QSizePolicy)
-from PySide6.QtCore import Slot, QObject, Signal, QTranslator, QLocale
-from PySide6.QtGui import QIcon, QTextCursor, QFont, QPalette, QPixmap
 
 import mysql.connector
 from mysql.connector import errorcode
@@ -25,12 +22,14 @@ from mysql.connector.locales.eng import client_error  # 此句仅为pyinstaller�
 
 import clickhouse_connect
 
-from hikyuu.gui.data.MainWindow import *
+from hikyuu.gui import i18n
+from hikyuu.gui.i18n import tr
+from hikyuu.gui.threads import drain_gui_queue
+from hikyuu.gui.data.MainWindowTk import Ui_MainWindow
 from hikyuu.gui.data.EscapetimeThread import EscapetimeThread
 from hikyuu.gui.data.UseTdxImportToH5Thread import UseTdxImportToH5Thread
 from hikyuu.gui.data.ImportTdxToH5Task import ImportTdxToH5Task
 from hikyuu.gui.data.UsePytdxImportToH5Thread import UsePytdxImportToH5Thread
-from hikyuu.gui.data.UseQmtImportToH5Thread import UseQmtImportToH5Thread
 # from hikyuu.gui.data.CollectToMySQLThread import CollectToMySQLThread
 # from hikyuu.gui.data.CollectToMemThread import CollectToMemThread
 from hikyuu.gui.data.CollectSpotThread import CollectSpotThread
@@ -41,9 +40,6 @@ from hikyuu import (can_upgrade, get_latest_version_info, view_license, is_valid
                     get_expire_date, Datetime, TimeDelta)
 from hikyuu.data import hku_config_template
 from hikyuu.util import *
-
-
-_gui_translator = None
 
 
 def getGuiConfigDir():
@@ -64,37 +60,14 @@ def readIniLanguage():
     return 'auto'
 
 
-def resolveUiLanguage():
-    """界面有效语言：ini 显式指定 zh/en 时用之；为 auto/缺省/非法时按当前系统语言判定。"""
-    pref = readIniLanguage()
-    if pref in ('zh', 'en'):
-        return pref
-    return 'zh' if QLocale.system().name().startswith('zh') else 'en'
+class EmittingStream:
+    """输出重定向至 tkinter 日志区（跨线程写入队列，由主线程消费）。"""
 
-
-def install_translator(app):
-    """根据语言偏好装载 Qt 翻译器，并记录到模块级 _gui_translator 以便运行时切换。"""
-    global _gui_translator
-    lang = resolveUiLanguage()
-    if lang.startswith('zh'):
-        return None
-    base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
-    qm = os.path.join(base, 'translations', 'gui_%s.qm' % lang)
-    translator = QTranslator(app)
-    if os.path.exists(qm) and translator.load(qm):
-        app.installTranslator(translator)
-        _gui_translator = translator
-        return translator
-    logging.warning('translation file not found or failed to load: %s', qm)
-    return None
-
-
-class EmittingStream(QObject):
-    """输出重定向至QT"""
-    textWritten = Signal(str)
+    def __init__(self):
+        self.queue = queue.Queue()
 
     def write(self, text):
-        self.textWritten.emit(str(text))
+        self.queue.put(str(text))
 
     def flush(self):
         pass
@@ -133,69 +106,68 @@ def _restore_manual_hikyuu_keys(template, old_hikyuu):
     return '\n'.join(lines)
 
 
-class MyMainWindow(QMainWindow, Ui_MainWindow):
+class MyMainWindow(tk.Tk, Ui_MainWindow):
     def __init__(self, parent=None, capture_output=False):
-        super(MyMainWindow, self).__init__(parent)
+        tk.Tk.__init__(self)
         self._capture_output = capture_output  # 捕获Python stdout 输出
-        palette = QApplication.instance().palette()
-        # 获取文字默认颜色
-        self._text_color = palette.color(QPalette.WindowText).name()
+        self._apply_default_font()
         self.setupUi(self)
         self.initUI()
         self._tune_for_i18n()
         self.initLogger()
         self.initThreads()
         self._initLanguageSelector()
+        self._auto_connect()
+        self.protocol('WM_DELETE_WINDOW', self.closeEvent)
+        self.after(100, self._poll_events)
+
+    def _auto_connect(self):
+        # 按 Qt 的 on_<widget>_clicked 命名约定连接按钮事件
+        for name in dir(self):
+            if not name.startswith('on_') or not name.endswith('_clicked'):
+                continue
+            widget = getattr(self, name[3:-8], None)
+            if widget is not None and hasattr(widget, 'clicked'):
+                widget.clicked.connect(getattr(self, name))
+
+    def _apply_default_font(self):
+        if sys.platform == 'win32':
+            family = 'Microsoft YaHei' if 'Microsoft YaHei' in tkfont.families(self) else None
+            size = 9
+        elif sys.platform == 'darwin':
+            family = None
+            size = 10
+        else:
+            family = None
+            size = 14
+        for name in ('TkDefaultFont', 'TkTextFont', 'TkMenuFont', 'TkHeadingFont'):
+            font = tkfont.nametofont(name)
+            font.configure(size=size)
+            if family:
+                font.configure(family=family)
 
     def _tune_for_i18n(self):
-        # 英文等译文更长，会撑大控件最小宽度、破坏左右比例（QStackedWidget 取各页最大最小宽度）。
-        # 仅对非中文生效：长描述标签开换行、长单选/复选允许水平收缩(Ignored，超出时省略)，
-        # 中文先还原原始状态以保证与原版一致；切换可逆。
-        labels = self.findChildren(QLabel)
-        btns = list(self.findChildren(QRadioButton)) + list(self.findChildren(QCheckBox))
-        if not hasattr(self, '_i18n_orig'):
-            self._i18n_orig = {
-                'labels': {id(w): w.wordWrap() for w in labels},
-                'btns': {id(w): w.sizePolicy() for w in btns},
-            }
-        # 先还原到原始状态，再按当前语言度量决定（保证可逆、且中文与原版一致）
-        for w in labels:
-            w.setWordWrap(self._i18n_orig['labels'][id(w)])
-        for w in btns:
-            w.setSizePolicy(self._i18n_orig['btns'][id(w)])
-        if resolveUiLanguage().startswith('zh'):
-            return
-        LIMIT = 400
-        for w in labels:
-            if w.minimumSizeHint().width() > LIMIT:
-                w.setWordWrap(True)
-        for w in btns:
-            if w.minimumSizeHint().width() > LIMIT:
-                sp = QSizePolicy(w.sizePolicy())
-                sp.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
-                w.setSizePolicy(sp)
+        # 英文译文更长，长描述标签统一启用自动换行
+        for widget in (getattr(self, name, None) for name in (
+                'label_43', 'label_35', 'label_36', 'label_57', 'label_58', 'label_48', 'label_license')):
+            if widget is not None:
+                widget.setWordWrap(True)
 
     def _set_donation_text(self):
-        # 捐赠说明 HTML：保留 CSS 头部，中文文案走 self.tr 以便中英双语；语言切换后重设
-        label_46_txt = """<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN" "http://www.w3.org/TR/REC-html40/strict.dtd">
-<html><head><meta name="qrichtext" content="1" /><meta charset="utf-8" /><style type="text/css">
-p, li { white-space: pre-wrap; }
-hr { height: 1px; border-width: 0; }
-li.unchecked::marker { content: "\2610"; }
-li.checked::marker { content: "\2612"; }
-</style></head><body style="font-weight:400; font-style:normal;">
-"""
-        _p_style = '<p style=" margin-top:12px; margin-bottom:12px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;">'
-        label_46_txt += (
-            _p_style + '<span>' + self.tr('Hikyuu 是一款') + '</span>'
-            + '<span style="font-weight:700;">' + self.tr('遵循Apache-2.0协议免费开源的高性能量化交易计算引擎，核心框架、回测、指标、交易模型等基础功能对所有用户完全免费、无限制。') + '</span>'
-            + '<span>' + self.tr('为支持项目长期稳定维护、持续更新与漏洞修复，现推出自愿捐赠计划 ，为捐赠用户提供独立插件式增值功能 ，所有增值功能均不影响核心框架的使用与自由编译。') + '</span></p>\n'
-            + _p_style + '<span>' + self.tr('捐赠增值功能以独立插件形式提供，与 Hikyuu 核心框架完全分离， 不修改、不侵入、不限制核心代码 ，不影响用户自行编译与二次开发。自 2.8.3 版本起，捐赠插件授权不再需要采集硬件信息，授权验证改为联网方式完成，支持最长 30 天离线宽限期，且 A 股交易时间段内不会进行联网验证，不影响盘中运行。') + '</span></p>\n'
-            + _p_style + '<span>' + self.tr('详情参见：') + '</span>'
-            + '<a href="https://hikyuu.readthedocs.io/zh-cn/latest/vip/vip-plan.html"><span style="text-decoration: underline; color:#3586ff;">' + self.tr('捐赠权益') + '</span></a>'
-            + '<span style="font-weight:700;"> ' + self.tr('，感谢大家的支持！') + '</span></p></body></html>\n'
-        )
-        self.label_46.setText(label_46_txt)
+        self.label_46.set_rich_text([
+            (tr('Hikyuu 是一款'), 'normal'),
+            (tr('遵循Apache-2.0协议免费开源的高性能量化交易计算引擎，核心框架、回测、指标、交易模型等基础功能对所有用户完全免费、无限制。'), 'bold'),
+            (tr('为支持项目长期稳定维护、持续更新与漏洞修复，现推出自愿捐赠计划 ，为捐赠用户提供独立插件式增值功能 ，所有增值功能均不影响核心框架的使用与自由编译。'), 'normal'),
+            ('\n\n', 'normal'),
+            (tr('捐赠增值功能以独立插件形式提供，与 Hikyuu 核心框架完全分离， 不修改、不侵入、不限制核心代码 ，'
+                '不影响用户自行编译与二次开发。自 2.8.3 版本起，捐赠插件授权不再需要采集硬件信息，'
+                '授权验证改为联网方式完成，支持最长 30 天离线宽限期，'
+                '且 A 股交易时间段内不会进行联网验证，不影响盘中运行。'), 'normal'),
+            ('\n\n', 'normal'),
+            (tr('详情参见：'), 'normal'),
+            (tr('捐赠权益'), 'link', 'https://hikyuu.readthedocs.io/zh-cn/latest/vip/vip-plan.html'),
+            (tr('，感谢大家的支持！'), 'bold'),
+        ])
 
     def _initLanguageSelector(self):
         combo = self.language_comboBox
@@ -231,25 +203,8 @@ li.checked::marker { content: "\2612"; }
             self.logger.warning('failed to save language preference: %s', e)
 
     def _apply_language(self, pref):
-        global _gui_translator
-        app = QApplication.instance()
-        if pref in ('zh', 'en'):
-            eff = pref
-        else:
-            eff = 'zh' if QLocale.system().name().startswith('zh') else 'en'
-        if _gui_translator is not None:
-            app.removeTranslator(_gui_translator)
-            _gui_translator.deleteLater()
-            _gui_translator = None
-        if not eff.startswith('zh'):
-            base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
-            qm = os.path.join(base, 'translations', 'gui_%s.qm' % eff)
-            translator = QTranslator(app)
-            if os.path.exists(qm) and translator.load(qm):
-                app.installTranslator(translator)
-                _gui_translator = translator
-        # 刷新 .ui 静态文案与运行时动态文案
-        self.retranslateUi(self)
+        i18n.set_language(pref)
+        self.retranslate()
         self.retranslateDynamic()
         self._tune_for_i18n()
 
@@ -257,22 +212,20 @@ li.checked::marker { content: "\2612"; }
         # initUI 中以 setText 覆盖的动态文案，语言切换后需重新设置
         self._set_donation_text()
         if not getattr(self, '_is_collect_running', False):
-            self.collect_status_label.setText(self.tr("已停止"))
+            self.collect_status_label.setText(tr("已停止"))
 
-    def closeEvent(self, event):
+    def closeEvent(self, event=None):
         if self.import_running:
-            QMessageBox.about(self, self.tr('提示'), self.tr('正在执行导入任务，请耐心等候！'))
-            event.ignore()
+            messagebox.showinfo(tr('提示'), tr('正在执行导入任务，请耐心等候！'), parent=self)
             return
 
         if self.sched_import_thread is not None and self.sched_import_thread.isRunning():
-            self.sched_import_thread.terminate()
-            self.collect_spot_thread.wait()
+            self.sched_import_thread.stop()
 
         if self.collect_spot_thread is not None and self.collect_spot_thread.isRunning():
             release_nng_senders()
             self.collect_spot_thread.terminate()
-            self.collect_spot_thread.wait()
+            self.collect_spot_thread.wait(timeout=5)
 
         self.saveConfig()
 
@@ -282,7 +235,7 @@ li.checked::marker { content: "\2612"; }
             self.escape_time_thread.stop()
         if hasattr(self, 'mp_log_q_lisener'):
             self.mp_log_q_lisener.stop()
-        event.accept()
+        self.destroy()
 
     def getUserConfigDir(self):
         return os.path.expanduser('~') + '/.hikyuu'
@@ -475,30 +428,34 @@ li.checked::marker { content: "\2612"; }
         except:
             pass
 
-    @Slot()
     def on_save_pushButton_clicked(self):
         try:
             self.saveConfig()
-            QMessageBox.about(self, '', self.tr("保存成功"))
+            messagebox.showinfo(tr("保存成功"), tr("保存成功"), parent=self)
         except Exception as e:
-            QMessageBox.about(self, self.tr("错误"), str(e))
+            messagebox.showinfo(tr("错误"), str(e), parent=self)
 
     def normalOutputWritten(self, text):
         """普通打印信息重定向"""
-        if text.find('[DEBUG]') >= 0:
-            text = '<font color="#66CC99">{}</font>'.format(text)
-        elif text.find('[WARNING]') >= 0:
-            text = '<font color="#0000FF">{}</font>'.format(text)
-        elif text.find('[ERROR]') >= 0:
-            text = '<font color="#FF0000">{}</font>'.format(text)
-        elif text.find('[CRITICAL]') >= 0:
-            text = '<span style="background-color: #ff0000;">{}</span>'.format(text)
-        else:
-            # 主动加入<font>标签，避免 append 时多加入空行
-            text = '<font color="{}">{}</font>'.format(self._text_color, text)
-        cursor = self.log_textEdit.textCursor()
-        cursor.movePosition(QTextCursor.End)
-        self.log_textEdit.append(text)
+        self.log_textEdit.append_colored(text)
+
+    def _poll_events(self):
+        try:
+            drain_gui_queue()
+            if self._stream is not None:
+                while True:
+                    try:
+                        text = self._stream.queue.get_nowait()
+                    except queue.Empty:
+                        break
+                    self.normalOutputWritten(text)
+        except Exception as e:
+            logging.getLogger(__name__).error('GUI message dispatch failed: %s', e)
+        finally:
+            try:
+                self.after(100, self._poll_events)
+            except tk.TclError:
+                pass
 
     def initLogger(self):
         if not self._capture_output:
@@ -506,7 +463,7 @@ li.checked::marker { content: "\2612"; }
 
         # 普通日志输出控制台
         if self._stream is None:
-            self._stream = EmittingStream(textWritten=self.normalOutputWritten)
+            self._stream = EmittingStream()
         self.log_handler = logging.StreamHandler(self._stream)
         FORMAT = logging.Formatter('%(asctime)-15s [%(levelname)s] - %(message)s [%(name)s::%(funcName)s]')
         self.log_handler.setFormatter(FORMAT)
@@ -545,32 +502,21 @@ li.checked::marker { content: "\2612"; }
         self._is_collect_running = False
         self._stream = None
         if self._capture_output:
-            self._stream = EmittingStream(textWritten=self.normalOutputWritten)
-            if self._stream is not None:
-                sys.stdout = self._stream
-                # python构建时丢失stderr通道，导致安装后的hikyuutdx执行时，
-                # logging总是报 'NoneType' object has no attribute 'write'
-                if sys.stderr:
-                    sys.stderr = self._stream
-        self.log_textEdit.document().setMaximumBlockCount(1000)
+            self._stream = EmittingStream()
+            sys.stdout = self._stream
+            # python构建时丢失stderr通道，导致安装后的hikyuutdx执行时，
+            # logging总是报 'NoneType' object has no attribute 'write'
+            if sys.stderr:
+                sys.stderr = self._stream
+        self.log_textEdit.setMaximumBlockCount(1000)
 
         self.tabWidget.setCurrentIndex(0)
 
-        current_dir = os.path.dirname(__file__)
-        icon = QIcon(f"{current_dir}/images/hikyuu_small.png")
-        star_img = QPixmap(f"{current_dir}/images/star.png")
-        self.label_44.setPixmap(star_img)
-        liandong_img = QPixmap(f"{current_dir}/images/liandongxiaopu.png")
-        self.label_56.setPixmap(liandong_img)
-
-        # 捐赠说明为运行时 setText 覆盖的动态文案，语言切换后需在 _set_donation_text 中重设
+        # 捐赠说明为运行时动态文案，语言切换后需在 _set_donation_text 中重设
         self._set_donation_text()
-        self.label_46.setOpenExternalLinks(True)
 
         self.label_license.setText(view_license())
 
-        self.setWindowIcon(icon)
-        QApplication.instance().setWindowIcon(icon)
         self.import_detail_textEdit.clear()
         self.reset_progress_bar()
         self.day_start_dateEdit.setMinimumDate(datetime.date(1990, 12, 19))
@@ -584,7 +530,7 @@ li.checked::marker { content: "\2612"; }
         self.time_start_dateEdit.setDate(today - datetime.timedelta(7))
         self.trans_start_dateEdit.setMinimumDate(today - datetime.timedelta(90))
         self.time_start_dateEdit.setMinimumDate(today - datetime.timedelta(300))
-        self.collect_status_label.setText(self.tr("已停止"))
+        self.collect_status_label.setText(tr("已停止"))
 
         # 初始化导入行情数据类型配置
         self.import_stock_checkBox.setChecked(import_config.getboolean('quotation', 'stock', fallback=True))
@@ -621,13 +567,6 @@ li.checked::marker { content: "\2612"; }
         if use_pytdx_download:
             self.use_download = 'pytdx'
         self.use_tdx_number_spinBox.setValue(import_config.getint('pytdx', 'use_tdx_number', fallback=10))
-
-        # 屏蔽，qmt下载缓慢到发指，且容易中断
-        # use_qmt_download = import_config.getboolean('qmt', 'enable', fallback=False)
-        # self.qmt_radioButton.setChecked(use_qmt_download)
-        # if use_qmt_download:
-        #     self.use_download = 'qmt'
-        self.qmt_radioButton.setEnabled(False)
 
         self.on_tdx_or_pytdx_toggled()
 
@@ -762,11 +701,11 @@ li.checked::marker { content: "\2612"; }
             'min5': self.import_min5_checkBox.isChecked(),
             'trans': self.import_trans_checkBox.isChecked(),
             'time': self.import_time_checkBox.isChecked(),
-            'day_start_date': self.day_start_dateEdit.date().toString('yyyy-MM-dd'),
-            'min_start_date': self.min_start_dateEdit.date().toString('yyyy-MM-dd'),
-            'min5_start_date': self.min5_start_dateEdit.date().toString('yyyy-MM-dd'),
-            'trans_start_date': self.trans_start_dateEdit.date().toString('yyyy-MM-dd'),
-            'time_start_date': self.time_start_dateEdit.date().toString('yyyy-MM-dd')
+            'day_start_date': self.day_start_dateEdit.date().strftime('%Y-%m-%d'),
+            'min_start_date': self.min_start_dateEdit.date().strftime('%Y-%m-%d'),
+            'min5_start_date': self.min5_start_dateEdit.date().strftime('%Y-%m-%d'),
+            'trans_start_date': self.trans_start_dateEdit.date().strftime('%Y-%m-%d'),
+            'time_start_date': self.time_start_dateEdit.date().strftime('%Y-%m-%d')
         }
         import_config['weight'] = {
             'enable': self.import_weight_checkBox.isChecked(),
@@ -782,7 +721,6 @@ li.checked::marker { content: "\2612"; }
             'enable': self.pytdx_radioButton.isChecked(),
             'use_tdx_number': self.use_tdx_number_spinBox.value()
         }
-        import_config['qmt'] = {'enable': self.qmt_radioButton.isChecked()}
         import_config['hdf5'] = {
             'enable': self.enable_hdf55_radioButton.isChecked(),
             'dir': self.hdf5_dir_lineEdit.text()
@@ -805,17 +743,17 @@ li.checked::marker { content: "\2612"; }
             'pwd': self.clickhouse_pwd_lineEdit.text()
         }
         import_config['sched'] = {
-            'time': self.sched_import_timeEdit.time().toString(),
+            'time': self.sched_import_timeEdit.toString(),
         }
         import_config['collect'] = {
             'quotation_server': self.quotation_server,
             'interval': self.collect_sample_spinBox.value(),
             'source': self.collect_source_comboBox.currentText(),
             'use_zhima_proxy': self.collect_use_zhima_checkBox.isChecked(),
-            'phase1_start': self.collect_phase1_start_timeEdit.time().toString(),
-            'phase1_end': self.collect_phase1_last_timeEdit.time().toString(),
-            'phase2_start': self.collect_phase2_start_timeEdit.time().toString(),
-            'phase2_end': self.collect_phase2_last_timeEdit.time().toString(),
+            'phase1_start': self.collect_phase1_start_timeEdit.toString(),
+            'phase1_end': self.collect_phase1_last_timeEdit.toString(),
+            'phase2_start': self.collect_phase2_start_timeEdit.toString(),
+            'phase2_end': self.collect_phase2_last_timeEdit.toString(),
         }
         import_config['lazy_preload'] = {
             'enable': self.lazy_checkBox.isChecked(),
@@ -866,28 +804,16 @@ li.checked::marker { content: "\2612"; }
             '5MIN': self.hdf5_5min_progressBar
         }
 
-    @Slot()
     def on_pytdx_radioButton_clicked(self):
         if self.pytdx_radioButton.isChecked():
             self.tdx_radioButton.setChecked(False)
-            self.qmt_radioButton.setChecked(False)
             self.use_download = 'pytdx'
         self.on_tdx_or_pytdx_toggled()
 
-    @Slot()
     def on_tdx_radioButton_clicked(self):
         if self.tdx_radioButton.isChecked():
             self.pytdx_radioButton.setChecked(False)
-            self.qmt_radioButton.setChecked(False)
             self.use_download = 'tdx'
-        self.on_tdx_or_pytdx_toggled()
-
-    @Slot()
-    def on_qmt_radioButton_clicked(self):
-        if self.qmt_radioButton.isChecked():
-            self.tdx_radioButton.setChecked(False)
-            self.pytdx_radioButton.setChecked(False)
-            self.use_download = 'qmt'
         self.on_tdx_or_pytdx_toggled()
 
     def on_tdx_or_pytdx_toggled(self):
@@ -907,50 +833,30 @@ li.checked::marker { content: "\2612"; }
             self.trans_start_dateEdit.setEnabled(True)
             self.time_start_dateEdit.setEnabled(True)
             self.use_tdx_number_spinBox.setEnabled(True)
-        elif self.use_download == 'qmt':
-            self.tdx_dir_lineEdit.setEnabled(False)
-            self.select_tdx_dir_pushButton.setEnabled(False)
-            self.import_trans_checkBox.setEnabled(False)
-            self.import_time_checkBox.setEnabled(False)
-            self.trans_start_dateEdit.setEnabled(False)
-            self.time_start_dateEdit.setEnabled(False)
-            self.use_tdx_number_spinBox.setEnabled(False)
 
-    @Slot()
+    def _select_directory(self, initial_dir, line_edit):
+        directory = filedialog.askdirectory(initialdir=initial_dir, parent=self)
+        if directory:
+            line_edit.setText(directory)
+
     def on_select_tdx_dir_pushButton_clicked(self):
-        dlg = QFileDialog()
-        dlg.setFileMode(QFileDialog.Directory)
-        config = self.getCurrentConfig()
-        dlg.setDirectory(config['tdx']['dir'])
-        if dlg.exec_():
-            dirname = dlg.selectedFiles()
-            self.tdx_dir_lineEdit.setText(dirname[0])
+        self._select_directory(self.getCurrentConfig()['tdx']['dir'], self.tdx_dir_lineEdit)
 
-    @Slot()
     def on_hdf5_dir_pushButton_clicked(self):
-        dlg = QFileDialog()
-        dlg.setFileMode(QFileDialog.Directory)
-        config = self.getCurrentConfig()
-        dlg.setDirectory(config['hdf5']['dir'])
-        if dlg.exec_():
-            dirname = dlg.selectedFiles()
-            self.hdf5_dir_lineEdit.setText(dirname[0])
+        self._select_directory(self.getCurrentConfig()['hdf5']['dir'], self.hdf5_dir_lineEdit)
 
-    @Slot()
     def on_enable_hdf55_radioButton_clicked(self):
         if self.enable_hdf55_radioButton.isChecked():
             self.enable_mysql_radioButton.setChecked(False)
             self.enable_clickhouse_radioButton.setChecked(False)
         self.on_enable_database_toggled(hdf5=True, mysql=False, clickhouse=False)
 
-    @Slot()
     def on_enable_mysql_radioButton_clicked(self):
         if self.enable_mysql_radioButton.isChecked():
             self.enable_hdf55_radioButton.setChecked(False)
             self.enable_clickhouse_radioButton.setChecked(False)
         self.on_enable_database_toggled(hdf5=False, mysql=True, clickhouse=False)
 
-    @Slot()
     def on_enable_clickhouse_radioButton_clicked(self):
         if self.enable_clickhouse_radioButton.isChecked():
             self.enable_hdf55_radioButton.setChecked(False)
@@ -973,31 +879,15 @@ li.checked::marker { content: "\2612"; }
         self.clickhouse_test_pushButton.setEnabled(clickhouse)
         self.clickhouse_tmpdir_pushButton.setEnabled(clickhouse)
 
-    @Slot()
     def on_mysql_tmpdir_pushButton_clicked(self):
-        dlg = QFileDialog()
-        dlg.setFileMode(QFileDialog.Directory)
-        config = self.getCurrentConfig()
-        dlg.setDirectory(config['mysql']['tmpdir'])
-        if dlg.exec_():
-            dirname = dlg.selectedFiles()
-            self.mysql_tmpdir_lineEdit.setText(dirname[0])
+        self._select_directory(self.getCurrentConfig()['mysql']['tmpdir'], self.mysql_tmpdir_lineEdit)
 
-    @Slot()
     def on_clickhouse_tmpdir_pushButton_clicked(self):
         if not is_valid_license():
-            QMessageBox.critical(self, self.tr("clickhouse引擎"), self.tr("需要捐赠授权才能使用clickhouse引擎"))
+            messagebox.showerror(tr("clickhouse引擎"), tr("需要捐赠授权才能使用clickhouse引擎"), parent=self)
             return
+        self._select_directory(self.getCurrentConfig()['clickhouse']['tmpdir'], self.clickhouse_tmpdir_lineEdit)
 
-        dlg = QFileDialog()
-        dlg.setFileMode(QFileDialog.Directory)
-        config = self.getCurrentConfig()
-        dlg.setDirectory(config['clickhouse']['tmpdir'])
-        if dlg.exec_():
-            dirname = dlg.selectedFiles()
-            self.clickhouse_tmpdir_lineEdit.setText(dirname[0])
-
-    @Slot()
     def on_mysql_test_pushButton_clicked(self):
         """测试数据库连接"""
         db_config = {
@@ -1012,16 +902,15 @@ li.checked::marker { content: "\2612"; }
             cnx.close()
         except mysql.connector.Error as err:
             if err.errno == errorcode.ER_ACCESS_DENIED_ERROR:
-                QMessageBox.critical(self, self.tr("测试数据库连接"), self.tr("MYSQL密码或用户名错误！"))
+                messagebox.showerror(tr("测试数据库连接"), tr("MYSQL密码或用户名错误！"), parent=self)
             elif err.errno == errorcode.ER_BAD_DB_ERROR:
-                QMessageBox.critical(self, self.tr("测试数据库连接"), self.tr("MySQL数据库不存在！"))
+                messagebox.showerror(tr("测试数据库连接"), tr("MySQL数据库不存在！"), parent=self)
             else:
-                QMessageBox.critical(self, self.tr("测试数据库连接"), err.msg)
+                messagebox.showerror(tr("测试数据库连接"), err.msg, parent=self)
             return
 
-        QMessageBox.about(self, self.tr("测试数据库连接"), self.tr(" 连接成功！"))
+        messagebox.showinfo(tr("测试数据库连接"), tr(" 连接成功！"), parent=self)
 
-    @Slot()
     def on_clickhouse_test_pushButton_clicked(self):
         """测试数据库连接"""
         db_config = {
@@ -1035,10 +924,10 @@ li.checked::marker { content: "\2612"; }
             cnx = clickhouse_connect.get_client(**db_config)
             cnx.close()
         except Exception as err:
-            QMessageBox.critical(self, self.tr("测试数据库连接失败"), str(err))
+            messagebox.showerror(tr("测试数据库连接失败"), str(err), parent=self)
             return
 
-        QMessageBox.about(self, self.tr("测试数据库连接"), self.tr(" 连接成功！"))
+        messagebox.showinfo(tr("测试数据库连接"), tr(" 连接成功！"), parent=self)
 
     def reset_progress_bar(self):
         self.hdf5_weight_label.setText('')
@@ -1051,7 +940,7 @@ li.checked::marker { content: "\2612"; }
         self.import_detail_textEdit.clear()
 
     def on_escapte_time(self, escape):
-        self.import_status_label.setText(self.tr("耗时：{:>.2f} 秒").format(escape))
+        self.import_status_label.setText(tr("耗时：{:>.2f} 秒").format(escape))
 
     def on_message_from_thread(self, msg):
         if not msg or len(msg) < 2:
@@ -1062,7 +951,7 @@ li.checked::marker { content: "\2612"; }
         if msg_name == 'ESCAPE_TIME':
             self.escape_time = msg_task_name
             self.import_status_label.setText(
-                self.tr("耗时：{:>.2f} 秒 （{:>.2f}分钟） {}").format(
+                tr("耗时：{:>.2f} 秒 （{:>.2f}分钟） {}").format(
                     self.escape_time, self.escape_time / 60, datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
             )
 
@@ -1073,21 +962,21 @@ li.checked::marker { content: "\2612"; }
             elif msg_task_name == 'THREAD':
                 status = msg[2]
                 if status == 'FAILURE':
-                    self.import_status_label.setText(self.tr("耗时：{:>.2f} 秒 导入异常！").format(self.escape_time))
+                    self.import_status_label.setText(tr("耗时：{:>.2f} 秒 导入异常！").format(self.escape_time))
                     self.import_detail_textEdit.append(msg[3])
                 self.hdf5_import_thread.terminate()
                 self.hdf5_import_thread = None
                 self.escape_time_thread.stop()
                 self.escape_time_thread = None
                 self.start_import_pushButton.setEnabled(True)
-                self.import_detail_textEdit.append(self.tr("导入完毕！"))
-                self.hdf5_weight_label.setText(self.tr("导入完毕!"))
+                self.import_detail_textEdit.append(tr("导入完毕！"))
+                self.hdf5_weight_label.setText(tr("导入完毕!"))
                 if can_upgrade():
                     release_info = get_latest_version_info()
                     self.import_detail_textEdit.append("========================================================")
                     self.import_detail_textEdit.append(
-                        self.tr("Hikyuu 新版本 ({}) 已发布，建议更新").format(release_info['version']))
-                    self.import_detail_textEdit.append(self.tr("更新命令: pip instal hikyuu --upgrade"))
+                        tr("Hikyuu 新版本 ({}) 已发布，建议更新").format(release_info['version']))
+                    self.import_detail_textEdit.append(tr("更新命令: pip instal hikyuu --upgrade"))
                     self.import_detail_textEdit.append(f'{release_info["remark"]}')
                     self.import_detail_textEdit.append("========================================================")
                 if is_valid_license():
@@ -1098,7 +987,7 @@ li.checked::marker { content: "\2612"; }
                             self.import_detail_textEdit.append(
                                 "========================================================")
                             self.import_detail_textEdit.append(
-                                self.tr("您的授权即将到期，截止日期：{}!").format(expire_date))
+                                tr("您的授权即将到期，截止日期：{}!").format(expire_date))
                             self.import_detail_textEdit.append(
                                 "========================================================")
                 self.import_running = False
@@ -1108,30 +997,27 @@ li.checked::marker { content: "\2612"; }
                 if ktype != 'FINISHED':
                     self.hdf5_import_progress_bar[ktype].setValue(progress)
                 else:
-                    if self.use_download == 'qmt':
-                        self.import_detail_textEdit.append(self.tr('导入 {} 记录数：{}').format(msg[4], msg[5]))
-                    else:
-                        self.import_detail_textEdit.append(self.tr('导入 {} {} 记录数：{}').format(msg[3], msg[4], msg[5]))
+                    self.import_detail_textEdit.append(tr('导入 {} {} 记录数：{}').format(msg[3], msg[4], msg[5]))
 
             elif msg_task_name == 'IMPORT_TRANS':
                 ktype, progress = msg[2:4]
                 if ktype != 'FINISHED':
                     self.hdf5_trans_progressBar.setValue(progress)
                 else:
-                    self.import_detail_textEdit.append(self.tr('导入 {} 分笔记录数：{}').format(msg[3], msg[5]))
+                    self.import_detail_textEdit.append(tr('导入 {} 分笔记录数：{}').format(msg[3], msg[5]))
 
             elif msg_task_name == 'IMPORT_TIME':
                 ktype, progress = msg[2:4]
                 if ktype != 'FINISHED':
                     self.hdf5_time_progressBar.setValue(progress)
                 else:
-                    self.import_detail_textEdit.append(self.tr('导入 {} 分时记录数：{}').format(msg[3], msg[5]))
+                    self.import_detail_textEdit.append(tr('导入 {} 分时记录数：{}').format(msg[3], msg[5]))
 
             elif msg_task_name == 'IMPORT_WEIGHT':
                 if msg[2] == '导入权息数据完毕!':
-                    self.import_detail_textEdit.append(self.tr('导入权息记录数：{}').format(msg[3]))
+                    self.import_detail_textEdit.append(tr('导入权息记录数：{}').format(msg[3]))
                 elif msg[2] == '导入通达信财务信息完毕!':
-                    self.import_detail_textEdit.append(self.tr('导入通达信财务记录数：{}').format(msg[3]))
+                    self.import_detail_textEdit.append(tr('导入通达信财务记录数：{}').format(msg[3]))
 
             elif msg_task_name == 'IMPORT_FINANCE':
                 # self.finance_progressBar.setValue(msg[2])
@@ -1139,18 +1025,17 @@ li.checked::marker { content: "\2612"; }
 
             elif msg_task_name == 'IMPORT_BLOCKINFO':
                 if msg[2] != 'FINISHED':
-                    self.import_detail_textEdit.append(self.tr('板块信息更新完毕: {}').format(msg[3]))
+                    self.import_detail_textEdit.append(tr('板块信息更新完毕: {}').format(msg[3]))
 
             elif msg_task_name == 'IMPORT_ZH_BOND10':
                 if msg[2] != 'FINISHED':
-                    self.import_detail_textEdit.append(self.tr('10年期中国国债收益率下载完毕'))
+                    self.import_detail_textEdit.append(tr('10年期中国国债收益率下载完毕'))
 
-    @Slot()
     def on_start_import_pushButton_clicked(self):
         try:
             self.saveConfig()
         except Exception as e:
-            QMessageBox.about(self, self.tr("保存配置信息失败"), str(e))
+            messagebox.showinfo(tr("保存配置信息失败"), str(e), parent=self)
             return
 
         config = self.getCurrentConfig()
@@ -1159,32 +1044,32 @@ li.checked::marker { content: "\2612"; }
                 if not os.path.lexists(config['hdf5']['dir']):
                     os.makedirs(f"{config['hdf5']['dir']}/tmp")
                 elif not os.path.isdir(config['hdf5']['dir']):
-                    QMessageBox.about(self, self.tr("错误"), self.tr('指定的目标数据存放目录不存在！'))
+                    messagebox.showinfo(tr("错误"), tr('指定的目标数据存放目录不存在！'), parent=self)
                     return
 
             if config.getboolean('tdx', 'enable'):
                 if not os.path.lexists(config['tdx']['dir']):
                     os.makedirs(f"{config['tdx']['dir']}/tmp")
                 elif not os.path.isdir(config['tdx']['dir']):
-                    QMessageBox.about(self, self.tr("错误"), self.tr("请确认通达信安装目录是否正确！"))
+                    messagebox.showinfo(tr("错误"), tr("请确认通达信安装目录是否正确！"), parent=self)
                     return
 
             if config.getboolean('mysql', 'enable'):
                 if not os.path.lexists(config['mysql']['tmpdir']):
                     os.makedirs(config['mysql']['tmpdir'])
                 elif not os.path.isdir(config['mysql']['tmpdir']):
-                    QMessageBox.about(self, self.tr("错误"), self.tr("请确认临时目录是否正确！"))
+                    messagebox.showinfo(tr("错误"), tr("请确认临时目录是否正确！"), parent=self)
                     return
         except Exception as e:
-            QMessageBox.about(self, self.tr("错误"), str(e))
+            messagebox.showinfo(tr("错误"), str(e), parent=self)
             return
 
         now = hikyuu.Datetime.now()
         today = hikyuu.Datetime.today()
         if now.day_of_week() not in (0, 6) and hikyuu.TimeDelta(0, 8, 30) < now - today < hikyuu.TimeDelta(0, 15, 45):
-            reply = QMessageBox.question(self, self.tr('警告'), self.tr('交易日8:30-15:45分之间导入数据将导致盘后数据错误，是否仍要继续执行导入?'),
-                                         QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-            if reply == QMessageBox.No:
+            reply = messagebox.askyesno(
+                tr('警告'), tr('交易日8:30-15:45分之间导入数据将导致盘后数据错误，是否仍要继续执行导入?'), parent=self)
+            if not reply:
                 return
 
         self.import_running = True
@@ -1192,42 +1077,30 @@ li.checked::marker { content: "\2612"; }
         self.reset_progress_bar()
 
         if config.getboolean('weight', 'enable', fallback=False):
-            self.hdf5_weight_label.setText(self.tr("正在导入"))
+            self.hdf5_weight_label.setText(tr("正在导入"))
 
-        self.import_status_label.setText(self.tr("正在启动任务...."))
-        QApplication.processEvents()
+        self.import_status_label.setText(tr("正在启动任务...."))
+        self.update()
 
         if self.use_download == 'tdx':
             self.hdf5_import_thread = UseTdxImportToH5Thread(self, config)
         elif self.use_download == 'pytdx':
             self.hdf5_import_thread = UsePytdxImportToH5Thread(self, config)
-        elif self.use_download == 'qmt':
-            if sys.platform != 'win32':
-                QMessageBox.about(self, self.tr("错误"), self.tr("qmt导入功能仅支持Windows系统！"))
-                return
-            try:
-                import xtquant
-            except ImportError:
-                QMessageBox.about(self, self.tr("错误"), self.tr("请安装xtquant后再次尝试！"))
-                return
-            self.hdf5_import_thread = UseQmtImportToH5Thread(self, config)
 
-        self.hdf5_import_thread.message.connect(self.on_message_from_thread)
+        self.hdf5_import_thread.message.connect(self.on_message_from_thread, threaded=True)
         self.hdf5_import_thread.start()
 
         self.escape_time = 0.0
         self.escape_time_thread = EscapetimeThread()
-        self.escape_time_thread.message.connect(self.on_message_from_thread)
+        self.escape_time_thread.message.connect(self.on_message_from_thread, threaded=True)
         self.escape_time_thread.start()
 
-    @Slot()
     def on_sched_import_pushButton_clicked(self):
         self.sched_import_pushButton.setEnabled(False)
         if self._is_sched_import_running:
             self._is_sched_import_running = False
-            self.sched_import_pushButton.setText(self.tr("启动定时导入"))
-            self.sched_import_thread.terminate()
-            self.sched_import_thread.wait()
+            self.sched_import_pushButton.setText(tr("启动定时导入"))
+            self.sched_import_thread.stop()
             self.logger.info("已停止定时导入")
             self.sched_import_thread = None
             self.sched_import_pushButton.setEnabled(True)
@@ -1237,30 +1110,29 @@ li.checked::marker { content: "\2612"; }
         try:
             self.saveConfig()
         except Exception as e:
-            QMessageBox.about(self, self.tr("保存配置信息错误"), str(e))
+            messagebox.showinfo(tr("保存配置信息错误"), str(e), parent=self)
             return
 
         self.start_import_pushButton.setEnabled(False)
         self._is_sched_import_running = True
         self.sched_import_thread = SchedImportThread(self.getCurrentConfig())
-        self.sched_import_thread.message.connect(self.on_start_import_pushButton_clicked)
+        self.sched_import_thread.message.connect(self.on_start_import_pushButton_clicked, threaded=True)
         self.sched_import_thread.start()
-        self.sched_import_pushButton.setText(self.tr("停止定时导入"))
+        self.sched_import_pushButton.setText(tr("停止定时导入"))
         self.sched_import_pushButton.setEnabled(True)
 
-    @Slot()
     def on_collect_start_pushButton_clicked(self):
         if self._is_collect_running:
             if self.collect_spot_thread is not None and self.collect_spot_thread.isRunning():
                 release_nng_senders()
                 self.collect_spot_thread.terminate()
-                self.collect_spot_thread.wait()
+                self.collect_spot_thread.wait(timeout=5)
                 self.collect_spot_thread = None
             self._is_collect_running = False
             self.logger.info("停止采集")
-            self.collect_status_label.setText(self.tr("已停止"))
-            self.collect_start_pushButton.setText(self.tr("启动采集"))
-            QMessageBox.about(self, '', self.tr('已停止'))
+            self.collect_status_label.setText(tr("已停止"))
+            self.collect_start_pushButton.setText(tr("启动采集"))
+            messagebox.showinfo(tr('提示'), tr('已停止'), parent=self)
         else:
             if self.collect_spot_thread is None or self.collect_spot_thread.isFinished():
                 self.collect_spot_thread = CollectSpotThread(
@@ -1269,12 +1141,22 @@ li.checked::marker { content: "\2612"; }
                 )
                 self.collect_spot_thread.start()
             self._is_collect_running = True
-            self.collect_status_label.setText(self.tr("运行中"))
-            self.collect_start_pushButton.setText(self.tr("停止采集"))
-            QMessageBox.about(self, '', self.tr('已启动，请在控制台日志查看是否正常运行'))
+            self.collect_status_label.setText(tr("运行中"))
+            self.collect_start_pushButton.setText(tr("停止采集"))
+            messagebox.showinfo(tr('提示'), tr('已启动，请在控制台日志查看是否正常运行'), parent=self)
 
 
 class_logger(MyMainWindow)
+
+
+def _enable_dpi_awareness():
+    if sys.platform != 'win32':
+        return
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        pass
 
 
 def start():
@@ -1282,46 +1164,10 @@ def start():
     import urllib
     logging.getLogger("requests").setLevel(logging.WARNING)
     logging.getLogger("urllib3").setLevel(logging.WARNING)
-    app = QApplication(sys.argv)
-    install_translator(app)
+    _enable_dpi_awareness()
+    i18n.set_language(readIniLanguage())
     myWin = MyMainWindow(capture_output=True)
-    myWin.show()
-    sys.exit(app.exec())
-
-
-def is_font_installed(font_name):
-    """检查字体是否安装"""
-    if sys.platform == "win32":
-        try:
-            import winreg
-            # 打开注册表中的字体项
-            key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts")
-            i = 0
-            while True:
-                try:
-                    name, value, _ = winreg.EnumValue(key, i)
-                    if font_name in name:
-                        winreg.CloseKey(key)
-                        return True
-                    i += 1
-                except WindowsError:
-                    break
-            winreg.CloseKey(key)
-        except:
-            # 如果注册表检查失败，则尝试创建字体对象
-            try:
-                f = QFont(font_name)
-                return f.exactMatch()
-            except:
-                pass
-        return False
-    else:
-        # 非Windows系统简单检查
-        try:
-            f = QFont(font_name)
-            return f.exactMatch()
-        except:
-            return False
+    myWin.mainloop()
 
 
 if __name__ == "__main__":
@@ -1331,24 +1177,8 @@ if __name__ == "__main__":
     logging.getLogger("urllib3").setLevel(logging.WARNING)
     logging.getLogger("pytdx").setLevel(logging.WARNING)
 
-    app = QApplication(sys.argv)
-    install_translator(app)
-    # 全局设置默认字体，放在创建窗口之前！
-    if sys.platform == 'win32':
-        # 检查Microsoft YaHei字体是否存在
-        if is_font_installed('Microsoft YaHei'):
-            f = QFont('Microsoft YaHei')
-            f.setPointSize(9)  # 使用pointSize而不是pixelSize，更稳定
-            app.setFont(f)
-        else:
-            # 如果找不到字体，使用系统默认但确保设置正确的大小
-            default_font = QFont()
-            default_font.setPointSize(9)
-            app.setFont(default_font)
-    else:
-        default_font = QFont()
-        default_font.setPointSize(10 if sys.platform == 'darwin' else 14)
-        app.setFont(default_font)
+    _enable_dpi_awareness()
+    i18n.set_language(readIniLanguage())
 
     if (len(sys.argv) > 1 and sys.argv[1] == '0'):
         FORMAT = '%(asctime)-15s [%(levelname)s]: %(message)s [%(name)s::%(funcName)s]'
@@ -1359,6 +1189,5 @@ if __name__ == "__main__":
     else:
         myWin = MyMainWindow(capture_output=True)
 
-    myWin.resize(1100, 400)
-    myWin.show()
-    sys.exit(app.exec())
+    myWin.geometry('1100x520')
+    myWin.mainloop()

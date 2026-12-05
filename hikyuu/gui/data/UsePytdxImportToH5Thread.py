@@ -28,7 +28,8 @@ import datetime
 import mysql.connector
 import queue
 from multiprocessing import Queue, Process
-from PySide6.QtCore import QThread, Signal, QCoreApplication
+from hikyuu.gui.threads import HkuThread, MessageSignal
+from hikyuu.gui.i18n import tr
 from hikyuu.gui.data.ImportWeightToSqliteTask import ImportWeightToSqliteTask
 from hikyuu.gui.data.ImportPytdxToH5Task import ImportPytdxToH5
 from hikyuu.gui.data.ImportPytdxTransToH5Task import ImportPytdxTransToH5
@@ -57,11 +58,10 @@ from hikyuu.data.pytdx_to_clickhouse import import_stock_name as clickhouse_impo
 from hikyuu.util.mylog import class_logger
 
 
-class UsePytdxImportToH5Thread(QThread):
-    message = Signal(list)
-
+class UsePytdxImportToH5Thread(HkuThread):
     def __init__(self, parent, config):
-        super(UsePytdxImportToH5Thread, self).__init__()
+        super().__init__()
+        self.message = MessageSignal()
         self.parent = parent
         self.log_queue = parent.mp_log_q if parent is not None else None
         self.config = config
@@ -80,7 +80,13 @@ class UsePytdxImportToH5Thread(QThread):
         self.queue = Queue()
 
     def __del__(self):
-        for p in self.process_list:
+        self._terminate_processes()
+
+    def _on_terminate(self):
+        self._terminate_processes()
+
+    def _terminate_processes(self):
+        for p in getattr(self, 'process_list', []):
             if p.is_alive():
                 p.terminate()
 
@@ -118,15 +124,15 @@ class UsePytdxImportToH5Thread(QThread):
             task_count += (market_count*2)
 
         self.logger.info('搜索通达信服务器')
-        self.send_message(['INFO', QCoreApplication.translate("ImportProgress", '搜索通达信服务器')])
+        self.send_message(['INFO', tr('搜索通达信服务器')])
         self.hosts = search_best_tdx()
         if not self.hosts:
             self.logger.warn('无法连接通达信行情服务器！请检查网络设置！')
-            self.send_message(['INFO', QCoreApplication.translate("ImportProgress", '无法连接通达信行情服务器！请检查网络设置！')])
+            self.send_message(['INFO', tr('无法连接通达信行情服务器！请检查网络设置！')])
             return
 
         if task_count == 0:
-            self.send_message(['INFO', QCoreApplication.translate("ImportProgress", '未选择需要导入的行情数据！')])
+            self.send_message(['INFO', tr('未选择需要导入的行情数据！')])
             return
 
         use_tdx_number = min(
@@ -250,7 +256,7 @@ class UsePytdxImportToH5Thread(QThread):
 
         # 正在导入代码表
         self.logger.info('导入股票代码表')
-        self.send_message(['INFO', QCoreApplication.translate("ImportProgress", '导入股票代码表')])
+        self.send_message(['INFO', tr('导入股票代码表')])
 
         if self.config.getboolean('hdf5', 'enable', fallback=True):
             connect = sqlite3.connect("{}/stock.db".format(
@@ -305,7 +311,7 @@ class UsePytdxImportToH5Thread(QThread):
                 self.logger.info("{} 新增股票数: {}".format(market, count))
                 self.send_message([
                     'INFO',
-                    QCoreApplication.translate("ImportProgress", "{} 新增股票数：{}").format(market, count)
+                    tr("{} 新增股票数：{}").format(market, count)
                 ])
         pytdx_api.disconnect()
         connect.close()
@@ -318,7 +324,7 @@ class UsePytdxImportToH5Thread(QThread):
 
         finished_count = len(self.tasks)
         market_count = len(g_market_list)
-        while finished_count > 0:
+        while finished_count > 0 and not self._stop_event.is_set():
             try:
                 message = self.queue.get(timeout=10)
                 taskname, market, ktype, progress, total = message
