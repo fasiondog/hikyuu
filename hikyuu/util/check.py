@@ -46,10 +46,20 @@ def checkif(expression, message, excepion=None, **kwargs):
             raise excepion(message, **kwargs)
 
 
+def _get_frame_line(step):
+    """Get the first source line of a FrameSummary.
+    The public `line` property works on all Python versions (since 3.13 only the internal
+    cache changed from `_line` to `_lines`), so prefer it and fall back to `_line`."""
+    line = getattr(step, 'line', None)
+    if line is None:
+        line = getattr(step, '_line', None)
+    return line or ''
+
+
 def hku_check(exp, msg, *args, **kwargs):
     if not exp:
         st = traceback.extract_stack()[-2]
-        check_exp = st._line.split(',')[0]
+        check_exp = _get_frame_line(st).split(',')[0]
         errmsg = "{}) {} [{}] [{}:{}]".format(check_exp, msg.format(*args, **kwargs), st.name, st.filename, st.lineno)
         raise HKUCheckError(exp, errmsg)
 
@@ -63,7 +73,7 @@ def hku_check_throw(expression, message, excepion=None, **kwargs):
     """
     if not expression:
         st = traceback.extract_stack()[-2]
-        check_exp = st._line.split(',')[0]
+        check_exp = _get_frame_line(st).split(',')[0]
         errmsg = "{}) {} [{}] [{}:{}]".format(check_exp, message, st.name, st.filename, st.lineno)
         if excepion is None:
             raise HKUCheckError(expression, errmsg)
@@ -75,7 +85,7 @@ def hku_check_ignore(exp, *args, **kwargs):
     """An ignorable check"""
     if not exp:
         st = traceback.extract_stack()[-2]
-        check_exp = st._line.split(',')[0]
+        check_exp = _get_frame_line(st).split(',')[0]
         msg = kwargs.pop("msg") if "msg" in kwargs else ''
         if msg:
             errmsg = "{}) {} [{}] [{}:{}]".format(

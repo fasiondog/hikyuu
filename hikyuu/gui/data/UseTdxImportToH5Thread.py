@@ -125,10 +125,7 @@ class UseTdxImportToH5Thread(HkuThread):
         self.logger.info('搜索通达信服务器')
         self.send_message(['INFO', tr('搜索通达信服务器')])
         self.hosts = search_best_tdx()
-        if not self.hosts:
-            self.logger.warn('无法连接通达信行情服务器！请检查网络设置！')
-            self.send_message(['INFO', tr('无法连接通达信行情服务器！请检查网络设置！')])
-            return
+        hku_check(self.hosts, tr('无法连接通达信行情服务器！请检查网络设置！'))
 
         if task_count == 0:
             self.send_message(['INFO', tr('未选择需要导入的行情数据！')])
