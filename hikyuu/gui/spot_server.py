@@ -225,7 +225,16 @@ def send_spot(records):
         sender.send(bytes(spot))
 
 
-def collect(server, use_proxy, source, seconds, phase1, phase2, ignore_weekend):
+def _sleep(seconds, stop_event=None):
+    if seconds <= 0:
+        return
+    if stop_event is None:
+        time.sleep(seconds)
+    else:
+        stop_event.wait(seconds)
+
+
+def collect(server, use_proxy, source, seconds, phase1, phase2, ignore_weekend, stop_event=None):
     global g_tcp_addr
     if len(server) >= 3 and server[:3] == 'tcp':
         g_tcp_addr = server
@@ -282,8 +291,8 @@ def collect(server, use_proxy, source, seconds, phase1, phase2, ignore_weekend):
     delta = next_delta(start_time, seconds, phase1_delta, phase2_delta, ignore_weekend)
     next_time = start_time + delta
     hku_info("启动采集时间：{}".format(next_time))
-    time.sleep(delta.total_seconds())
-    while True:
+    _sleep(delta.total_seconds(), stop_event)
+    while stop_event is None or not stop_event.is_set():
         try:
             start_time = Datetime.now()
             start_send_spot()
@@ -293,16 +302,13 @@ def collect(server, use_proxy, source, seconds, phase1, phase2, ignore_weekend):
             end_send_spot()
             delta = next_delta(start_time, seconds, phase1_delta, phase2_delta, ignore_weekend)
             hku_info("sleep {}'s".format(delta.total_seconds()))
-            if delta.total_seconds() > 0:
-                time.sleep(delta.total_seconds())
-            else:
-                pass
+            _sleep(delta.total_seconds(), stop_event)
         except KeyboardInterrupt:
             print("Ctrl-C 终止")
             break
         except Exception as e:
             hku_error(str(e))
-            time.sleep(10)
+            _sleep(10, stop_event)
     release_nng_senders()
 
 

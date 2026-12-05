@@ -51,11 +51,13 @@ from test_init import get_real_tdx_filepath
 # Test Helper Classes
 # ------------------------------------------------------------------------------
 
+
 class MockRunner:
     """
-    模拟 PyQt 的信号接收器 (Slot), 用于在非GUI环境中捕获并记录导入线程
+    模拟导入线程的消息接收器, 用于在非GUI环境中捕获并记录导入线程
     发出的完成信号。这是连接测试主线程和导入线程状态的关键。
     """
+
     def __init__(self):
         """初始化状态，标记导入任务尚未完成。"""
         self.finished = False
@@ -69,11 +71,13 @@ class MockRunner:
         if msg and len(msg) > 2 and msg[0] == 'HDF5_IMPORT' and msg[1] == 'THREAD' and msg[2] in ('FINISHED', 'FAILURE'):
             self.finished = True
 
+
 class MockSignal:
     """
-    模拟 PyQt 的 pyqtSignal, 允许在非GUI的测试环境中"发送"信号。
+    模拟导入线程的消息信号, 允许在非GUI的测试环境中"发送"信号。
     它通过直接调用已连接的处理器 (handler) 来实现。
     """
+
     def __init__(self, handler):
         """
         初始化信号, 将其与一个处理器 (如 MockRunner.on_message_from_thread) 绑定。
@@ -83,6 +87,7 @@ class MockSignal:
     def emit(self, msg):
         """模拟发送信号, 实际是直接调用绑定的处理器函数。"""
         self.handler(msg)
+
 
 def create_dummy_tdx_day_file(filepath, data):
     """
@@ -105,11 +110,13 @@ def create_dummy_tdx_day_file(filepath, data):
 # Main Test Class
 # ------------------------------------------------------------------------------
 
+
 class TestTdxImport(unittest.TestCase):
     """
     封装了所有针对TDX本地数据导入HDF5功能的测试用例。
     通过 setUp 和 tearDown 方法确保每个测试都在独立、干净的环境中运行。
     """
+
     def setUp(self):
         """
         在每个测试用例执行前, 初始化一个全新的、隔离的测试环境。
@@ -118,14 +125,14 @@ class TestTdxImport(unittest.TestCase):
         """
         # 1. 创建一个唯一的临时目录, 避免测试间干扰和对本地环境的污染
         self.temp_dir = tempfile.mkdtemp(prefix="test_tdx_import_")
-        
+
         # 2. 在临时目录中创建通达信源数据和HDF5目标数据的目录结构
         self.tdx_source_dir = os.path.join(self.temp_dir, "tdx_source")
         self.hdf5_dest_dir = os.path.join(self.temp_dir, "hdf5_dest")
         sh_dir = os.path.join(self.tdx_source_dir, "vipdoc", "sh", "lday")
         os.makedirs(sh_dir)
         os.makedirs(self.hdf5_dest_dir)
-        
+
         # 3. 创建一个虚拟的通达信 .day 文件, 作为导入的数据源
         #    如果找到真实的通达信文件, 则优先使用, 否则创建虚拟文件
         dest_day_file = os.path.join(sh_dir, 'sh600000.day')
@@ -133,7 +140,8 @@ class TestTdxImport(unittest.TestCase):
         if os.path.exists(real_day_file):
             shutil.copy(real_day_file, dest_day_file)
         else:
-            dummy_data_sh = {'date': 20230103, 'open': 10.0, 'high': 11.5, 'low': 9.8, 'close': 11.2, 'amount': 550000.0, 'volume': 50000}
+            dummy_data_sh = {'date': 20230103, 'open': 10.0, 'high': 11.5,
+                             'low': 9.8, 'close': 11.2, 'amount': 550000.0, 'volume': 50000}
             create_dummy_tdx_day_file(dest_day_file, dummy_data_sh)
 
         # 4. 创建一个导入任务必需的、结构完整、内容正确的SQLite数据库
@@ -151,13 +159,24 @@ class TestTdxImport(unittest.TestCase):
         # 5. 创建一个指向临时环境的配置对象 (ConfigParser)
         #    这个配置在运行时传递给导入线程, 指导其在哪里找到源文件和存放目标文件。
         self.config = ConfigParser()
-        self.config.add_section('hdf5'); self.config.set('hdf5', 'enable', 'True'); self.config.set('hdf5', 'dir', self.hdf5_dest_dir)
-        self.config.add_section('tdx'); self.config.set('tdx', 'enable', 'True'); self.config.set('tdx', 'dir', self.tdx_source_dir)
-        self.config.add_section('ktype'); self.config.set('ktype', 'day', 'True'); self.config.set('ktype', 'min', 'False')
-        self.config.add_section('quotation'); self.config.set('quotation', 'stock', 'True'); self.config.set('quotation', 'fund', 'False')
-        self.config.add_section('weight'); self.config.set('weight', 'enable', 'False');
-        self.config.add_section('finance'); self.config.set('finance', 'enable', 'False')
-        self.config.add_section('pytdx'); self.config.set('pytdx', 'enable', 'False')
+        self.config.add_section('hdf5')
+        self.config.set('hdf5', 'enable', 'True')
+        self.config.set('hdf5', 'dir', self.hdf5_dest_dir)
+        self.config.add_section('tdx')
+        self.config.set('tdx', 'enable', 'True')
+        self.config.set('tdx', 'dir', self.tdx_source_dir)
+        self.config.add_section('ktype')
+        self.config.set('ktype', 'day', 'True')
+        self.config.set('ktype', 'min', 'False')
+        self.config.add_section('quotation')
+        self.config.set('quotation', 'stock', 'True')
+        self.config.set('quotation', 'fund', 'False')
+        self.config.add_section('weight')
+        self.config.set('weight', 'enable', 'False')
+        self.config.add_section('finance')
+        self.config.set('finance', 'enable', 'False')
+        self.config.add_section('pytdx')
+        self.config.set('pytdx', 'enable', 'False')
 
     def tearDown(self):
         """
@@ -176,7 +195,7 @@ class TestTdxImport(unittest.TestCase):
         """
         冒烟测试 (Smoke Test): 验证导入流程可以被完整触发, 并且能够正常运行结束,
         最终发出 'FINISHED' 信号, 全程不发生崩溃或死锁。
-        
+
         此测试的核心是验证流程的稳定性, 不关心导入数据的具体内容是否正确。
         通过模拟所有外部依赖, 确保测试的焦点仅在代码的执行路径上。
         """
@@ -192,7 +211,7 @@ class TestTdxImport(unittest.TestCase):
 
         # 配置mock, 模拟 search_best_tdx 返回符合其真实数据结构的虚拟服务器地址
         mock_search.return_value = [(True, 0.0, '127.0.0.1', 7709)]
-        
+
         # 配置mock, 模拟 TdxHq_API 的行为
         mock_api_instance = MagicMock()
         mock_api_instance.connect.return_value = True
@@ -202,7 +221,7 @@ class TestTdxImport(unittest.TestCase):
         runner = MockRunner()
         importer = TestImporterThread(None, self.config)
         importer.message = MockSignal(runner.on_message_from_thread)
-        
+
         # 启动导入流程
         importer.run()
 
@@ -210,7 +229,7 @@ class TestTdxImport(unittest.TestCase):
         start_time = time.time()
         while not runner.finished and time.time() - start_time < 10:
             time.sleep(0.01)
-        
+
         # 断言: 确认导入过程已正常结束
         self.assertTrue(runner.finished, "导入过程未能按预期在10秒内发出完成信号, 可能发生死锁或意外错误。")
 
@@ -241,7 +260,7 @@ class TestTdxImport(unittest.TestCase):
 
         # 配置mock, 模拟 search_best_tdx 返回符合其真实数据结构的虚拟服务器地址
         mock_search.return_value = [(True, 0.0, '127.0.0.1', 7709)]
-        
+
         # 配置mock, 模拟 TdxHq_API 的行为
         mock_api_instance = MagicMock()
         mock_api_instance.connect.return_value = True
@@ -267,28 +286,31 @@ class TestTdxImport(unittest.TestCase):
             # 1. 检查HDF5文件内部结构是否符合预期
             self.assertIn('data', f, "HDF5文件中必须存在顶层组 '/data'")
             data_group = f['/data']
-            
+
             # 2. 检查对应股票的数据集是否存在 (注意: 导入时会自动转为大写)
             stock_code = 'SH600000'
             self.assertIn(stock_code, data_group, f"数据集中应存在股票代码为 '{stock_code}' 的表")
-            
+
             dset = data_group[stock_code]
-            
+
             # 如果记录数为1, 则认为是虚拟数据, 执行严格的逐字段校验
             if dset.shape[0] == 1:
                 record = dset[0]
                 # 3. 逐字段验证数据是否经过了正确的转换和存储
                 expected_datetime = 202301030000
-                self.assertEqual(record['datetime'], expected_datetime, f"日期时间戳不匹配. 预期: {expected_datetime}, 实际: {record['datetime']}")
-                
+                self.assertEqual(record['datetime'], expected_datetime,
+                                 f"日期时间戳不匹配. 预期: {expected_datetime}, 实际: {record['datetime']}")
+
                 # 注意: HDF5中价格为放大1000倍的整数, 成交额单位为千元, 成交量单位为百股
                 expected_open = 10.0
                 actual_open = record['openPrice'] / 1000.0
-                self.assertTrue(np.isclose(actual_open, expected_open), f"开盘价不匹配. 预期: {expected_open}, 实际: {actual_open}")
+                self.assertTrue(np.isclose(actual_open, expected_open),
+                                f"开盘价不匹配. 预期: {expected_open}, 实际: {actual_open}")
 
                 expected_high = 11.5
                 actual_high = record['highPrice'] / 1000.0
-                self.assertTrue(np.isclose(actual_high, expected_high), f"最高价不匹配. 预期: {expected_high}, 实际: {actual_high}")
+                self.assertTrue(np.isclose(actual_high, expected_high),
+                                f"最高价不匹配. 预期: {expected_high}, 实际: {actual_high}")
 
                 expected_low = 9.8
                 actual_low = record['lowPrice'] / 1000.0
@@ -296,19 +318,23 @@ class TestTdxImport(unittest.TestCase):
 
                 expected_close = 11.2
                 actual_close = record['closePrice'] / 1000.0
-                self.assertTrue(np.isclose(actual_close, expected_close), f"收盘价不匹配. 预期: {expected_close}, 实际: {actual_close}")
+                self.assertTrue(np.isclose(actual_close, expected_close),
+                                f"收盘价不匹配. 预期: {expected_close}, 实际: {actual_close}")
 
                 expected_amount = 550  # 550000.0 / 1000
                 actual_amount = record['transAmount']
-                self.assertTrue(np.isclose(actual_amount, expected_amount), f"成交金额不匹配. 预期: {expected_amount} (千元), 实际: {actual_amount}")
+                self.assertTrue(np.isclose(actual_amount, expected_amount),
+                                f"成交金额不匹配. 预期: {expected_amount} (千元), 实际: {actual_amount}")
 
-                expected_volume = 500 # 50000 / 100
+                expected_volume = 500  # 50000 / 100
                 actual_volume = record['transCount']
-                self.assertTrue(np.isclose(actual_volume, expected_volume), f"成交量不匹配. 预期: {expected_volume} (百股), 实际: {actual_volume}")
-            
+                self.assertTrue(np.isclose(actual_volume, expected_volume),
+                                f"成交量不匹配. 预期: {expected_volume} (百股), 实际: {actual_volume}")
+
             # 如果记录数大于1, 则认为是真实的通达信数据, 只做基本的存在性检查
             else:
                 self.assertTrue(dset.shape[0] > 1, f"数据记录数量不正确. 预期: > 1, 实际: {dset.shape[0]}")
+
 
 if __name__ == '__main__':
     # 允许此文件作为独立的脚本直接运行, 方便单独调试

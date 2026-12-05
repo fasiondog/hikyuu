@@ -18,9 +18,6 @@ def parse_requirements(filename):
 requirements = parse_requirements('requirements.txt')
 
 current_plat = sys.platform
-# Remove the special handling of PyQt5
-# if current_plat == 'linux':
-#     requirements.remove('PyQt5')
 
 hku_version = ''
 with open('xmake.lua', 'r', encoding='utf-8') as f:
