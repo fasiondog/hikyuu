@@ -17,8 +17,8 @@ _COLLECT_NOTES = (
     '1、行情采集服务仅对预加载数据有效，在行情采集服务运行期间，hikyuu.interactive启动后，'
     '自行主动调用 start_spot_agent 函数后方自动连接采集服务获取行情数据，并更新预加载的内容数据。\n'
     '2、芝麻代理，实际已不维护，请自行实现参考代码处理。\n'
-    '3、此处采集为网络采集（请勿过于频繁）。可参考安装目录下gui子目录下的 start_qmt.py'
-    '（miniqmt已不可用）自行实现自有数据源的接入。'
+    '3、此处采集为网络采集（请勿过于频繁）。可参考安装目录下gui子目录下的 spot_server.py'
+    '自行实现自有数据源的接入。'
 )
 
 _PRELOAD_ITEMS = (
@@ -159,11 +159,6 @@ class Ui_MainWindow:
         self.tdx_dir_lineEdit.grid(row=0, column=1, sticky='ew')
         self.select_tdx_dir_pushButton = self._button(dir_row, '选择')
         self.select_tdx_dir_pushButton.grid(row=0, column=2, padx=(4, 0))
-
-        self.qmt_radioButton = self._radio(source_group, self._source_var, 'qmt',
-                                           '使用 qmt 数据下载（需要 miniqmt）（屏蔽，qmt下载数据太慢，且不稳定）')
-        self.qmt_radioButton.grid(row=3, column=0, sticky='w', pady=2)
-        self.qmt_radioButton.setEnabled(False)
 
         import_group = self._group(page, '导入设置')
         import_group.grid(row=2, column=0, sticky='nsew', pady=4)
@@ -440,7 +435,7 @@ class Ui_MainWindow:
         row.grid(row=1, column=0, sticky='w', pady=2)
         self.label_39 = self._label(row, '行情数据源：')
         self.label_39.pack(side='left', padx=(0, 4))
-        self.collect_source_comboBox = ComboBox(row, values=['qq', 'qmt'], width=8)
+        self.collect_source_comboBox = ComboBox(row, values=['qq'], width=8)
         self.collect_source_comboBox.pack(side='left')
 
         row = ttk.Frame(page)

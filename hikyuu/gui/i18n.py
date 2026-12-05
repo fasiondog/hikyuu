@@ -31,8 +31,6 @@ _EN = {'    注：HDF5存储导入时，请关闭其他 hikyuu 进程，HDF5不�
        'TCP端口号': 'TCP port',
        'TextLabel': 'TextLabel',
        'clickhouse引擎': 'ClickHouse engine',
-       'qmt': 'qmt',
-       'qmt导入功能仅支持Windows系统！': 'The QMT import feature supports Windows only!',
        'qq': 'qq',
        '{} 新增股票数：{}': '{} new stocks: {}',
        '下载历史财务数据': 'Download historical finance data',
@@ -55,8 +53,6 @@ _EN = {'    注：HDF5存储导入时，请关闭其他 hikyuu 进程，HDF5不�
        '主机名/IP：': 'Hostname/IP:',
        '交易日8:30-15:45分之间导入数据将导致盘后数据错误，是否仍要继续执行导入?': 'Importing data between 8:30 and 15:45 on a trading day will '
        'corrupt after-hours data. Continue with the import anyway?',
-       '使用 qmt 数据下载（需要 miniqmt）（屏蔽，qmt下载数据太慢，且不稳定）': 'Download via QMT data (requires miniQMT) (disabled: QMT '
-       'downloads are too slow and unstable)',
        '使用Pytdx下载数据': 'Download data via Pytdx',
        '使用芝麻代理': 'Use Zhima proxy',
        '使用通达信盘后数据（不支持分笔、分时数据，需要配置安装路径）': 'Use TDX after-hours data (tick and intraday timeline not supported; '
@@ -227,7 +223,6 @@ _EN = {'    注：HDF5存储导入时，请关闭其他 hikyuu 进程，HDF5不�
        '警告': 'Warning',
        '详情参见：': 'See details: ',
        '请勿盘中导入！': 'Do not import during trading hours!',
-       '请安装xtquant后再次尝试！': 'Please install xtquant and try again!',
        '请确认临时目录是否正确！': 'Please confirm that the temporary directory is correct!',
        '请确认通达信安装目录是否正确！': 'Please confirm that the TDX installation directory is correct!',
        '谨慎!!! 此处为全局设置，使用懒加载容易不小心遍历过多证券导致爆内存！！': 'Caution!!! This is a global setting; with lazy loading it is easy '
@@ -271,15 +266,15 @@ _EN.update({
     '1、行情采集服务仅对预加载数据有效，在行情采集服务运行期间，hikyuu.interactive启动后，'
     '自行主动调用 start_spot_agent 函数后方自动连接采集服务获取行情数据，并更新预加载的内容数据。\n'
     '2、芝麻代理，实际已不维护，请自行实现参考代码处理。\n'
-    '3、此处采集为网络采集（请勿过于频繁）。可参考安装目录下gui子目录下的 start_qmt.py'
-    '（miniqmt已不可用）自行实现自有数据源的接入。':
+    '3、此处采集为网络采集（请勿过于频繁）。可参考安装目录下gui子目录下的 spot_server.py'
+    '自行实现自有数据源的接入。':
     'Notes:\n'
     '1. The quote collection service only works with preloaded data. While the service is running, '
     'after hikyuu.interactive starts, call start_spot_agent explicitly to connect to the service, '
     'fetch quotes and update the preloaded data.\n'
     '2. The Zhima proxy is no longer maintained; implement it yourself using the reference code.\n'
-    '3. Collection here is network-based (do not poll too frequently). See start_qmt.py under the '
-    'gui directory (miniqmt is no longer available) to integrate your own data source.',
+    '3. Collection here is network-based (do not poll too frequently). See spot_server.py under the '
+    'gui directory to integrate your own data source.',
 })
 
 _current = 'zh'

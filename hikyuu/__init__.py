@@ -589,9 +589,6 @@ def realtime_update_inner(source='qq', stk_list=None):
         from hikyuu.fetcher.stock.zh_stock_a_sina_qq import get_spot
         stk_list = [s.market_code.lower() for s in stk_list]
         records = get_spot(stk_list, 'qq')
-    elif source == 'qmt':
-        from hikyuu.fetcher.stock.zh_stock_a_qmt import get_spot
-        records = get_spot(stk_list)
     else:
         hku_error(f'Not support website source: {source}!')
         return
@@ -617,14 +614,14 @@ def realtime_update_wrap():
     def realtime_update_closure(source='qq', delta=60, stk_list=None):
         """
         Update the realtime daily data
-        :param str source: the data source ('qq' | 'qmt')
+        :param str source: the data source ('qq')
         :param int delta: the minimum update interval, to prevent updating too frequently
         :param sequence stk_list: the stock list to update; if None, update all
         """
         from datetime import timedelta, datetime
         nonlocal pre_update_time
         now_update_time = datetime.now()
-        if (source == 'qmt') or (pre_update_time is None) or (now_update_time - pre_update_time) > timedelta(0, delta, 0):
+        if (pre_update_time is None) or (now_update_time - pre_update_time) > timedelta(0, delta, 0):
             realtime_update_inner(source, stk_list)
             pre_update_time = datetime.now()
             print(f"Update completed! Update time: {pre_update_time}")

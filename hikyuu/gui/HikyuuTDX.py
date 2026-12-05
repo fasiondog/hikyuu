@@ -30,7 +30,6 @@ from hikyuu.gui.data.EscapetimeThread import EscapetimeThread
 from hikyuu.gui.data.UseTdxImportToH5Thread import UseTdxImportToH5Thread
 from hikyuu.gui.data.ImportTdxToH5Task import ImportTdxToH5Task
 from hikyuu.gui.data.UsePytdxImportToH5Thread import UsePytdxImportToH5Thread
-from hikyuu.gui.data.UseQmtImportToH5Thread import UseQmtImportToH5Thread
 # from hikyuu.gui.data.CollectToMySQLThread import CollectToMySQLThread
 # from hikyuu.gui.data.CollectToMemThread import CollectToMemThread
 from hikyuu.gui.data.CollectSpotThread import CollectSpotThread
@@ -569,13 +568,6 @@ class MyMainWindow(tk.Tk, Ui_MainWindow):
             self.use_download = 'pytdx'
         self.use_tdx_number_spinBox.setValue(import_config.getint('pytdx', 'use_tdx_number', fallback=10))
 
-        # 屏蔽，qmt下载缓慢到发指，且容易中断
-        # use_qmt_download = import_config.getboolean('qmt', 'enable', fallback=False)
-        # self.qmt_radioButton.setChecked(use_qmt_download)
-        # if use_qmt_download:
-        #     self.use_download = 'qmt'
-        self.qmt_radioButton.setEnabled(False)
-
         self.on_tdx_or_pytdx_toggled()
 
         # 初始化hdf5设置
@@ -729,7 +721,6 @@ class MyMainWindow(tk.Tk, Ui_MainWindow):
             'enable': self.pytdx_radioButton.isChecked(),
             'use_tdx_number': self.use_tdx_number_spinBox.value()
         }
-        import_config['qmt'] = {'enable': self.qmt_radioButton.isChecked()}
         import_config['hdf5'] = {
             'enable': self.enable_hdf55_radioButton.isChecked(),
             'dir': self.hdf5_dir_lineEdit.text()
@@ -816,22 +807,13 @@ class MyMainWindow(tk.Tk, Ui_MainWindow):
     def on_pytdx_radioButton_clicked(self):
         if self.pytdx_radioButton.isChecked():
             self.tdx_radioButton.setChecked(False)
-            self.qmt_radioButton.setChecked(False)
             self.use_download = 'pytdx'
         self.on_tdx_or_pytdx_toggled()
 
     def on_tdx_radioButton_clicked(self):
         if self.tdx_radioButton.isChecked():
             self.pytdx_radioButton.setChecked(False)
-            self.qmt_radioButton.setChecked(False)
             self.use_download = 'tdx'
-        self.on_tdx_or_pytdx_toggled()
-
-    def on_qmt_radioButton_clicked(self):
-        if self.qmt_radioButton.isChecked():
-            self.tdx_radioButton.setChecked(False)
-            self.pytdx_radioButton.setChecked(False)
-            self.use_download = 'qmt'
         self.on_tdx_or_pytdx_toggled()
 
     def on_tdx_or_pytdx_toggled(self):
@@ -851,14 +833,6 @@ class MyMainWindow(tk.Tk, Ui_MainWindow):
             self.trans_start_dateEdit.setEnabled(True)
             self.time_start_dateEdit.setEnabled(True)
             self.use_tdx_number_spinBox.setEnabled(True)
-        elif self.use_download == 'qmt':
-            self.tdx_dir_lineEdit.setEnabled(False)
-            self.select_tdx_dir_pushButton.setEnabled(False)
-            self.import_trans_checkBox.setEnabled(False)
-            self.import_time_checkBox.setEnabled(False)
-            self.trans_start_dateEdit.setEnabled(False)
-            self.time_start_dateEdit.setEnabled(False)
-            self.use_tdx_number_spinBox.setEnabled(False)
 
     def _select_directory(self, initial_dir, line_edit):
         directory = filedialog.askdirectory(initialdir=initial_dir, parent=self)
@@ -1023,10 +997,7 @@ class MyMainWindow(tk.Tk, Ui_MainWindow):
                 if ktype != 'FINISHED':
                     self.hdf5_import_progress_bar[ktype].setValue(progress)
                 else:
-                    if self.use_download == 'qmt':
-                        self.import_detail_textEdit.append(tr('导入 {} 记录数：{}').format(msg[4], msg[5]))
-                    else:
-                        self.import_detail_textEdit.append(tr('导入 {} {} 记录数：{}').format(msg[3], msg[4], msg[5]))
+                    self.import_detail_textEdit.append(tr('导入 {} {} 记录数：{}').format(msg[3], msg[4], msg[5]))
 
             elif msg_task_name == 'IMPORT_TRANS':
                 ktype, progress = msg[2:4]
@@ -1115,16 +1086,6 @@ class MyMainWindow(tk.Tk, Ui_MainWindow):
             self.hdf5_import_thread = UseTdxImportToH5Thread(self, config)
         elif self.use_download == 'pytdx':
             self.hdf5_import_thread = UsePytdxImportToH5Thread(self, config)
-        elif self.use_download == 'qmt':
-            if sys.platform != 'win32':
-                messagebox.showinfo(tr("错误"), tr("qmt导入功能仅支持Windows系统！"), parent=self)
-                return
-            try:
-                import xtquant
-            except ImportError:
-                messagebox.showinfo(tr("错误"), tr("请安装xtquant后再次尝试！"), parent=self)
-                return
-            self.hdf5_import_thread = UseQmtImportToH5Thread(self, config)
 
         self.hdf5_import_thread.message.connect(self.on_message_from_thread, threaded=True)
         self.hdf5_import_thread.start()
