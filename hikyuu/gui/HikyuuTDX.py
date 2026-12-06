@@ -1189,5 +1189,5 @@ if __name__ == "__main__":
     else:
         myWin = MyMainWindow(capture_output=True)
 
-    myWin.geometry('1100x520')
+    myWin.geometry('1280x720')
     myWin.mainloop()
