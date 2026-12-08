@@ -2,6 +2,38 @@
 
 # 版本发布说明
 
+## 3.0.3 - 2026年12月8日
+
+**🚀 新增特性**
+
+* feat(multimarket): 新增多市场数据支持——沪深北以外市场接入，品种级证券参数表、按市场节假日日历（交易日检查）、市场信息时区字段与 `add_market` 时区参数、统一日内时钟（含夏令时/模糊小时窗口处理）；按市场与证券类型限定全量数据加载范围；SH/SZ/BJ 交易日历合并，多市场时间轴按成分股自身日历对齐；`MultiSystem` 成员可见性按市场数据延迟偏移
+* feat(margin): 新增融资融券保证金体系——`MarginBase` 组件及三种内置模型，`TradeManager` 与各交易系统接入真实保证金记账；融资利息按日计费、质押率记账；保证金账簿每日结算，追保于次日开盘强平；`SYS_WalkForward` 候选系统的融资开关延续至真实账簿；期货合约乘数纳入绝对数量测试
+* feat(trade_manage): 新增按市场路由的交易成本组件与港股交易成本模型 `TC_HK`；margin / trade cost 组件拆分为独立子目录
+* feat(trade_manage): 外币市场记账支持 `currency_rates`，影子账户继承汇率口径
+* feat(moneymanager): 新增 `t_plus_n` 参数，分钟级等子日线 K 线支持 T+1 当日买入锁定
+* feat(allocatefunds): 支持市场环境 EV 与动态总仓位缩放（受 `max_total_position` 约束），系统 EV/CN 向下传递给 MM / AF；新增 `max_signal_ratio` 校验与文档
+* feat(data): ClickHouse / HDF5 存储引擎支持非 A 股 f64 K 线表；新增美股/港股指数的 yfinance 数据导入器；pytdx 日线导入服务端请求失败时自动选择并动态适配 SetupCmd3 初始化包
+* feat(plugin): 导入插件接口新增 `addStockWeight` / `addStockParam` 并经 pywrap 暴露
+* feat(gui): HikyuuTDX 从 PySide6 迁移至 tkinter；预加载设置页可滚动且保存按钮固定，默认窗口尺寸加大
+* feat(HikyuuTdx): 优化 pytdx 协议变更导致的部分服务器失效
+
+**⚡️ 优化改进**
+
+* perf(log): 日志器热路径改为无锁、无引用计数
+* refactor: ktype 周期查找改用秒数；`Stock` 市场信息改为引用返回并新增 `isValid`；`TradeManagerBase` 内联实现移至 cpp；`add_trade_record` 不再触发结算/计息重建；清理 trade_manage、Stock、StockManager 冗余注释与文档
+
+**🐞 缺陷修复**
+
+* fix(trade): `TC_FixedA` 默认佣金调整为现行万 3 费率（行为变更：直接使用 `TC_FixedA` 默认值的回测交易成本随之变化）
+* fix(data): 市场时区配置校验；ClickHouse 数据导入去除机器时区依赖；ClickHouse K 线导入日期类型与价/量/额缩放；akshare 指数/债券接口改名适配；基金列表来源修正并补全 ETF 前缀
+* fix(market): `EU` 市场夏令时模糊小时窗口与实时调度时钟转换
+* fix(multimarket): 期货 Session 时间与港股费用修正；`Stock` 未设置交易时段统一处理，`isTransactionTime` 锚定输入日期；`setKRecordList` 不再混入注册有效期范围
+* fix(factor): 缺少交易日历的市场回退使用标的自身 K 线日期
+* fix(part): 部件参数键与 `setParam` / Python 关键字对齐
+* fix(indicator): FINANCE 请求字段缺失时跳过该条记录而非整体失败；ISLIMITUP / ISLIMITDOWN 改按除权参考价判涨跌停
+* fix(system): `MomentResult` 上报全部延迟成交；`MultiSystem` 现金记账与分支保证金账簿对齐并增加 AF 渠道上限
+* fix(pywrap): 恢复 `TradeManager` 属性绑定
+
 ## 3.0.2 - 2026年11月6日
 
 **🐞 缺陷修复**

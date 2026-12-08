@@ -1,5 +1,37 @@
 # Release Notes
 
+## 3.0.3 - December 8, 2026
+
+**🚀 New Features**
+
+* feat(multimarket): multi-market data support beyond CN A-shares (SH/SZ/BJ) — a variety-level stock parameter table, per-market holiday calendars for trading-day checks, timezone fields in market info with the `add_market` timezone parameters, and a unified intraday clock (including DST / ambiguous-hour window handling); the full data load scope is now limited by market and security type; the SH/SZ/BJ trading calendars are merged and the multi-market time axes align on the securities' own calendars; `MultiSystem` member visibility shifts by the market data lag
+* feat(margin): a new margin trading system — the `MarginBase` component with three built-in models and real margin accounting applied to `TradeManager` and the trading systems; financing interest is billed daily with collateral-rate accounting; the margin book settles daily and margin calls are liquidated at the next open; `SYS_WalkForward` carries the candidate systems' financing switches onto the real book; the futures contract multiplier is covered by absolute-number tests
+* feat(trade_manage): a new by-market trade cost router and the HK trade cost model `TC_HK`; the margin and trade cost parts are split into separate subdirectories
+* feat(trade_manage): `currency_rates` for foreign-market accounting; shadow accounts inherit the currency rates
+* feat(moneymanager): new `t_plus_n` parameter locking the shares bought on the same day (T+1) for sub-daily K-lines such as minute bars
+* feat(allocatefunds): support for the market environment EV and a dynamic total position scale bound by `max_total_position`; the system EV/CN is passed down to MM / AF; new `max_signal_ratio` validation and documentation
+* feat(data): ClickHouse / HDF5 storage engines support non-A-share f64 K-line tables; a new yfinance-based importer for US/HK index data; the pytdx day-K-line import automatically selects and dynamically adapts the SetupCmd3 init packet when a server's requests fail
+* feat(plugin): the importer plugin interfaces gain `addStockWeight` / `addStockParam`, exposed through pywrap
+* feat(gui): HikyuuTDX migrated from PySide6 to tkinter; the preload settings page is scrollable with the save button pinned, and the default window size is enlarged
+* feat(HikyuuTdx): handle the partial server failures caused by the pytdx protocol change
+
+**⚡️ Improvements**
+
+* perf(log): the logger hot path is now lock-free and refcount-free
+* refactor: the ktype period lookup switches to seconds; market info is returned by reference from `Stock` with a new `isValid`; the inline implementations of `TradeManagerBase` move to cpp; `add_trade_record` no longer triggers the settlement/interest rebuild; verbose comments and docs trimmed in trade_manage, Stock and StockManager
+
+**🐞 Bug Fixes**
+
+* fix(trade): align the `TC_FixedA` default commission with the current 0.03% rate (behavior change: backtests using the `TC_FixedA` default see their trade cost change accordingly)
+* fix(data): validate the market timezone config; remove the machine timezone dependency from the ClickHouse data import; fix the ClickHouse K-line import date type and the price/amount/volume scaling; adapt to the renamed akshare index and bond interfaces; fix the fund list sources and add the missing ETF prefixes
+* fix(market): fix the EU ambiguous-hour daylight window and the live scheduling clock conversion
+* fix(multimarket): correct the futures session times and the HK trade cost fees; unify the unset trading session handling and anchor `isTransactionTime` to the input date; `setKRecordList` no longer carries the registered validity range
+* fix(factor): fall back to the security's own K-line dates for markets without a trading calendar
+* fix(part): align the part parameter keys with `setParam` and the Python keywords
+* fix(indicator): FINANCE skips a record lacking the requested field instead of failing the whole request; ISLIMITUP / ISLIMITDOWN judge the limit on the ex-rights reference price
+* fix(system): report all delayed trades in `MomentResult`; align the `MultiSystem` cash accounting with the per-leg margin books and add the AF channel cap
+* fix(pywrap): restore the `TradeManager` property bindings
+
 ## 3.0.2 - November 6, 2026
 
 **🐞 Bug Fixes**
