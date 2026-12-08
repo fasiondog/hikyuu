@@ -342,9 +342,9 @@ StockManager/Block/Stock
         
     .. py:method:: get_stock(self, querystr)
     
-        根据"市场简称证券代码"获取对应的证券实例
-        
-        :param str querystr: 格式：“市场简称证券代码”，如"sh000001"
+        根据"市场简称证券代码"、"市场简称.证券代码"或"证券代码.市场简称"获取对应的证券实例
+
+        :param str querystr: 支持以下格式（不区分大小写）："市场简称证券代码"、"市场简称.证券代码"、"证券代码.市场简称"，如"sh000001"、"sh.000001"、"000001.sh"；证券代码本身不含 '/'
         :return: 对应的证券实例，如果实例不存在，则Null<Stock>()，不抛出异常
         :rtype: Stock
     
@@ -495,7 +495,7 @@ StockManager/Block/Stock
 
         从 sm 中移除 market_code 代表的证券，谨慎使用！！！通常用于移除临时增加的外部 Stock
 
-        :param str market_code: 证券市场标识
+        :param str market_code: 同 :py:meth:`get_stock` 支持的格式
 
     .. py:method:: get_history_finance_all_fields(self)
 
@@ -742,9 +742,9 @@ StockManager/Block/Stock
         
     .. py:method:: get(self, market_code)
 
-        根据"市场简称证券代码"获取对应的证券实例
+        根据"市场简称证券代码"、"市场简称.证券代码"或"证券代码.市场简称"获取对应的证券实例
 
-        :param str market_code: 格式：“市场简称证券代码”，如"sh000001"
+        :param str market_code: 同 :py:meth:`get_stock` 支持的格式
         :return: 对应的证券实例，如果实例不存在，则Null<Stock>()，不抛出异常
         :rtype: Stock
 
@@ -789,10 +789,10 @@ StockManager/Block/Stock
         包含的证券数量
         
     .. py:method:: __getitem__(self, market_code)
-    
-        根据"市场简称证券代码"获取对应的证券实例
-        
-        :param str market_code: 格式：“市场简称证券代码”，如"sh000001"
+
+        根据"市场简称证券代码"、"市场简称.证券代码"或"证券代码.市场简称"获取对应的证券实例
+
+        :param str market_code: 同 :py:meth:`get_stock` 支持的格式
         :return: 对应的证券实例，如果实例不存在，则Null<Stock>()，不抛出异常
         :rtype: Stock        
 

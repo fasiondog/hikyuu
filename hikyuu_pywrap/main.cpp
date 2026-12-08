@@ -210,7 +210,7 @@ PYBIND11_MODULE(core, m) {
 
         Get the corresponding security instance by "market abbreviation + security code"
 
-        :param str market_code: the format: "market abbreviation + security code", e.g. "sh000001"
+        :param str market_code: one of the supported formats, case-insensitive: "market abbreviation + security code", "market.code" or "code.market", e.g. "sh000001", "SH.000001", "000001.SH"; the security code never contains '/'
         :return: the corresponding security instance; if the instance does not exist, return an empty instance, i.e. Stock(), without raising an exception
         :rtype: Stock)");
 

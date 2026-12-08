@@ -119,8 +119,6 @@ Stock::Data::Data(const string& market, const string& code, const string& name, 
 }
 
 string Stock::Data::marketCode() const {
-    if (m_type == STOCKTYPE_CRYPTO)
-        return m_market + "/" + m_code;
     return m_market + m_code;
 }
 

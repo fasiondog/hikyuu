@@ -203,7 +203,7 @@ void export_StockManager(py::module& m) {
 
     Get the corresponding security instance by "market abbreviation + security code"
 
-    :param str querystr: the format: "market abbreviation + security code", e.g. "sh000001"
+    :param str querystr: one of the supported formats, case-insensitive: "market abbreviation + security code", "market.code" or "code.market", e.g. "sh000001", "SH.000001", "000001.SH"; the security code never contains '/'
     :return: the corresponding security instance; if the instance does not exist, return Null<Stock>() without raising an exception
     :rtype: Stock)")
 

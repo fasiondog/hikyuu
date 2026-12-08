@@ -91,6 +91,6 @@ def get_draw_title(kdata):
     if stock.code == "":
         stitle = "Block(%s) %s" % (stock.id, name) + s1
     else:
-        stitle = stock.market + "/" + stock.code + ' ' + name + s1
+        stitle = stock.market + "." + stock.code + ' ' + name + s1
 
     return stitle

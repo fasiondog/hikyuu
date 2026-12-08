@@ -366,9 +366,10 @@ StockManager/Block/Stock
 
     .. py:method:: get_stock(self, querystr)
 
-        Return the security identified by "market abbreviation + security code"
+        Return the security identified by "market abbreviation + security code", "market.code" or
+        "code.market"
 
-        :param str querystr: market abbreviation followed by the security code, e.g. "sh000001"
+        :param str querystr: one of the supported formats, case-insensitive: "market abbreviation + security code", "market.code" or "code.market", e.g. "sh000001", "SH.000001", "000001.SH"; the security code never contains '/'
         :return: the matching security; returns Null<Stock>() if it does not exist, without
                  raising an exception
         :rtype: Stock
@@ -531,7 +532,7 @@ StockManager/Block/Stock
         Remove the security identified by market_code from the manager. Use with caution!!!
         Typically used to remove temporary external Stocks that were added earlier
 
-        :param str market_code: the market-qualified security identifier
+        :param str market_code: the same formats as :py:meth:`get_stock` accepts
 
     .. py:method:: get_history_finance_all_fields(self)
 
@@ -798,10 +799,10 @@ StockManager/Block/Stock
 
     .. py:method:: get(self, market_code)
 
-        Return the security identified by "market abbreviation + security code"
+        Return the security identified by "market abbreviation + security code", "market.code" or
+        "code.market"
 
-        :param str market_code: market abbreviation followed by the security code, e.g.
-                                "sh000001"
+        :param str market_code: the same formats as :py:meth:`get_stock` accepts
         :return: the matching security; returns Null<Stock>() if it does not exist, without
                  raising an exception
         :rtype: Stock
@@ -848,10 +849,10 @@ StockManager/Block/Stock
 
     .. py:method:: __getitem__(self, market_code)
 
-        Return the security identified by "market abbreviation + security code"
+        Return the security identified by "market abbreviation + security code", "market.code" or
+        "code.market"
 
-        :param str market_code: market abbreviation followed by the security code, e.g.
-                                "sh000001"
+        :param str market_code: the same formats as :py:meth:`get_stock` accepts
         :return: the matching security; returns Null<Stock>() if it does not exist, without
                  raising an exception
         :rtype: Stock

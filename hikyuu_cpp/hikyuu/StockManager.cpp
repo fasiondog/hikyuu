@@ -858,22 +858,35 @@ const string& StockManager::datadir() const {
     return m_datadir;
 }
 
+StockMapIterator::stock_map_t::const_iterator StockManager::_findStock(
+  const string& querystr) const {
+    auto iter = m_stockDict.find(querystr);
+    if (iter != m_stockDict.end()) {
+        return iter;
+    }
+
+    // The dotted notations "MARKET.CODE" and "CODE.MARKET": every dot is a candidate boundary and
+    // both orders are tried; the dictionary key is always the "MARKETCODE" form
+    for (size_t pos = querystr.find('.'); pos != string::npos; pos = querystr.find('.', pos + 1)) {
+        const string left = querystr.substr(0, pos);
+        const string right = querystr.substr(pos + 1);
+        iter = m_stockDict.find(left + right);
+        if (iter == m_stockDict.end()) {
+            iter = m_stockDict.find(right + left);
+        }
+        if (iter != m_stockDict.end()) {
+            return iter;
+        }
+    }
+    return m_stockDict.end();
+}
+
 Stock StockManager::getStock(const string& querystr) const {
-    Stock result;
     string query_str = querystr;
     to_upper(query_str);
-    size_t pos = query_str.find('.');
-    if (pos != string::npos) {
-        // The suffix notation
-        std::string suffix = query_str.substr(pos + 1);
-        std::string prefix = query_str.substr(0, pos);
-        query_str = suffix + prefix;
-    }
-    // The CRYPTO market_code carries a slash (BINANCE/BTCUSDT) while the dictionary key does not
-    query_str.erase(std::remove(query_str.begin(), query_str.end(), '/'), query_str.end());
     std::shared_lock<std::shared_mutex> lock(*m_stockDict_mutex);
-    auto iter = m_stockDict.find(query_str);
-    return (iter != m_stockDict.end()) ? iter->second : result;
+    auto iter = _findStock(query_str);
+    return (iter != m_stockDict.end()) ? iter->second : Stock();
 }
 
 StockList StockManager::getStockList(std::function<bool(const Stock&)>&& filter) const {
@@ -1164,11 +1177,8 @@ bool StockManager::addStock(const Stock& stock) {
 void StockManager::removeStock(const string& market_code) {
     string n_market_code(market_code);
     to_upper(n_market_code);
-    // Tolerate the slash-form CRYPTO market_code, same as getStock
-    n_market_code.erase(std::remove(n_market_code.begin(), n_market_code.end(), '/'),
-                        n_market_code.end());
     std::unique_lock<std::shared_mutex> lock(*m_stockDict_mutex);
-    auto iter = m_stockDict.find(n_market_code);
+    auto iter = _findStock(n_market_code);
     if (iter != m_stockDict.end()) {
         m_stockDict.erase(iter);
     }

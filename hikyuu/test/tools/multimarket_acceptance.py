@@ -444,10 +444,13 @@ def phase_stock_list():
         if not sm.get_stock(code).is_null():
             print("FAIL: stock_list %s registered but not listed" % code)
             sys.exit(1)
-    # pair with the market_code() slash spelling must also be accepted (no bars; registration only)
-    btc = sm.get_stock("BINANCE/BTCUSDT")
+    # the market_code round-trips back through get_stock (a security code carries no '/')
+    btc = sm.get_stock("BINANCEBTCUSDT")
     if btc.is_null() or btc.get_count("DAY") != 0:
-        print("FAIL: BINANCE/BTCUSDT not registered")
+        print("FAIL: BINANCEBTCUSDT not registered")
+        sys.exit(1)
+    if sm.get_stock(btc.market_code).is_null():
+        print("FAIL: market_code %s does not round-trip" % btc.market_code)
         sys.exit(1)
     print("stock_list phase: len(sm)=%d, listed loaded, unlisted absent" % len(sm))
 

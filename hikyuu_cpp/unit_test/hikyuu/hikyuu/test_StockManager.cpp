@@ -183,6 +183,45 @@ TEST_CASE("test_StockManager_getStock") {
 }
 
 /** @par Test points */
+TEST_CASE("test_StockManager_getStock_dotted") {
+    StockManager& sm = StockManager::instance();
+    Stock stock = sm.getStock("sh000001");
+    REQUIRE_UNARY(!stock.isNull());
+
+    /** @arg The dotted notations "market.code" and "code.market" resolve to the same security */
+    CHECK_EQ(sm.getStock("SH.000001"), stock);
+    CHECK_EQ(sm.getStock("sh.000001"), stock);
+    CHECK_EQ(sm.getStock("000001.SH"), stock);
+
+    /** @arg The dotted notations apply to a longer market abbreviation too */
+    Stock hsi = sm.getStock("HKHSI");
+    REQUIRE_UNARY(!hsi.isNull());
+    CHECK_EQ(sm.getStock("HK.HSI"), hsi);
+    CHECK_EQ(sm.getStock("hsi.HK"), hsi);
+
+    /** @arg An unknown dotted code yields Null<Stock>() */
+    CHECK_EQ(sm.getStock("000001.XX"), Null<Stock>());
+    CHECK_EQ(sm.getStock("XX.000001"), Null<Stock>());
+}
+
+/** @par Test points */
+TEST_CASE("test_StockManager_removeStock") {
+    StockManager& sm = StockManager::instance();
+
+    /** @arg Remove by "code.market" removes the same security as the "market code" form */
+    Stock org = sm.getStock("SH600000");
+    REQUIRE_UNARY(!org.isNull());
+    sm.removeStock("600000.SH");
+    CHECK_UNARY(sm.getStock("SH600000").isNull());
+    CHECK_UNARY(sm.addStock(org));
+
+    /** @arg Removing an unknown dotted code is a no-op */
+    sm.removeStock("000001.XX");
+    sm.removeStock("XX.000001");
+    CHECK_UNARY(!sm.getStock("SH600000").isNull());
+}
+
+/** @par Test points */
 TEST_CASE("test_StockManager_getMarketInfo") {
     StockManager& sm = StockManager::instance();
 
@@ -814,9 +853,10 @@ TEST_CASE("test_StockManager_getStockList") {
     }
 
     /** @arg The user filter may re-enter the manager (getStock) without deadlock,
-     * because the dictionary lock is released before the filter runs */
-    StockList reentrant =
-      sm.getStockList([&sm](const Stock& s) { return !sm.getStock(s.market_code()).isNull(); });
+     * because the dictionary lock is released before the filter runs; the lookup uses the
+     * "MARKETCODE" dictionary-key form, since market_code() may carry a CRYPTO slash */
+    StockList reentrant = sm.getStockList(
+      [&sm](const Stock& s) { return !sm.getStock(s.market() + s.code()).isNull(); });
     CHECK_EQ(reentrant.size(), sm.size());
 
     /** @arg Regression guard: a filter that requests the unique lock (addStock)

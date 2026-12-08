@@ -127,8 +127,10 @@ public:
     size_t size() const noexcept;
 
     /**
-     * Get the security instance matching "market abbreviation + security code"
-     * @param querystr in the form of "market abbreviation + security code", e.g. "sh000001"
+     * Get the security instance matching the market abbreviation and the security code
+     * @param querystr in the form of "market abbreviation + security code", "market.code" or
+     *        "code.market", case-insensitive, e.g. "sh000001", "SH.000001", "000001.SH"; the
+     *        security code never contains '/'
      * @return the matching security instance; Null<Stock>() if it does not exist, no exception is
      *         thrown
      */
@@ -302,7 +304,7 @@ public:
     /**
      * Remove the matching Stock from StockManager; generally used to remove a temporarily added
      * Stock from sm
-     * @param market_code
+     * @param market_code the same forms as getStock accepts, case-insensitive
      */
     void removeStock(const string& market_code);
 
@@ -410,7 +412,8 @@ private:
     void _loadAllKDataSerial(const vector<KQuery::KType>& ktypes, const vector<string>& low_ktypes);
 
     /* Load all the K-line data and historical finance data in parallel, in a separate thread */
-    void _loadAllKDataParallel(const vector<KQuery::KType>& ktypes, const vector<string>& low_ktypes);
+    void _loadAllKDataParallel(const vector<KQuery::KType>& ktypes,
+                               const vector<string>& low_ktypes);
 
     /* Run the preload body inside a catch-all: an escaping exception would call std::terminate */
     void _loadAllKDataSafely(const vector<KQuery::KType>& ktypes, const vector<string>& low_ktypes,
@@ -474,6 +477,11 @@ private:
 
     // Internally generated sectors, created during initialization and not read from the database
     std::unordered_map<string, Block> m_innerBlocks;
+
+    /* Find the security with the supported notations "MARKETCODE", "MARKET.CODE" or "CODE.MARKET"
+     * (already uppercased by the caller); the dictionary key is always the "MARKETCODE" form.
+     * m_stockDict_mutex must be held by the caller */
+    StockMapIterator::stock_map_t::const_iterator _findStock(const string& querystr) const;
 
     StockMapIterator::stock_map_t m_stockDict;  // SH000001 -> stock
     std::shared_mutex* m_stockDict_mutex;
