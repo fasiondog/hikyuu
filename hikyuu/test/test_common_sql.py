@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from hikyuu import Datetime
 from hikyuu.data import common_clickhouse, common_mysql
+from hikyuu.data.common_clickhouse import to_ch_timestamp
 
 
 BASE_RECORDS = [
@@ -57,14 +58,10 @@ class FakeClickHouseConnect:
         return FakeClickHouseResult(self.base_records)
 
 
-class CommonSQLTest(unittest.TestCase):
+class MySQLTest(unittest.TestCase):
     @staticmethod
     def fake_mysql_table(_connect, _market, _code, ktype):
         return ktype
-
-    @staticmethod
-    def fake_clickhouse_table(_connect, market, code, ktype):
-        return (ktype, market, code)
 
     def test_mysql_period_data_does_not_include_next_period(self):
         connect = FakeMySQLConnect(BASE_RECORDS)
@@ -85,9 +82,17 @@ class CommonSQLTest(unittest.TestCase):
             ],
         )
 
+
+class ClickHouseTest(unittest.TestCase):
+    @staticmethod
+    def fake_clickhouse_table(_connect, market, code, ktype):
+        return (ktype, market, code)
+
     def test_clickhouse_period_data_does_not_include_next_period(self):
+        # ClickHouse stores true UTC seconds; build mock data with to_ch_timestamp
+        # so it stays consistent with update_extern_data's from_ch_timestamp round-trip.
         timestamp_records = [
-            (Datetime(record[0]).timestamp_utc() // 1000000, *record[1:])
+            (to_ch_timestamp(Datetime(record[0])), *record[1:])
             for record in BASE_RECORDS
         ]
         connect = FakeClickHouseConnect(timestamp_records)
@@ -109,7 +114,7 @@ class CommonSQLTest(unittest.TestCase):
                 (
                     "SH",
                     "600000",
-                    Datetime(202501310000).timestamp_utc() // 1000000,
+                    to_ch_timestamp(Datetime(202501310000)),
                     10,
                     11,
                     9,
@@ -120,7 +125,7 @@ class CommonSQLTest(unittest.TestCase):
                 (
                     "SH",
                     "600000",
-                    Datetime(202502280000).timestamp_utc() // 1000000,
+                    to_ch_timestamp(Datetime(202502280000)),
                     20,
                     21,
                     19,
@@ -132,8 +137,16 @@ class CommonSQLTest(unittest.TestCase):
         )
 
 
+def mysql_suite():
+    return unittest.TestLoader().loadTestsFromTestCase(MySQLTest)
+
+
+def clickhouse_suite():
+    return unittest.TestLoader().loadTestsFromTestCase(ClickHouseTest)
+
+
 def suite():
-    return unittest.TestLoader().loadTestsFromTestCase(CommonSQLTest)
+    return unittest.TestSuite([mysql_suite(), clickhouse_suite()])
 
 
 if __name__ == "__main__":
