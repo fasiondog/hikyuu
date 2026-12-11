@@ -216,10 +216,17 @@ def get_fund_code_name_list(market: str) -> list:
         for code, name in extra.items():
             new_list[m].setdefault(code, name)
 
-    # 逐市场替换，避免某个市场的数据源失败时把原列表清空
+    # 逐市场替换，避免某个市场的数据源失败时把原列表清空；
+    # 较上次结果缩水过大（净值类数据源在未发布完成时段会只返回部分数据）视为异常，沿用上次结果
     for m in g_market_list:
-        if new_list[m]:
-            g_fund_code_name_list[m] = [dict(code=code, name=name) for code, name in new_list[m].items()]
+        if not new_list[m]:
+            continue
+        old_count = len(g_fund_code_name_list[m])
+        if old_count and len(new_list[m]) * 2 < old_count:
+            hku_warn("获取 {} 基金列表数量异常缩水({} -> {})，疑似数据源不完整，沿用上次结果", m, old_count,
+                     len(new_list[m]))
+            continue
+        g_fund_code_name_list[m] = [dict(code=code, name=name) for code, name in new_list[m].items()]
     g_last_get_fund_code_name_list_date = now
     hku_info("获取基金列表数量: {}", len(g_fund_code_name_list[market]))
     return g_fund_code_name_list[market]

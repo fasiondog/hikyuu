@@ -124,14 +124,30 @@ def import_stock_name(connect, api, market, quotations=None):
         hku_error("获取 {} 股票代码表失败", market)
         return 0
 
-    if not quotations or 'fund' in [v.lower() for v in quotations]:
-        stk_list.extend(get_fund_code_name_list(market))
+    fund_requested = not quotations or 'fund' in [v.lower() for v in quotations]
+    fund_list = []
+    if fund_requested:
+        fund_list = get_fund_code_name_list(market)
+        stk_list.extend(fund_list)
     for stock in stk_list:
         code = str(stock['code'])
         if code not in deSet:
             newStockDict[code] = stock['name']
 
     marketid = get_marketid(connect, market)
+
+    # 基金代码表较库内有效基金数缩水过大时，视为数据源异常，库内基金不因列表缺失被误判退市
+    if fund_requested:
+        cur.execute("select count(*) from stock where marketid={} and valid=1 and type in {}".format(
+            marketid, (STOCKTYPE.FUND, STOCKTYPE.ETF)))
+        db_fund_count = cur.fetchone()[0]
+        if db_fund_count > len(fund_list) * 2:
+            hku_warn("{} 基金代码表数量异常({})，不足库内有效基金数({})的一半，本次不失效库内基金", market, len(fund_list),
+                     db_fund_count)
+            cur.execute("select code, name from stock where marketid={} and valid=1 and type in {}".format(
+                marketid, (STOCKTYPE.FUND, STOCKTYPE.ETF)))
+            for code, name in cur.fetchall():
+                newStockDict.setdefault(str(code), name)
 
     stktype_list = get_stktype_list(quotations)
     stktype_list = list(stktype_list)
