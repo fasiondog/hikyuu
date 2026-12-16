@@ -141,8 +141,8 @@ def import_stock_name(connect, api, market, quotations=None):
         cur.execute("select count(*) from stock where marketid={} and valid=1 and type in {}".format(
             marketid, (STOCKTYPE.FUND, STOCKTYPE.ETF)))
         db_fund_count = cur.fetchone()[0]
-        if db_fund_count > len(fund_list) * 2:
-            hku_warn("{} 基金代码表数量异常({})，不足库内有效基金数({})的一半，本次不失效库内基金", market, len(fund_list),
+        if len(fund_list) * 5 < db_fund_count * 4:
+            hku_warn("{} 基金代码表数量异常({})，不足库内有效基金数({})的80%，本次不失效库内基金", market, len(fund_list),
                      db_fund_count)
             cur.execute("select code, name from stock where marketid={} and valid=1 and type in {}".format(
                 marketid, (STOCKTYPE.FUND, STOCKTYPE.ETF)))

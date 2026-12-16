@@ -27,6 +27,8 @@ import re
 import akshare as ak
 import pandas as pd
 import datetime
+import json
+import os
 import math
 from hikyuu.util import *
 
@@ -155,6 +157,34 @@ for market in g_market_list:
     g_fund_code_name_list[market] = []
 g_last_get_fund_code_name_list_date = datetime.date(1990, 12, 9)
 
+# 基金代码表基线缓存文件：持久化上次完整抓取结果，使缩水检测跨进程、跨天生效
+g_fund_code_cache_file = os.path.join(os.path.expanduser('~'), '.hikyuu', 'fund_code_name_cache.json')
+
+
+def _load_fund_code_cache():
+    """启动时加载上次抓取的基金代码表基线"""
+    try:
+        with open(g_fund_code_cache_file, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        for m, items in data.items():
+            if m in g_fund_code_name_list and items:
+                g_fund_code_name_list[m] = [dict(code=code, name=name) for code, name in items.items()]
+    except (OSError, ValueError):
+        pass
+
+
+def _save_fund_code_cache():
+    try:
+        data = {m: {v['code']: v['name'] for v in g_fund_code_name_list[m]}
+                for m in g_market_list if g_fund_code_name_list[m]}
+        with open(g_fund_code_cache_file, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False)
+    except OSError:
+        pass
+
+
+_load_fund_code_cache()
+
 # 数据源漏收但仍在交易的基金，固定补入基金代码表
 g_extra_fund_list = {
     'SH': {'511880': '银华日利ETF', '511990': '华宝添益ETF'}  # 沪市货币ETF，同花顺及上交所接口均未收录
@@ -217,17 +247,22 @@ def get_fund_code_name_list(market: str) -> list:
             new_list[m].setdefault(code, name)
 
     # 逐市场替换，避免某个市场的数据源失败时把原列表清空；
-    # 较上次结果缩水过大（净值类数据源在未发布完成时段会只返回部分数据）视为异常，沿用上次结果
+    # 较基线缩水过大（净值类数据源在未发布完成时段会只返回部分数据）视为异常，沿用上次结果
     for m in g_market_list:
         if not new_list[m]:
             continue
-        old_count = len(g_fund_code_name_list[m])
-        if old_count and len(new_list[m]) * 2 < old_count:
+        old_list = g_fund_code_name_list[m]
+        old_count = len(old_list)
+        if old_count and len(new_list[m]) * 5 < old_count * 4:
             hku_warn("获取 {} 基金列表数量异常缩水({} -> {})，疑似数据源不完整，沿用上次结果", m, old_count,
                      len(new_list[m]))
             continue
+        # 与基线合并补齐（部分数据源存在覆盖缺口），基金代码只增不减，避免正常交易的基金被误判退市
+        for item in old_list:
+            new_list[m].setdefault(item['code'], item['name'])
         g_fund_code_name_list[m] = [dict(code=code, name=name) for code, name in new_list[m].items()]
     g_last_get_fund_code_name_list_date = now
+    _save_fund_code_cache()
     hku_info("获取基金列表数量: {}", len(g_fund_code_name_list[market]))
     return g_fund_code_name_list[market]
 

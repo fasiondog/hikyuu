@@ -148,8 +148,8 @@ def import_stock_name(connect, api, market, quotations=None):
             f"select count() from hku_base.stock where market='{market}' and valid=1 and type in {fund_types}"
         )
         db_fund_count = a.result_rows[0][0]
-        if db_fund_count > len(fund_list) * 2:
-            hku_warn("{} 基金代码表数量异常({})，不足库内有效基金数({})的一半，本次不失效库内基金", market, len(fund_list),
+        if len(fund_list) * 5 < db_fund_count * 4:
+            hku_warn("{} 基金代码表数量异常({})，不足库内有效基金数({})的80%，本次不失效库内基金", market, len(fund_list),
                      db_fund_count)
             a = connect.query(
                 f"select code, name from hku_base.stock where market='{market}' and valid=1 and type in {fund_types}"
