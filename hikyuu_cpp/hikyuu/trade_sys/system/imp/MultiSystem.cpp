@@ -252,6 +252,7 @@ void MultiSystem::readyForRun() {
     // entry, which calls readyForRun before the first run)
     _adoptSEProtos();
     HKU_CHECK(!m_sys_list.empty(), "No subsystem specified! {}", name());
+    _rebuildMemberStockMap();
 
     _refreshRunConfig();
 
@@ -1094,10 +1095,25 @@ void MultiSystem::_executePendingCalibration(const Datetime& date, KQuery::KType
             const KData to = a.sys ? a.sys->getTO() : KData();
             const size_t pos = barPosAt(to, leg_date);
             if (pos != Null<size_t>()) {
-                const KRecord& bar = to.getKRecord(pos);
-                price = bar.openPrice;
-                const KRecord* preday = pos == 0 ? nullptr : &to.getKRecord(pos - 1);
-                tradable = _isTradableBar(bar, preday, leg_is_buy);
+                // The leg mirrors the member's own fill, which System books in the raw coordinate:
+                // the member's m_src_kdata is exactly that NO_RECOVER copy (built at setTO with
+                // the same bars as the member TO), so the bar is read directly without a lookup.
+                // A composite's TO carries the driving axis stock instead of the leg instrument,
+                // so it falls back to the parent probe
+                const KData* src = (a.sys && a.sys->m_src_kdata.getStock() == a.stock)
+                                     ? &a.sys->m_src_kdata
+                                     : nullptr;
+                if (src && pos < src->size()) {
+                    const KRecord& bar = src->getKRecord(pos);
+                    price = bar.openPrice;
+                    const KRecord* preday = pos == 0 ? nullptr : &src->getKRecord(pos - 1);
+                    tradable = _isTradableBar(bar, preday, leg_is_buy);
+                } else {
+                    // A composite or a TO bound to another instrument: fall back to the parent raw
+                    // probe
+                    price = _getOpenPrice(leg_date, a.stock);
+                    tradable = _isTradableAt(leg_date, a.stock, leg_is_buy);
+                }
             } else {
                 // A leg stamped outside the member trading object (a replay clamp): fall back to
                 // the axis-day bar
@@ -3941,6 +3957,46 @@ void MultiSystem::_closePhaseModeC(const Datetime& datetime, bool is_adjust,
     }
 }
 
+void MultiSystem::_rebuildMemberStockMap() {
+    m_member_by_stock.clear();
+    auto collect = [&](auto&& self, const SystemList& list) -> void {
+        for (const auto& sys : list) {
+            if (!sys) {
+                continue;
+            }
+            if (sys->isComposite()) {
+                self(self, sys->getSubSystemList());
+                continue;
+            }
+            const Stock& stk = sys->getStock();
+            if (!stk.isNull()) {
+                m_member_by_stock[stk.market_code()] = sys;
+            }
+        }
+    };
+    collect(collect, m_sys_list);
+}
+
+KData MultiSystem::_getStockSrcKData(const Stock& stock) {
+    // A member's System::setTO already builds its raw series (m_src_kdata: the TO itself when it is
+    // NO_RECOVER, or the NO_RECOVER copy otherwise), so the aggregate reads it directly without
+    // another lookup: this covers both the non-adjusted run (zero copy) and the adjusted run (the
+    // raw copy is built once at setTO). An instrument without a member, or a member whose series
+    // does not cover the run query, falls back to the per-run cache
+    auto iter = m_member_by_stock.find(stock.market_code());
+    if (iter != m_member_by_stock.end() && iter->second) {
+        const KData& src = iter->second->m_src_kdata;
+        if (!src.empty() && src.getStock() == stock) {
+            KQuery want = m_kdata.getQuery();
+            want.recoverType(src.getQuery().recoverType());
+            if (src.getQuery() == want) {
+                return src;
+            }
+        }
+    }
+    return _getStockKData(stock);
+}
+
 KData MultiSystem::_getStockKData(const Stock& stock) {
     // The cache is dropped as soon as the driving KData advances: a live session replays with the
     // same query while the data grows every day, and a stale KData would make the price lookups
@@ -3954,7 +4010,14 @@ KData MultiSystem::_getStockKData(const Stock& stock) {
     if (iter != m_kdata_cache.end()) {
         return iter->second;
     }
-    KData kdata = stock.getKData(m_kdata.getQuery());
+    // The parent orders in the raw coordinate (the System contract: signals run on the adjusted
+    // KData, the fills price on the NO_RECOVER source): a NO_RECOVER run query is used as is (the
+    // shared buffer fast path), an adjusted one is converted before the lookup
+    KQuery query = m_kdata.getQuery();
+    if (query.recoverType() != KQuery::NO_RECOVER) {
+        query.recoverType(KQuery::NO_RECOVER);
+    }
+    KData kdata = stock.getKData(query);
     m_kdata_cache.emplace(stock.market_code(), kdata);
     return kdata;
 }
@@ -4209,7 +4272,7 @@ price_t MultiSystem::_getClosePrice(const Datetime& date, const Stock& stock) {
     if (stock.isNull()) {
         return 0.0;
     }
-    KData kdata = _getStockKData(stock);
+    KData kdata = _getStockSrcKData(stock);
     size_t pos = kdata.getPos(date);
     return pos == Null<size_t>() ? 0.0 : kdata.getKRecord(pos).closePrice;
 }
@@ -4218,9 +4281,9 @@ price_t MultiSystem::_getLastClosePrice(const Datetime& date, const Stock& stock
     HKU_IF_RETURN(stock.isNull(), 0.0);
     // A delisted instrument is owned by the delisting path, never re-valued here
     HKU_IF_RETURN(!stock.valid() && date > stock.lastDatetime(), 0.0);
-    // The last bar at or before the date, looked up in the same cached KData as the other price
-    // probes (the run query's kType/recover coordinate, no future data)
-    KData kdata = _getStockKData(stock);
+    // The last bar at or before the date, looked up in the same raw KData as the other price
+    // probes (the run query's kType, no future data)
+    KData kdata = _getStockSrcKData(stock);
     size_t lo = 0;
     size_t hi = kdata.size();
     while (lo < hi) {
@@ -4249,7 +4312,7 @@ bool MultiSystem::_isTradableBar(const KRecord& today, const KRecord* preday, bo
 
 bool MultiSystem::_isTradableAt(const Datetime& date, const Stock& stock, bool is_buy) {
     HKU_IF_RETURN(stock.isNull(), false);
-    KData kdata = _getStockKData(stock);
+    KData kdata = _getStockSrcKData(stock);
     size_t pos = kdata.getPos(date);
     HKU_IF_RETURN(pos == Null<size_t>(), false);
     const KRecord* preday = pos == 0 ? nullptr : &kdata.getKRecord(pos - 1);
@@ -4260,7 +4323,7 @@ price_t MultiSystem::_getOpenPrice(const Datetime& date, const Stock& stock) {
     if (stock.isNull()) {
         return 0.0;
     }
-    KData kdata = _getStockKData(stock);
+    KData kdata = _getStockSrcKData(stock);
     size_t pos = kdata.getPos(date);
     return pos == Null<size_t>() ? 0.0 : kdata.getKRecord(pos).openPrice;
 }
@@ -4323,7 +4386,7 @@ TradeRecordList MultiSystem::_forceSellDelisted(const Datetime& date) {
         _removeStockFromPoolsRecursive(pos.stock);
         // The last trading day of the instrument has passed (delisting): force liquidation at the
         // close price of the last trading day within the query window
-        KData kdata = _getStockKData(pos.stock);
+        KData kdata = _getStockSrcKData(pos.stock);
         if (kdata.empty()) {
             continue;
         }
@@ -4348,7 +4411,7 @@ TradeRecordList MultiSystem::_forceSellDelisted(const Datetime& date) {
             continue;
         }
         _removeStockFromPoolsRecursive(pos.stock);
-        KData kdata = _getStockKData(pos.stock);
+        KData kdata = _getStockSrcKData(pos.stock);
         if (kdata.empty()) {
             continue;
         }

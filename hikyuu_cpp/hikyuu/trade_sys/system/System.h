@@ -30,6 +30,7 @@ namespace hku {
 using json = nlohmann::json;
 
 class HKU_API WalkForwardSystem;
+class HKU_API MultiSystem;
 
 /**
  * Base class of the trading system
@@ -38,6 +39,7 @@ class HKU_API WalkForwardSystem;
 class HKU_API System {
     PARAMETER_SUPPORT_WITH_CHECK
     friend class HKU_API WalkForwardSystem;
+    friend class HKU_API MultiSystem;
 
 public:
     /** Default constructor */

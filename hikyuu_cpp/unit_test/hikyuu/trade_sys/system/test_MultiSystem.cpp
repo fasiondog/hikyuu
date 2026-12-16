@@ -8946,3 +8946,120 @@ TEST_CASE("test_MultiSystem_ev_forwarding") {
 }
 
 /** @} */ /** @} */
+
+// ============================================================================
+// Recovered-query regression (issue #537): the parent orders in the raw coordinate
+// ============================================================================
+
+// The selector admits every system on the first rebalance day, then selects nothing, driving
+// the sell_at_not_selected force liquidation of the parent
+class FirstDayOnlySE : public SelectorBase {
+public:
+    FirstDayOnlySE() : SelectorBase("FirstDayOnlySE") {}
+
+    SelectorPtr _clone() override {
+        return std::make_shared<FirstDayOnlySE>();
+    }
+
+    void _calculate() override {}
+
+    SystemWeightList _getSelected(Datetime) override {
+        SystemWeightList ret;
+        if (call_count++ == 0) {
+            for (auto& sys : getRealSystemList()) {
+                ret.emplace_back(sys, 1.0);
+            }
+        }
+        return ret;
+    }
+
+    int call_count{0};
+};
+
+// The window starts at the first ex-rights event of the stock in 2002, so every bar prices
+// differently under BACKWARD and NO_RECOVER (the discriminating precondition of the tests)
+static KData create_recover_discriminating_kdata(const Stock& stk, KQuery::RecoverType recover) {
+    Datetime first_event;
+    for (const auto& w : stk.getWeight()) {
+        if (w.countAsGift() == 0.0 && w.countForSell() == 0.0 && w.priceForSell() == 0.0 &&
+            w.bonus() == 0.0 && w.increasement() == 0.0 && w.suogu() == 0.0) {
+            continue;
+        }
+        if (w.datetime() >= Datetime(20020101) && w.datetime() <= Datetime(20021231)) {
+            first_event = w.datetime();
+            break;
+        }
+    }
+    return stk.getKData(KQuery(first_event, Datetime(20021231), KQuery::DAY, recover));
+}
+
+/** @par Check point (issue #537): a BACKWARD run query fills the deferred buy on the raw open */
+TEST_CASE("test_MultiSystem_recover_query_deferred_open_price") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KData bwd = create_recover_discriminating_kdata(stk, KQuery::BACKWARD);
+    KData raw = create_recover_discriminating_kdata(stk, KQuery::NO_RECOVER);
+    REQUIRE_EQ(bwd.size(), raw.size());
+    REQUIRE_GT(bwd.size(), 2);
+    /** @arg precondition: the BACKWARD open differs from the raw open on the fill day */
+    REQUIRE_GT(std::fabs(bwd[1].openPrice - raw[1].openPrice), 0.0001);
+
+    auto tm = crtTM(Datetime(199001010000LL), 1000000.0);
+    auto ms = PF_Simple(tm, SE_Fixed(), AF_FixedWeight(0.5));
+    ms->setTradeOnClose(false);
+    auto sys = create_alway_buy_sys();
+    sys->setTO(bwd);
+    ms->add(sys);
+    ms->run(bwd);
+
+    bool found = false;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business != BUSINESS_BUY) {
+            continue;
+        }
+        found = true;
+        size_t pos = raw.getPos(tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        /** @arg the parent buy fills on the raw open of the execution day */
+        CHECK_EQ(tr.realPrice, doctest::Approx(raw[pos].openPrice).epsilon(0.0001));
+        CHECK_UNARY(std::fabs(tr.realPrice - bwd[pos].openPrice) > 0.0001);
+        break;
+    }
+    /** @arg the deferred parent buy really happened */
+    CHECK_UNARY(found);
+}
+
+/** @par Check point (issue #537): a BACKWARD run query fills the force sell on the raw close */
+TEST_CASE("test_MultiSystem_recover_query_force_sell_price") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KData bwd = create_recover_discriminating_kdata(stk, KQuery::BACKWARD);
+    KData raw = create_recover_discriminating_kdata(stk, KQuery::NO_RECOVER);
+    REQUIRE_EQ(bwd.size(), raw.size());
+    REQUIRE_GT(bwd.size(), 2);
+    /** @arg precondition: the BACKWARD close differs from the raw close on the force sell day */
+    REQUIRE_GT(std::fabs(bwd[1].closePrice - raw[1].closePrice), 0.0001);
+
+    auto tm = crtTM(Datetime(199001010000LL), 1000000.0);
+    auto ms = PF_Simple(tm, std::make_shared<FirstDayOnlySE>(), AF_FixedWeight(0.5));
+    auto sys = create_alway_buy_sys();
+    sys->setTO(bwd);
+    ms->add(sys);
+    ms->run(bwd);
+
+    bool found = false;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business != BUSINESS_SELL) {
+            continue;
+        }
+        found = true;
+        size_t pos = raw.getPos(tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        /** @arg the parent force sell fills on the raw close of the execution day */
+        CHECK_EQ(tr.realPrice, doctest::Approx(raw[pos].closePrice).epsilon(0.0001));
+        CHECK_UNARY(std::fabs(tr.realPrice - bwd[pos].closePrice) > 0.0001);
+        break;
+    }
+    /** @arg the force liquidation of the unselected sub-system really happened */
+    CHECK_UNARY(found);
+}

@@ -728,8 +728,20 @@ private:
     static void _topUpCoverCash(const TMPtr& tm, bool enabled, const Datetime& date,
                                 const Stock& stock, price_t price, double number);
 
-    /** Get the KData of the instrument within the run query (with the per-run cache) */
+    /** Get the raw (NO_RECOVER) KData of the instrument within the run query kType: the parent
+     *  prices orders and judges tradability in the raw coordinate, mirroring the System contract
+     *  that the fills price on the original source while the signals run on the adjusted KData.
+     *  A member's own raw series (System::m_src_kdata) is preferred, so the run query is only
+     *  fetched for an instrument without a member (the per-run cache backs that fallback) */
+    KData _getStockSrcKData(const Stock& stock);
+
+    /** Get the NO_RECOVER KData of the instrument within the run query kType (with the per-run
+     *  cache): the fallback backing of _getStockSrcKData for an instrument without a member */
     KData _getStockKData(const Stock& stock);
+
+    /** Rebuild the member stock -> member system index (recursively through the nested aggregates)
+     */
+    void _rebuildMemberStockMap();
 
     /** Note one driven axis day (idempotent): the rolling history feeds the trading-day lag target
      *  ("the axis day lag steps before d"), kept bounded by the largest member lag + 1 */
@@ -889,7 +901,11 @@ private:
     // state: maintained by add(), rebuilt by readyForRun, neither serialized nor copied by clone.
     std::unordered_map<System*, size_t> m_sub_index;
     std::unordered_map<string, KData>
-      m_kdata_cache;  // The instrument KData cache within the run query (runtime, not serialized)
+      m_kdata_cache;  // The instrument NO_RECOVER KData cache within the run query kType (runtime,
+                      // not serialized)
+    std::unordered_map<string, SystemPtr>
+      m_member_by_stock;  // The leaf member index by market code (runtime, rebuilt by readyForRun,
+                          // not serialized)
     Datetime m_kdata_cache_mark;    // The last-bar datetime the cache was built for: the cache is
                                     // dropped as soon as the driving KData advances (live sessions
                                     // reuse the same query while the data grows daily)

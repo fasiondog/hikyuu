@@ -51,7 +51,16 @@ void RunMultiSystemInStrategy::_refreshSubKDataRecursive(const std::shared_ptr<M
         if (sub->isComposite()) {
             _refreshSubKDataRecursive(std::dynamic_pointer_cast<MultiSystem>(sub));
         } else if (!sub->getStock().isNull()) {
-            KData kd = sub->getStock().getKData(m_query);
+            const Stock& stk = sub->getStock();
+            const KData cur = sub->getTO();
+            // The member trading object already carries the latest bar of the instrument: the
+            // open/close/run calls of one session share a single refresh (the adjusted query is
+            // the expensive part and would otherwise be recomputed on every call)
+            if (!cur.empty() && cur.getQuery() == m_query &&
+                cur.back().datetime == stk.lastDatetime()) {
+                continue;
+            }
+            KData kd = stk.getKData(m_query);
             // An empty KData (the data is not loaded yet, e.g. at construction time) must not
             // overwrite an already valid trading object
             if (!kd.empty()) {
