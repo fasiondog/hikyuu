@@ -3,3 +3,4 @@ _site
 .jekyll-cache
 .screenshots
 .vscode
+.box*
