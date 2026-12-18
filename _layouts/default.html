@@ -153,6 +153,39 @@
       background: rgba(255, 255, 255, 0.15);
     }
 
+    /* 语言切换：与主站样式一致 */
+    .lang-switch {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      flex-shrink: 0;
+    }
+
+    .lang-switch a {
+      color: #cbd5e1;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.4;
+      padding: 0.25rem 0.7rem;
+      border-radius: 9999px;
+      text-decoration: none;
+      transition: all 0.25s ease;
+    }
+
+    .lang-switch a:hover {
+      color: #ffffff;
+    }
+
+    .lang-switch a.active {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(99, 102, 241, 0.4);
+    }
+
     /* 亮色显示月亮（点击切到暗色），暗色显示太阳 */
     html[data-theme="light"] .icon-sun {
       display: none;
@@ -163,8 +196,30 @@
     }
 
     @media (max-width: 640px) {
+      .nav-container {
+        padding: 0.85rem 1rem;
+      }
+
+      .nav-logo {
+        font-size: 1.25rem;
+      }
+
       .nav-links {
-        gap: 1.25rem;
+        gap: 0.6rem;
+      }
+
+      .nav-links a {
+        font-size: 0.9rem;
+      }
+
+      .lang-switch a {
+        font-size: 0.72rem;
+        padding: 0.2rem 0.45rem;
+      }
+
+      .theme-toggle {
+        width: 2rem;
+        height: 2rem;
       }
     }
 
@@ -445,6 +500,13 @@
   </style>
 </head>
 <body>
+  {% if page.lang == 'en' %}
+    {% assign lang_zh_url = page.url | replace: '/blog/en/', '/blog/zh/' %}
+    {% assign lang_en_url = page.url %}
+  {% else %}
+    {% assign lang_zh_url = page.url %}
+    {% assign lang_en_url = page.url | replace: '/blog/zh/', '/blog/en/' %}
+  {% endif %}
   <nav class="navbar">
     <div class="nav-container">
       <a href="/" class="nav-logo">Hikyuu</a>
@@ -452,6 +514,12 @@
         <li><a href="/">{% if page.lang == 'en' %}Home{% else %}首页{% endif %}</a></li>
         <li><a href="{% if page.lang == 'en' %}{{ '/blog/en/' | relative_url }}{% else %}{{ '/blog/zh/' | relative_url }}{% endif %}">{% if page.lang == 'en' %}Blog{% else %}博客{% endif %}</a></li>
         <li><a href="https://github.com/fasiondog/hikyuu">GitHub</a></li>
+        <li>
+          <div class="lang-switch" role="group" aria-label="{% if page.lang == 'en' %}Language{% else %}语言{% endif %}">
+            <a href="{{ lang_zh_url | relative_url }}" data-lang="zh"{% if page.lang != 'en' %} class="active" aria-current="true"{% endif %}>中文</a>
+            <a href="{{ lang_en_url | relative_url }}" data-lang="en"{% if page.lang == 'en' %} class="active" aria-current="true"{% endif %}>English</a>
+          </div>
+        </li>
         <li>
           <button type="button" class="theme-toggle" id="themeToggle"
             aria-label="{% if page.lang == 'en' %}Toggle theme{% else %}切换主题{% endif %}">
@@ -482,6 +550,13 @@
     (function () {
       var KEY = 'hikyuu-blog-theme';
       var btn = document.getElementById('themeToggle');
+
+      // 记录语言选择，与主站 localStorage('hikyuu-lang') 保持一致
+      document.querySelectorAll('.lang-switch a[data-lang]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          try { localStorage.setItem('hikyuu-lang', el.getAttribute('data-lang')); } catch (e) { }
+        });
+      });
 
       function setTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme);
