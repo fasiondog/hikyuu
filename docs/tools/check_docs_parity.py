@@ -330,6 +330,17 @@ def main():
     errors.extend(_cross_language_links(EN_DIR, "zh-cn"))
     errors.extend(_cross_language_links(ZH_DIR, "en"))
 
+    # Check 14: docs/zh must not use "腿" as a term (a literal translation of English leg);
+    # the idiom "拖后腿" is allowed. See glossary §1.
+    for rel in sorted(zh_files):
+        if rel in allowlist:
+            continue
+        path = os.path.join(ZH_DIR, rel)
+        with open(path, "r", encoding="utf-8") as f:
+            for lineno, line in enumerate(f, 1):
+                if "腿" in line.replace("拖后腿", ""):
+                    errors.append("%s:%d: banned wording 腿 found in docs/zh" % (rel, lineno))
+
     if args.full:
         # Check 8: _static same-name file hashes.
         en_static = static_hashes(EN_DIR)
