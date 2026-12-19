@@ -200,15 +200,6 @@ System::~System() {}
 void System::initParam() {
     setParam<bool>("trace", false);
 
-    setParam<string>("decision_ledger_dir", "");
-    setParam<string>("decision_ledger_run_id", "");
-    // The aggregate session overwrites this with the MultiSystem's own mode while it runs and
-    // restores it after; set it by hand only when a sub-system reruns alone into a shared run dir
-    setParam<string>("decision_ledger_nest_mode", "A");
-    setParam<int>("decision_ledger_sys_sn", 1);
-    setParam<int>("decision_ledger_node_id", 0);
-    setParam<int>("decision_ledger_writer_id", 0);
-
     // The limit of the consecutive delayed trade requests; it must be >= 0 and 0 means only one
     // delay is allowed
     setParam<int>("max_delay_count", 3);
@@ -251,6 +242,21 @@ void System::initParam() {
     setParam<bool>("shared_tp", false);
     setParam<bool>("shared_pg", false);
     setParam<bool>("shared_sp", false);
+
+    // Decision ledger: decision_ledger_dir is the only switch
+    setParam<string>("decision_ledger_dir", "");
+
+    // Advanced, normally unset: an explicit id pins the directory to it (same id reruns rewrite
+    // it in place, a foreign id refuses to open); leaving it empty derives the id from the clock
+    setParam<string>("decision_ledger_run_id", "");
+
+    // Framework managed: the aggregate session overwrites nest_mode while it runs and the run
+    // allocator assigns the identity coords; align them by hand only when a sub-system reruns
+    // alone into a shared run dir
+    setParam<string>("decision_ledger_nest_mode", "A");
+    setParam<int>("decision_ledger_sys_sn", 1);
+    setParam<int>("decision_ledger_node_id", 0);
+    setParam<int>("decision_ledger_writer_id", 0);
 }
 
 void System::setNotSharedAll() {

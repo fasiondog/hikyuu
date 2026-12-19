@@ -145,13 +145,20 @@ Notes:
   reported and the writer attached first keeps it.
 - A ``max_delay_count`` above 3 refuses to start the ledger (the intent ids could alias inside
   the ring).
+- ``decision_ledger_nest_mode`` and ``decision_ledger_sys_sn`` / ``decision_ledger_node_id`` /
+  ``decision_ledger_writer_id`` are framework-managed parameters the user must not set directly:
+  the aggregate session overwrites nest_mode with the aggregate mode while it runs and restores
+  it afterwards, and the run-level allocator assigns the three identity coordinates; they only
+  need aligning by hand when a sub-system reruns alone into a shared ``run_dir`` to its identity
+  inside the aggregate.
 - A recorder attached from outside through ``setAttributionRecorder`` is not dropped when the
   backtest ends; its owner calls ``finish``.
-- Without an explicit ``decision_ledger_run_id`` the run id is derived from the clock and the
-  directory belongs to that run alone, so the next run overwrites it. An explicit ``run_id`` which
-  differs from the one the directory already holds, or which is longer than 15 bytes, leaves the
-  ledger disabled with a warning logged while the backtest completes; an unwritable directory is
-  handled the same way.
+- ``decision_ledger_run_id`` should normally stay unset: the run id is then derived from the clock
+  and the directory belongs to that run alone, so the next run overwrites it. Pinning an explicit
+  id is advanced usage — the same id rewrites that directory in place while a directory held by
+  another run refuses to open. An explicit ``run_id`` which differs from the one the directory
+  already holds, or which is longer than 15 bytes, leaves the ledger disabled with a warning
+  logged while the backtest completes; an unwritable directory is handled the same way.
 - The ledger is an append-only event stream; it must never interrupt or change the backtest
   results: a ledger which fails to start only leaves an error or warning log; a missing plugin or
   an invalid license disables recording with a warning and the backtest completes as usual.
