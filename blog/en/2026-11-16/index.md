@@ -3,6 +3,7 @@ layout: post
 title: "Sample Post: How This Blog Works"
 date: 2026-11-16
 lang: en
+tags: [Blog]
 ---
 
 This is a sample post demonstrating how to write articles for this blog. It can be deleted or rewritten.

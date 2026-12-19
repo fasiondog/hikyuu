@@ -74,6 +74,10 @@
       box-sizing: border-box;
     }
 
+    [hidden] {
+      display: none !important;
+    }
+
     html {
       scroll-behavior: smooth;
     }
@@ -262,6 +266,100 @@
       font-size: 1.05rem;
     }
 
+    /* 博客工具条：搜索与归档入口 */
+    .blog-tools {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 1.75rem;
+    }
+
+    .blog-search {
+      position: relative;
+      flex: 1 1 260px;
+    }
+
+    .blog-search svg {
+      position: absolute;
+      left: 0.9rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .blog-search input {
+      width: 100%;
+      padding: 0.65rem 1rem 0.65rem 2.5rem;
+      font-size: 0.95rem;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 9999px;
+      outline: none;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .blog-search input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .blog-search input:focus {
+      border-color: var(--primary-light);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+    }
+
+    .archive-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.65rem 1.2rem;
+      border-radius: 9999px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.25s ease;
+    }
+
+    .archive-link:hover {
+      background: #4f46e5;
+    }
+
+    .tag-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .tag-chip {
+      padding: 0.3rem 0.85rem;
+      border-radius: 9999px;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      color: var(--text-secondary);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tag-chip:hover {
+      border-color: var(--card-hover-border);
+      color: var(--text);
+    }
+
+    .tag-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
     /* 年份分组 */
     .year-group {
       margin-bottom: 3rem;
@@ -272,8 +370,36 @@
       font-weight: 700;
       color: var(--text-secondary);
       margin-bottom: 1rem;
-      padding-bottom: 0.5rem;
       border-bottom: 2px solid var(--divider);
+    }
+
+    .year-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0 0 0.5rem;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .year-chevron {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: transform 0.25s ease;
+    }
+
+    .year-group.collapsed .year-chevron {
+      transform: rotate(-90deg);
+    }
+
+    .year-group.collapsed .post-list {
+      display: none;
     }
 
     .post-list {
@@ -325,10 +451,167 @@
       font-size: 0.95rem;
     }
 
+    .post-card-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    .post-card-tags,
+    .archive-tags {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .post-tag {
+      display: inline-block;
+      padding: 0.1rem 0.55rem;
+      border-radius: 9999px;
+      background: rgba(99, 102, 241, 0.12);
+      color: var(--primary-light);
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.6;
+    }
+
+    html[data-theme="light"] .post-tag {
+      color: var(--primary);
+      background: rgba(99, 102, 241, 0.08);
+    }
+
+    .load-more-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 2rem;
+    }
+
+    .load-more {
+      padding: 0.7rem 1.8rem;
+      border-radius: 9999px;
+      border: none;
+      background: var(--primary);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.25s ease;
+    }
+
+    .load-more:hover {
+      background: #4f46e5;
+    }
+
+    .search-status {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+    }
+
+    #searchResults {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
     .blog-empty {
       text-align: center;
       color: var(--text-muted);
       padding: 4rem 0;
+    }
+
+    /* 归档页 */
+    .archive-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .archive-nav a {
+      padding: 0.3rem 0.85rem;
+      border-radius: 9999px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      font-weight: 500;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+
+    .archive-nav a:hover {
+      border-color: var(--card-hover-border);
+      color: var(--primary-light);
+    }
+
+    html[data-theme="light"] .archive-nav a:hover {
+      color: var(--primary);
+    }
+
+    .archive-year {
+      margin-bottom: 2.5rem;
+      scroll-margin-top: 6rem;
+    }
+
+    .archive-year-heading {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--divider);
+      margin-bottom: 1.25rem;
+    }
+
+    .archive-month-heading {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 1.25rem 0 0.6rem;
+    }
+
+    .archive-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .archive-item {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.65rem 0;
+      border-bottom: 1px dashed var(--divider);
+    }
+
+    .archive-item:last-child {
+      border-bottom: none;
+    }
+
+    .archive-day {
+      flex-shrink: 0;
+      width: 2.2rem;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+    }
+
+    .archive-title {
+      color: var(--text);
+      font-weight: 600;
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+
+    .archive-title:hover {
+      color: var(--primary-light);
+    }
+
+    html[data-theme="light"] .archive-title:hover {
+      color: var(--primary);
     }
 
     /* 文章页 */

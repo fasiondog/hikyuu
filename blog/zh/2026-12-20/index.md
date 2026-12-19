@@ -3,6 +3,7 @@ layout: post
 title: 投资组合 PF 三种模式详解：以 RSI 与 IBS 均值回归混合策略为例
 date: 2026-12-20
 lang: zh
+tags: [策略, 投资组合]
 summary: 用 RSI 均值回归 + IBS 均值回归两个 SYS 做样本，把 PF_ModeA / PF_ModeB / PF_ModeC 三种组合模式的机制、默认值差异与适用场景讲清楚。
 ---
 

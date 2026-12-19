@@ -4,23 +4,66 @@ title: 博客
 lang: zh
 ---
 
+{% assign posts = site.pages | where: "layout", "post" | where: "lang", "zh" | sort: "date" | reverse %}
+{% assign tag_string = "" %}
+{% for post in posts %}
+  {% if post.tags %}
+    {% for tag in post.tags %}
+      {% assign tag_string = tag_string | append: tag | append: "," %}
+    {% endfor %}
+  {% endif %}
+{% endfor %}
+{% assign all_tags = tag_string | split: "," | uniq | sort %}
+
 <div class="blog-header">
   <span class="blog-badge">Hikyuu Blog</span>
   <h1>博客</h1>
   <p>Hikyuu 相关的文章与笔记</p>
+  <div class="blog-tools">
+    <div class="blog-search">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-3.5-3.5" />
+      </svg>
+      <input type="search" id="blogSearch" placeholder="搜索标题、摘要或标签…" aria-label="搜索文章">
+    </div>
+    <a class="archive-link" href="{{ '/blog/zh/archive/' | relative_url }}">文章归档 →</a>
+  </div>
+  {% if all_tags.size > 0 %}
+  <div class="tag-filters" role="group" aria-label="按标签筛选">
+    <button type="button" class="tag-chip active" data-tag="" aria-pressed="true">全部</button>
+    {% for tag in all_tags %}
+    <button type="button" class="tag-chip" data-tag="{{ tag | escape }}" aria-pressed="false">{{ tag }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
 </div>
 
-{% assign posts = site.pages | where: "layout", "post" | where: "lang", "zh" | sort: "date" | reverse %}
+<div id="blogList" data-lang="zh" data-index-url="{{ '/blog/search.json' | relative_url }}">
 {% if posts.size > 0 %}
 {% assign posts_by_year = posts | group_by_exp: "post", "post.date | date: '%Y'" %}
 {% for year_group in posts_by_year %}
 <section class="year-group">
-  <h2 class="year-heading">{{ year_group.name }} 年</h2>
+  <h2 class="year-heading">
+    <button type="button" class="year-toggle" aria-expanded="true">
+      <span>{{ year_group.name }} 年</span>
+      <svg class="year-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+    </button>
+  </h2>
   <div class="post-list">
     {% for post in year_group.items %}
     {% capture excerpt %}{{ post.content | strip_html | strip_newlines | truncate: 120 }}{% endcapture %}
-    <a class="post-card" href="{{ post.url | relative_url }}">
-      <span class="post-card-date">{{ post.date | date: "%Y-%m-%d" }}</span>
+    <a class="post-card" href="{{ post.url | relative_url }}" data-tags="{{ post.tags | join: ',' | escape }}">
+      <div class="post-card-meta">
+        <span class="post-card-date">{{ post.date | date: "%Y-%m-%d" }}</span>
+        {% if post.tags.size > 0 %}
+        <span class="post-card-tags">
+          {% for tag in post.tags %}<span class="post-tag">{{ tag }}</span>{% endfor %}
+        </span>
+        {% endif %}
+      </div>
       <h3>{{ post.title }}</h3>
       <p>{{ post.summary | default: excerpt }}</p>
     </a>
@@ -28,6 +71,15 @@ lang: zh
   </div>
 </section>
 {% endfor %}
+<div class="load-more-wrap" hidden>
+  <button type="button" class="load-more" id="loadMore">加载更多</button>
+</div>
 {% else %}
 <div class="blog-empty">暂无文章</div>
 {% endif %}
+</div>
+
+<p class="search-status" id="searchStatus" hidden></p>
+<div id="searchResults" hidden></div>
+
+<script src="{{ '/javascripts/blog-list.js' | relative_url }}" defer></script>

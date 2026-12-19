@@ -1,0 +1,50 @@
+---
+layout: default
+title: 文章归档
+lang: zh
+permalink: /blog/zh/archive/
+---
+
+{% assign posts = site.pages | where: "layout", "post" | where: "lang", "zh" | sort: "date" | reverse %}
+
+<div class="blog-header">
+  <span class="blog-badge">Hikyuu Blog</span>
+  <h1>文章归档</h1>
+  <p>按时间线浏览全部文章</p>
+</div>
+
+{% if posts.size > 0 %}
+{% assign posts_by_year = posts | group_by_exp: "post", "post.date | date: '%Y'" %}
+<div class="archive-nav">
+  {% for year_group in posts_by_year %}
+  <a href="#year-{{ year_group.name }}">{{ year_group.name }} 年</a>
+  {% endfor %}
+</div>
+{% for year_group in posts_by_year %}
+<section class="archive-year" id="year-{{ year_group.name }}">
+  <h2 class="archive-year-heading">{{ year_group.name }} 年</h2>
+  {% assign posts_by_month = year_group.items | group_by_exp: "post", "post.date | date: '%Y-%m'" %}
+  {% for month_group in posts_by_month %}
+  {% assign parts = month_group.name | split: "-" %}
+  <h3 class="archive-month-heading">{{ parts[0] }} 年 {{ parts[1] | plus: 0 }} 月</h3>
+  <ul class="archive-list">
+    {% for post in month_group.items %}
+    <li class="archive-item">
+      <span class="archive-day">{{ post.date | date: "%d" }}</span>
+      <a class="archive-title" href="{{ post.url | relative_url }}">{{ post.title }}</a>
+      {% if post.tags.size > 0 %}
+      <span class="archive-tags">
+        {% for tag in post.tags %}<span class="post-tag">{{ tag }}</span>{% endfor %}
+      </span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+</section>
+{% endfor %}
+{% else %}
+<div class="blog-empty">暂无文章</div>
+{% endif %}
+
+<a class="back-link" href="{{ '/blog/zh/' | relative_url }}">← 返回博客目录</a>

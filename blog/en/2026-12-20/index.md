@@ -3,6 +3,7 @@ layout: post
 title: "Three Portfolio (PF) Modes Explained: An RSI + IBS Mean-Reversion Example"
 date: 2026-12-20
 lang: en
+tags: [Strategy, Portfolio]
 summary: Run RSI mean reversion and IBS mean reversion as two SYS side by side, and walk through what PF_ModeA / PF_ModeB / PF_ModeC each do, where their defaults differ, and which one to pick.
 ---
 

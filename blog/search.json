@@ -1,0 +1,22 @@
+---
+layout: null
+permalink: /blog/search.json
+---
+{% assign posts = site.pages | where: "layout", "post" | sort: "date" | reverse %}
+[
+{% for post in posts %}
+  {% if post.summary %}
+    {% assign summary_text = post.summary %}
+  {% else %}
+    {% capture summary_text %}{{ post.content | strip_html | strip_newlines | truncate: 160 }}{% endcapture %}
+  {% endif %}
+  {
+    "title": {{ post.title | jsonify }},
+    "url": {{ post.url | relative_url | jsonify }},
+    "date": {{ post.date | date: "%Y-%m-%d" | jsonify }},
+    "lang": {{ post.lang | jsonify }},
+    "tags": {{ post.tags | jsonify }},
+    "summary": {{ summary_text | strip_newlines | jsonify }}
+  }{% unless forloop.last %},{% endunless %}
+{% endfor %}
+]

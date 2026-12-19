@@ -3,6 +3,7 @@ layout: post
 title: Implementing an IBS Mean-Reversion Trading Strategy
 date: 2026-12-19
 lang: en
+tags: [Strategy, Mean Reversion]
 summary: Implement IBS mean reversion in Hikyuu and throw it at the entire A-share market to see what happens. The goal is to get you through the "change one parameter, test a class of stocks" loop in minutes — not to prove this parameter set makes money.
 ---
 
