@@ -169,6 +169,12 @@ differs between them, which changes what a record means:
 - **Mode C**: the sub-systems share the parent's real account (the legacy Portfolio behaviour),
   so their fills are account fills directly.
 
+The recorded mode marker normally needs no manual setup: a standalone SYS always records as mode A,
+``MultiSystem::run`` lets the aggregate session overwrite ``decision_ledger_nest_mode`` with the
+aggregate's own mode and restore it when the run finishes, and a sub-system's mode is stamped from
+the parent tree. Only re-running a sub-system alone into a shared ``run_dir`` requires setting the
+parameter to the aggregate's actual mode, otherwise the records would be read under the wrong mode.
+
 Attribution holds at every node, but not every pair of nodes can be added, so the reader takes one
 layer:
 

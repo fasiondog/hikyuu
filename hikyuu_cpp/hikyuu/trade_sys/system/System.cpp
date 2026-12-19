@@ -202,8 +202,8 @@ void System::initParam() {
 
     setParam<string>("decision_ledger_dir", "");
     setParam<string>("decision_ledger_run_id", "");
-    // A standalone system behaves as the parent of Mode A; nested modes become meaningful when
-    // the parent/child systems share one run
+    // The aggregate session overwrites this with the MultiSystem's own mode while it runs and
+    // restores it after; set it by hand only when a sub-system reruns alone into a shared run dir
     setParam<string>("decision_ledger_nest_mode", "A");
     setParam<int>("decision_ledger_sys_sn", 1);
     setParam<int>("decision_ledger_node_id", 0);
