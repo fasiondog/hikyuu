@@ -4,6 +4,117 @@
   <meta charset="UTF-8">
   <title>{% if page.title %}{{ page.title }} · {% endif %}Hikyuu</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% assign meta_description = page.description | default: page.summary %}
+  {% if meta_description == nil or meta_description == '' %}
+    {% assign meta_description = page.content | strip_html | strip_newlines | truncate: 150 %}
+  {% endif %}
+  {% assign meta_description = meta_description | strip_newlines %}
+  {% if page.lang == 'en' %}
+    {% assign hreflang_self = 'en' %}
+    {% assign hreflang_alt = 'zh-CN' %}
+    {% assign alt_url = page.url | replace: '/blog/en/', '/blog/zh/' %}
+    {% assign blog_index_url = '/blog/en/' %}
+  {% else %}
+    {% assign hreflang_self = 'zh-CN' %}
+    {% assign hreflang_alt = 'en' %}
+    {% assign alt_url = page.url | replace: '/blog/zh/', '/blog/en/' %}
+    {% assign blog_index_url = '/blog/zh/' %}
+  {% endif %}
+  {% assign alt_page = site.pages | where: "url", alt_url | first %}
+  <meta name="description" content="{{ meta_description | escape }}">
+  <link rel="canonical" href="{{ page.url | absolute_url }}">
+  {% if alt_page %}
+  <link rel="alternate" hreflang="{{ hreflang_self }}" href="{{ page.url | absolute_url }}">
+  <link rel="alternate" hreflang="{{ hreflang_alt }}" href="{{ alt_url | absolute_url }}">
+  {% endif %}
+  <meta property="og:type" content="{% if page.layout == 'post' %}article{% else %}website{% endif %}">
+  <meta property="og:site_name" content="Hikyuu">
+  <meta property="og:title" content="{{ page.title | escape }} · Hikyuu">
+  <meta property="og:description" content="{{ meta_description | escape }}">
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  <meta property="og:locale" content="{% if page.lang == 'en' %}en_US{% else %}zh_CN{% endif %}">
+  <meta property="og:locale:alternate" content="{% if page.lang == 'en' %}zh_CN{% else %}en_US{% endif %}">
+  <meta property="og:image" content="{{ '/images/hikyuu-logo.png' | absolute_url }}">
+  {% if page.layout == 'post' %}
+  <meta property="article:published_time" content="{{ page.date | date_to_xmlschema }}">
+  {% if page.tags.size > 0 %}
+  <meta property="article:tag" content="{{ page.tags | join: ', ' | escape }}">
+  {% endif %}
+  {% endif %}
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{{ page.title | escape }} · Hikyuu">
+  <meta name="twitter:description" content="{{ meta_description | escape }}">
+  <meta name="twitter:image" content="{{ '/images/hikyuu-logo.png' | absolute_url }}">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {% if page.layout == 'post' %}
+      {
+        "@type": "BlogPosting",
+        "headline": {{ page.title | jsonify }},
+        "description": {{ meta_description | jsonify }},
+        "inLanguage": "{% if page.lang == 'en' %}en{% else %}zh-CN{% endif %}",
+        "datePublished": "{{ page.date | date_to_xmlschema }}",
+        "dateModified": "{{ page.date | date_to_xmlschema }}",
+        "url": {{ page.url | absolute_url | jsonify }},
+        "mainEntityOfPage": {
+          "@type": "WebPage",
+          "@id": {{ page.url | absolute_url | jsonify }}
+        },
+        "author": {
+          "@type": "Organization",
+          "name": "Hikyuu",
+          "url": "https://github.com/fasiondog/hikyuu"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Hikyuu",
+          "url": "https://hikyuu.org/"
+        }{% if page.tags.size > 0 %},
+        "keywords": {{ page.tags | join: ', ' | jsonify }}{% endif %}
+      },
+      {% else %}
+      {
+        "@type": "CollectionPage",
+        "name": {{ page.title | jsonify }},
+        "description": {{ meta_description | jsonify }},
+        "inLanguage": "{% if page.lang == 'en' %}en{% else %}zh-CN{% endif %}",
+        "url": {{ page.url | absolute_url | jsonify }}
+      },
+      {% endif %}
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "{% if page.lang == 'en' %}Home{% else %}首页{% endif %}",
+            "item": "https://hikyuu.org/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "{% if page.lang == 'en' %}Blog{% else %}博客{% endif %}",
+            "item": {{ blog_index_url | absolute_url | jsonify }}
+          }{% if page.url contains '/archive/' %},
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "{% if page.lang == 'en' %}Archive{% else %}归档{% endif %}",
+            "item": {{ page.url | absolute_url | jsonify }}
+          }{% elsif page.layout == 'post' %},
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": {{ page.title | jsonify }},
+            "item": {{ page.url | absolute_url | jsonify }}
+          }{% endif %}
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link

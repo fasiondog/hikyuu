@@ -2,6 +2,7 @@
 # 博客文章：blog/<日期>/index.md，目录内可放图片等资源，相对路径引用
 title: Hikyuu
 lang: zh-CN
+url: "https://hikyuu.org"
 
 markdown: kramdown
 kramdown:

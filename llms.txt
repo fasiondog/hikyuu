@@ -1,0 +1,30 @@
+---
+layout: null
+permalink: /llms.txt
+---
+# Hikyuu
+
+> Hikyuu 是基于 C++/Python 的开源量化交易研究框架：金融与交易正确性优先，策略与组合同构、可任意深度嵌套、部件自由替换的高性能量化引擎。
+
+## 核心链接
+
+- [官网](https://hikyuu.org/)
+- [中文博客](https://hikyuu.org/blog/zh/)
+- [English Blog](https://hikyuu.org/blog/en/)
+- [中文归档](https://hikyuu.org/blog/zh/archive/)
+- [English Archive](https://hikyuu.org/blog/en/archive/)
+- [GitHub 仓库](https://github.com/fasiondog/hikyuu)
+
+## 中文文章
+
+{% assign posts_zh = site.pages | where: "layout", "post" | where: "lang", "zh" | sort: "date" | reverse %}
+{% for post in posts_zh %}
+- [{{ post.title }}]({{ post.url | absolute_url }}){% if post.summary %}：{{ post.summary | strip_newlines }}{% endif %}
+{% endfor %}
+
+## English Posts
+
+{% assign posts_en = site.pages | where: "layout", "post" | where: "lang", "en" | sort: "date" | reverse %}
+{% for post in posts_en %}
+- [{{ post.title }}]({{ post.url | absolute_url }}){% if post.summary %}: {{ post.summary | strip_newlines }}{% endif %}
+{% endfor %}
