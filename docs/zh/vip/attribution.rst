@@ -9,11 +9,11 @@ hikyuu 提供一套事件驱动的归因体系：回测运行时在决策发生�
 
    归因的记录侧（决策流水）与离线引擎均以捐赠用户插件形式提供（``hikyuu-plugin`` 的
    ``attribution`` 插件，``libattribution``），需要有效的插件许可。核心库只保留最小事件
-   钩子接口与一层门面转发，不包含决策流水的格式、写入与参数快照实现。未安装插件、接口
-   版本不匹配或授权无效时无法使用归因 API（插件缺失时抛出
-   ``Can not find plugin attribution``）；回测中开启记录时则关闭记录并打印 warning，
-   回测与交易结果不受影响。Python 入口 ``hikyuu.analysis.attribution`` 保留原导入路径，
-   内部转发到 ``hikyuu_plugin.attribution``。
+   钩子接口与一层门面转发，不包含决策流水的格式、写入与参数快照实现。未安装插件或接口
+   版本不匹配时无法使用归因 API（插件缺失时抛出 ``Can not find plugin attribution``）；
+   授权无效时，需要许可的记录创建、归因计算与分析产物接口返回空结果/空指针并打印
+   warning，回测中开启记录时则关闭记录，回测与交易结果不受影响。Python 入口
+   ``hikyuu.analysis.attribution`` 保留原导入路径，内部转发到 ``hikyuu_plugin.attribution``。
 
 记录侧：决策流水
 ----------------

@@ -13,11 +13,13 @@ implementation.
    ``attribution`` plugin of the ``hikyuu-plugin`` package, ``libattribution``) and require a
    valid plugin license. The core library keeps only the minimal event-hook interface and a
    forwarding facade, without the ledger format, writer or parameter snapshot implementation.
-   Without the plugin, with a mismatched interface version or with an invalid license the
-   attribution APIs are unavailable (a missing plugin raises ``Can not find plugin
-   attribution``); when recording is requested during a backtest it is disabled with a warning and
-   the backtest continues unaffected. The python entry ``hikyuu.analysis.attribution`` keeps its
-   original import path and forwards to ``hikyuu_plugin.attribution``.
+   Without the plugin or with a mismatched interface version the attribution APIs are unavailable
+   (a missing plugin raises ``Can not find plugin attribution``); with an invalid license the
+   licensed recorder creation, attribution computation and analysis-product APIs return an empty
+   result or null pointer and log a warning, and recording requested during a backtest is
+   disabled while the backtest continues unaffected. The python entry
+   ``hikyuu.analysis.attribution`` keeps its original import path and forwards to
+   ``hikyuu_plugin.attribution``.
 
 Recording side: the decision ledger
 -----------------------------------
