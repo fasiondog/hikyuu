@@ -9,29 +9,17 @@
 
 #include <atomic>
 
-#include <nlohmann/json.hpp>
-
 #include <hikyuu/StockManager.h>
 #include <hikyuu/plugin/device.h>
 #include <hikyuu/plugin/interface/plugins.h>
 
 namespace hku {
 
-/** The recorder and the engine live in the plugin: only a plugin built against the current
- * interface can serve these cases. */
+/** The recorder and the engine live in the plugin: a valid license is required. */
 inline bool attributionPluginAvailable() {
     auto* plugin = StockManager::instance().getPlugin<AttributionPluginInterface>(
       HKU_PLUGIN_ATTRIBUTION, false);
-    if (!plugin) {
-        return false;
-    }
-    try {
-        return nlohmann::json::parse(plugin->info()).value("interface_version", 0) ==
-                 AttributionPluginInterface::INTERFACE_VERSION &&
-               isValidLicense();
-    } catch (...) {
-        return false;
-    }
+    return plugin && isValidLicense();
 }
 
 /** Cases skipped for the missing plugin; silent per case like the extind ones, the runner prints

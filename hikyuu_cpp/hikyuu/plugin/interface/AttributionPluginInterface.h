@@ -25,10 +25,6 @@ namespace hku {
  */
 class HKU_API AttributionPluginInterface : public PluginBase {
 public:
-    // Bumped whenever the virtual table changes: a plugin built against another header must be
-    // refused instead of being called through the wrong slots
-    static constexpr int INTERFACE_VERSION = 3;
-
     AttributionPluginInterface() = default;
     virtual ~AttributionPluginInterface() = default;
 

@@ -18,14 +18,14 @@ hikyuu 提供一套事件驱动的归因体系：回测运行时在决策发生�
 记录侧：决策流水
 ----------------
 
-一个顶层 SYS 回测即一个 run，对应一个 `run_dir`。通过 System 参数开启：
+一个顶层 SYS 回测即一个 run，对应一个 ``run_dir``。通过设置 System 的 ``decision_ledger_dir`` 参数开启：
 
 .. code-block:: python
 
-    my_sys.set_param("decision_ledger_enabled", True)
     my_sys.set_param("decision_ledger_dir", "/path/to/run_dir")
 
-也可以设置环境变量 ``HIKYUU_DECISION_LEDGER=1`` 全局开启（设为空值或 ``0`` 等同于不开启）。
+``decision_ledger_dir`` 非空即为唯一的开启条件（另外也支持从外部通过 ``setAttributionRecorder``
+挂载一个已经建好的记录器）；不存在独立的开关参数与环境变量总开关。
 
 `run_dir` 内的原始事实产物：
 

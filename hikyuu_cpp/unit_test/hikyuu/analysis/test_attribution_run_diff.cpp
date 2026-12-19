@@ -105,7 +105,6 @@ void diff_run_e2e(const std::filesystem::path& dir, double count) {
     auto sys = SYS_Simple(tm, MM_FixedCount(count), EnvironmentPtr(), ConditionPtr(),
                           SG_Bool(CLOSE() > OPEN(), CLOSE() < 0), StoplossPtr());
     sys->setParam<bool>("buy_delay", false);
-    sys->setParam<bool>("decision_ledger_enabled", true);
     sys->setParam<string>("decision_ledger_dir", dir.string());
     sys->setParam<string>("decision_ledger_run_id", "diff-e2e");
     sys->setParam<int>("decision_ledger_sys_sn", 1);
@@ -120,7 +119,6 @@ void diff_run_tree(const std::filesystem::path& dir, double leaf_count) {
     REQUIRE(!stock.isNull());
     auto tm = crtTM(Datetime(199911100000LL), 300000.0);
     auto pf = PF_WithoutAF(tm, SE_Fixed(), 1, "query");
-    pf->setParam<bool>("decision_ledger_enabled", true);
     pf->setParam<string>("decision_ledger_dir", dir.string());
     pf->setParam<string>("decision_ledger_run_id", "diff-tree");
     for (int i = 0; i < 2; ++i) {

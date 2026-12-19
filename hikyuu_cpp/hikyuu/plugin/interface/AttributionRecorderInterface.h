@@ -111,9 +111,6 @@ public:
     virtual void finish(const KData& kdata) = 0;
 };
 
-/** Whether HIKYUU_DECISION_LEDGER switches the recorder on globally. */
-HKU_API bool attributionDecisionLedgerEnvEnabled();
-
 /** Open the run recorder of a standalone system; returns null when recording is off or refused. */
 HKU_API std::shared_ptr<AttributionRecorder> createSystemAttributionRecorder(System& sys,
                                                                              const KData& kdata);

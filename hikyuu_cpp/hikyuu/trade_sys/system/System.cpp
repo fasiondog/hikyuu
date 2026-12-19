@@ -200,7 +200,6 @@ System::~System() {}
 void System::initParam() {
     setParam<bool>("trace", false);
 
-    setParam<bool>("decision_ledger_enabled", false);
     setParam<string>("decision_ledger_dir", "");
     setParam<string>("decision_ledger_run_id", "");
     setParam<string>("decision_ledger_data_version", "");
@@ -559,22 +558,15 @@ void System::run(const KData& kdata, bool reset, bool resetAll) {
     readyForRun();
 
     bool trace = getParam<bool>("trace");
-    bool ledger_requested = getParam<bool>("decision_ledger_enabled") ||
-                            attributionDecisionLedgerEnvEnabled() ||
-                            m_attribution_recorder != nullptr;
     const bool external_ledger = m_attribution_recorder != nullptr;
     const string ledger_dir = getParam<string>("decision_ledger_dir");
+    // A non-empty ``decision_ledger_dir`` or an externally attached recorder is the only switch
+    bool can_record = external_ledger || !ledger_dir.empty();
     std::shared_ptr<AttributionRecorder> owned_recorder;
-    if (!external_ledger && ledger_requested && ledger_dir.empty()) {
-        HKU_WARN(
-          "[{}] decision ledger requested without decision_ledger_dir: nothing is being "
-          "recorded",
-          name());
-    }
     // Refuse recording without breaking the backtest. An externally attached recorder belongs to
     // the caller: a refused run only detaches it from this system and its account.
     auto reject_ledger = [&]() {
-        ledger_requested = false;
+        can_record = false;
         if (m_attribution_recorder) {
             auto* rejected = m_attribution_recorder.get();
             if (m_mm && m_mm->getAttributionRecorder() == rejected) {
@@ -583,19 +575,16 @@ void System::run(const KData& kdata, bool reset, bool resetAll) {
             m_attribution_recorder.reset();
         }
     };
-    const auto can_record = [&]() {
-        return ledger_requested && (external_ledger || !ledger_dir.empty());
-    };
     // The ledger records one date per row; a minute bar would collapse every intraday decision of
     // a day into a single target and make the daily gap meaningless, so it refuses to run
-    if (can_record() && KQuery::getKTypeInSeconds(kdata.getQuery().kType()) < 86400) {
+    if (can_record && KQuery::getKTypeInSeconds(kdata.getQuery().kType()) < 86400) {
         HKU_ERROR("[{}] decision ledger disabled: only daily (or coarser) K data is supported",
                   name());
         reject_ledger();
     }
     // The nesting mode is part of the header and the parameter hash: an unknown value would be
     // recorded as Mode A and mislabel every row of the run
-    if (can_record()) {
+    if (can_record) {
         const auto mode = getParam<string>("decision_ledger_nest_mode");
         if (mode != "A" && mode != "B" && mode != "C") {
             HKU_ERROR("[{}] decision ledger disabled: unknown decision_ledger_nest_mode({})",
@@ -607,7 +596,7 @@ void System::run(const KData& kdata, bool reset, bool resetAll) {
     // chains, so the ledger refuses to start instead of writing an ambiguous chain. Requests
     // past the window are rejected with DelayExceeded, but that check runs too late to protect the
     // id space itself. The check covers an externally attached recorder as well.
-    if (can_record() && getParam<int>("max_delay_count") > 3) {
+    if (can_record && getParam<int>("max_delay_count") > 3) {
         HKU_ERROR("[{}] decision ledger disabled: max_delay_count({}) > 3 may wrap the intent id",
                   name(), getParam<int>("max_delay_count"));
         reject_ledger();
@@ -615,7 +604,7 @@ void System::run(const KData& kdata, bool reset, bool resetAll) {
     // A money manager shared between concurrently running systems (shared_mm) has a single
     // recorder slot: the second run would send its records into the first run's directory. An
     // external recorder already registered on the slot by its owner is not a conflict.
-    if (can_record() && m_mm) {
+    if (can_record && m_mm) {
         auto* current = m_mm->getAttributionRecorder();
         if (current != nullptr && (!external_ledger || current != m_attribution_recorder.get())) {
             HKU_ERROR(
@@ -625,7 +614,7 @@ void System::run(const KData& kdata, bool reset, bool resetAll) {
             reject_ledger();
         }
     }
-    if (can_record() && !external_ledger) {
+    if (can_record && !external_ledger) {
         owned_recorder = createSystemAttributionRecorder(*this, kdata);
         if (owned_recorder) {
             m_attribution_recorder = owned_recorder;

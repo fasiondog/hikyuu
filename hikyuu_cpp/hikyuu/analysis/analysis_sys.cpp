@@ -13,7 +13,6 @@
 #include <fmt/format.h>
 
 #include "hikyuu/Block.h"
-#include "hikyuu/plugin/interface/AttributionRecorderInterface.h"
 #include "analysis_sys.h"
 
 namespace hku {
@@ -28,7 +27,6 @@ struct LedgerRunScope {
     string run_id;
     int sys_sn{0};
     int writer_id{0};
-    bool enabled{false};
 
     LedgerRunScope(const LedgerRunScope&) = delete;
     LedgerRunScope& operator=(const LedgerRunScope&) = delete;
@@ -40,14 +38,12 @@ struct LedgerRunScope {
         run_id = sys->getParam<string>("decision_ledger_run_id");
         sys_sn = sys->getParam<int>("decision_ledger_sys_sn");
         writer_id = sys->getParam<int>("decision_ledger_writer_id");
-        enabled = sys->getParam<bool>("decision_ledger_enabled");
         // Each run-i is its own run directory with a single writer. The id is stable, so a later
         // call rewrites that directory instead of colliding with the earlier run
         sys->setParam<string>("decision_ledger_dir", fmt::format("{}/run-{}", base, i));
         sys->setParam<string>("decision_ledger_run_id", fmt::format("r{}", i));
         sys->setParam<int>("decision_ledger_sys_sn", static_cast<int>(i + 1));
         sys->setParam<int>("decision_ledger_writer_id", 0);
-        sys->setParam<bool>("decision_ledger_enabled", true);
     }
 
     ~LedgerRunScope() {
@@ -55,16 +51,14 @@ struct LedgerRunScope {
         sys->setParam<string>("decision_ledger_run_id", run_id);
         sys->setParam<int>("decision_ledger_sys_sn", sys_sn);
         sys->setParam<int>("decision_ledger_writer_id", writer_id);
-        sys->setParam<bool>("decision_ledger_enabled", enabled);
     }
 };
 
-// Only lend a ledger scope when the caller asked to record: every entry point which runs the same
-// system repeatedly must give each candidate its own run directory. A unique_ptr avoids depending
-// on copy elision: moving the scope would destroy the source and restore the parameters at once.
+// Only lend a ledger scope when the caller asked to record: the ledger is on when the system's
+// ``decision_ledger_dir`` is non-empty. Every entry point which runs the same system repeatedly
+// must give each candidate its own run directory.
 std::unique_ptr<LedgerRunScope> makeLedgerScope(System* sys, const string& base, size_t i) {
-    if (!base.empty() && (sys->getParam<bool>("decision_ledger_enabled") ||
-                          attributionDecisionLedgerEnvEnabled())) {
+    if (!base.empty()) {
         return std::make_unique<LedgerRunScope>(sys, base, i);
     }
     return nullptr;

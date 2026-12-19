@@ -24,16 +24,16 @@ implementation.
 Recording side: the decision ledger
 -----------------------------------
 
-One top-level SYS backtest is one run, corresponding to one ``run_dir``. Enable it through the
-System parameters:
+One top-level SYS backtest is one run, corresponding to one ``run_dir``. Enable it by setting the
+``decision_ledger_dir`` parameter on the System:
 
 .. code-block:: python
 
-    my_sys.set_param("decision_ledger_enabled", True)
     my_sys.set_param("decision_ledger_dir", "/path/to/run_dir")
 
-The environment variable ``HIKYUU_DECISION_LEDGER=1`` enables it globally as well (an empty value
-or ``0`` leaves it off).
+A non-empty ``decision_ledger_dir`` is the only switch (a recorder attached from outside through
+``setAttributionRecorder`` also opens the ledger); there is no separate enable parameter and no
+global environment override.
 
 The raw fact products inside ``run_dir``:
 

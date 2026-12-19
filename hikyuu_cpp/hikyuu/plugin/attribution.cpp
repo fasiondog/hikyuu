@@ -5,12 +5,9 @@
  *      Author: fasiondog
  */
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
-
-#include <nlohmann/json.hpp>
 
 #include "hikyuu/StockManager.h"
 #include "hikyuu/analysis/attribution/Attribution.h"
@@ -27,16 +24,6 @@ static AttributionPluginInterface* attributionPluginInstance() {
       StockManager::instance().getPlugin<AttributionPluginInterface>(HKU_PLUGIN_ATTRIBUTION, false);
     HKU_CHECK(plugin, "{} {}: {}", htr("Can not find plugin"), HKU_PLUGIN_ATTRIBUTION,
               htr("please install hikyuu-plugin"));
-    // The core and the plugin share one vtable: refuse a plugin built against another header
-    int version = 0;
-    try {
-        version = nlohmann::json::parse(plugin->info()).value("interface_version", 0);
-    } catch (const std::exception& e) {
-        HKU_THROW("Invalid {} info: {}", HKU_PLUGIN_ATTRIBUTION, e.what());
-    }
-    HKU_CHECK(version == AttributionPluginInterface::INTERFACE_VERSION,
-              "{} interface {} does not match the core {}: rebuild hikyuu-plugin",
-              HKU_PLUGIN_ATTRIBUTION, version, AttributionPluginInterface::INTERFACE_VERSION);
     return plugin;
 }
 
@@ -147,16 +134,10 @@ std::string validateNarrative(const std::string& text, const std::string& pack_j
     return attributionPluginInstance()->validateNarrative(text, pack_json, lang);
 }
 
-bool attributionDecisionLedgerEnvEnabled() {
-    const char* value = std::getenv("HIKYUU_DECISION_LEDGER");
-    return value && value[0] != '\0' && std::string(value) != "0";
-}
-
 std::shared_ptr<AttributionRecorder> createSystemAttributionRecorder(System& sys,
                                                                      const KData& kdata) {
-    const bool requested =
-      sys.getParam<bool>("decision_ledger_enabled") || attributionDecisionLedgerEnvEnabled();
-    HKU_IF_RETURN(!requested, std::shared_ptr<AttributionRecorder>());
+    HKU_IF_RETURN(sys.getParam<std::string>("decision_ledger_dir").empty(),
+                  std::shared_ptr<AttributionRecorder>());
     try {
         return attributionPluginInstance()->createSystemRecorder(sys, kdata);
     } catch (const std::exception& e) {
@@ -168,9 +149,8 @@ std::shared_ptr<AttributionRecorder> createSystemAttributionRecorder(System& sys
 
 std::shared_ptr<AttributionAggregateSession> createAggregateAttributionRecorder(
   MultiSystem& sys, const KData& kdata) {
-    const bool requested =
-      sys.getParam<bool>("decision_ledger_enabled") || attributionDecisionLedgerEnvEnabled();
-    HKU_IF_RETURN(!requested, std::shared_ptr<AttributionAggregateSession>());
+    HKU_IF_RETURN(sys.getParam<std::string>("decision_ledger_dir").empty(),
+                  std::shared_ptr<AttributionAggregateSession>());
     try {
         return attributionPluginInstance()->createAggregateRecorder(sys, kdata);
     } catch (const std::exception& e) {
