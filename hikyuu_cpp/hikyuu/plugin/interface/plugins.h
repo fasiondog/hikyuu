@@ -21,6 +21,7 @@
 #include "HkuExtraPluginInterface.h"
 #include "CheckDataPluginInterface.h"
 #include "ShmServerPluginInterface.h"
+#include "AttributionPluginInterface.h"
 
 namespace hku {
 
@@ -36,5 +37,6 @@ namespace hku {
 #define HKU_PLUGIN_HKU_EXTRA "hkuextra"
 #define HKU_PLUGIN_CHECK_DATA "checkdata"
 #define HKU_PLUGIN_SHM_SERVER "shmserver"
+#define HKU_PLUGIN_ATTRIBUTION "attribution"
 
 }  // namespace hku

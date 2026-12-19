@@ -39,12 +39,14 @@ import GilSafe
 import Misc
 import Block
 import PositionRecord
+import TradeManagerSnapshot
 import Selector
 import MultiFactor
 import ExtInd
 import ExtraKType
 import MultiMarketTime
 import Part
+import Attribution
 import test_common_sql
 
 if __name__ == "__main__":
@@ -114,9 +116,11 @@ if __name__ == "__main__":
     suite.addTest(MultiMarketTime.suite())
     suite.addTest(Misc.suite())
     suite.addTest(Part.suite())
+    suite.addTest(Attribution.suite())
     suite.addTest(Margin.suite())
     suite.addTest(Block.suite())
     suite.addTest(PositionRecord.suite())
+    suite.addTest(TradeManagerSnapshot.suite())
     suite.addTest(test_common_sql.suite())
 
     unittest.TextTestRunner(verbosity=2).run(suite)

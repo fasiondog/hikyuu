@@ -1030,6 +1030,166 @@ TEST_CASE("test_getFundsList_equivalence") {
     CHECK_EQ(funds_list[2], tm->getFunds(Datetime(199407110000)));
 }
 
+TEST_CASE("test_getPositionSnapshots_equivalence") {
+    StockManager& sm = StockManager::instance();
+    Stock stk = sm.getStock("sz000001");
+
+    TradeManagerPtr tm = crtTM(Datetime(199012010000), 100000);
+    tm->buy(Datetime(199101020000L), stk, 60.0, 100);
+    tm->sell(Datetime(199206150000L), stk, 75.0, 50);
+    tm->checkin(Datetime(199301050000), 20000);
+    tm->buy(Datetime(199407110000L), stk, 8.55, 200);
+
+    DatetimeList dates = {Datetime(199301050000), Datetime(199012150000), Datetime(199407110000),
+                          Datetime(199101050000), Datetime(199501010000), Datetime(199206200000),
+                          Datetime(199011010000)};
+
+    auto* account = dynamic_cast<TradeManager*>(tm.get());
+    REQUIRE(account);
+    DateSnapshotList snaps = account->getPositionSnapshots(dates);
+    CHECK_EQ(snaps.size(), dates.size());
+    for (size_t i = 0; i < dates.size(); ++i) {
+        /** @arg Cash matches the getFunds books at each date */
+        CHECK_EQ(snaps[i].cash, tm->getFunds(dates[i]).cash);
+        CHECK_EQ(snaps[i].date, dates[i]);
+        CHECK_EQ(snaps[i].short_holdings.size(), 0u);
+        /** @arg The held quantity matches the position books at each date */
+        double expect_num = tm->getPosition(dates[i], stk).number;
+        if (expect_num == 0.0) {
+            CHECK_EQ(snaps[i].holdings.size(), 0u);
+        } else {
+            REQUIRE_EQ(snaps[i].holdings.size(), 1u);
+            CHECK_EQ(snaps[i].holdings[0].stock, stk);
+            CHECK_EQ(snaps[i].holdings[0].number, expect_num);
+        }
+    }
+
+    /** @arg The latest date takes the live books and matches the current position */
+    tm->buy(Datetime(199502010000L), stk, 8.6, 100);
+    snaps = account->getPositionSnapshots(DatetimeList({Datetime(199502010000)}));
+    CHECK_EQ(snaps[0].holdings[0].number, tm->getPosition(Datetime(199502010000), stk).number);
+    /** @arg A fresh account replays to empty holdings and the initial cash */
+    TradeManagerPtr fresh = crtTM(Datetime(199012010000), 100000);
+    auto* fresh_account = dynamic_cast<TradeManager*>(fresh.get());
+    REQUIRE(fresh_account);
+    DateSnapshotList empty_snaps =
+      fresh_account->getPositionSnapshots(DatetimeList({Datetime(199206200000)}));
+    CHECK_EQ(empty_snaps[0].holdings.size(), 0u);
+    CHECK_EQ(empty_snaps[0].cash, 100000.0);
+}
+
+/** @par Test point: every queried date earlier than the account creation date yields an empty
+ *  snapshot with a zero cash book, including when the whole query lies before the creation */
+TEST_CASE("test_getPositionSnapshots_all_before_init") {
+    StockManager& sm = StockManager::instance();
+    Stock stk = sm.getStock("sz000001");
+
+    TradeManagerPtr tm = crtTM(Datetime(199012010000), 100000);
+    tm->buy(Datetime(199101020000L), stk, 60.0, 100);
+    DatetimeList dates = {Datetime(199011010000), Datetime(199011150000), Datetime(199011300000)};
+
+    DateSnapshotList snaps = tm->getPositionSnapshots(dates);
+    REQUIRE_EQ(snaps.size(), dates.size());
+    for (size_t i = 0; i < dates.size(); ++i) {
+        /** @arg the queried date is echoed back */
+        CHECK_EQ(snaps[i].date, dates[i]);
+        /** @arg nothing is held and no cash exists before the account was created */
+        CHECK_EQ(snaps[i].cash, 0.0);
+        CHECK_EQ(snaps[i].holdings.size(), 0u);
+        CHECK_EQ(snaps[i].short_holdings.size(), 0u);
+    }
+}
+
+/** @par Test point: a position fully sold stays out of the replayed snapshot; the replay keeps
+ *  the zero entry in its map, but the books carry no empty holding */
+TEST_CASE("test_getPositionSnapshots_cleared_position") {
+    StockManager& sm = StockManager::instance();
+    Stock stk = sm.getStock("sz000001");
+
+    TradeManagerPtr tm = crtTM(Datetime(199012010000), 100000);
+    tm->buy(Datetime(199101020000L), stk, 60.0, 100);
+    tm->sell(Datetime(199206150000L), stk, 75.0, 100);
+    // A later trade keeps the sell day on the replay path
+    tm->buy(Datetime(199407110000L), stk, 8.55, 200);
+
+    auto* account = dynamic_cast<TradeManager*>(tm.get());
+    REQUIRE(account);
+    // The companion later date keeps the sell day on the replay path: a lone date is the max and
+    // takes the live books
+    DateSnapshotList snaps =
+      account->getPositionSnapshots(DatetimeList({Datetime(199206150000), Datetime(199407110000)}));
+    CHECK_EQ(snaps[0].holdings.size(), 0u);
+    CHECK_EQ(snaps[0].cash, tm->getFunds(Datetime(199206150000)).cash);
+    CHECK_EQ(snaps[1].holdings.size(), 1u);
+}
+
+/** @par Test point: after a margin settlement the live branch reads the mark-to-market basis,
+ *  the same quantity the replay branch rolls, not the opening notional */
+TEST_CASE("test_getPositionSnapshots_settlement_basis") {
+    StockManager& sm = StockManager::instance();
+    Stock stk = sm.getStock("sh600000");
+
+    TradeManagerPtr tm = crtTM(Datetime(199901010000), 100000, TC_Zero());
+    tm->setParam<bool>("margin_accounting", true);
+    // A-share margin accounting goes through the financing switch, like the live books
+    tm->setParam<bool>("support_borrow_cash", true);
+    tm->margin(MG_ByType("SH:0.5"));
+    TradeRecord tr = tm->buy(Datetime(199911160000L), stk, 10.0, 1000);
+    REQUIRE_EQ(tr.business, BUSINESS_BUY);
+    CHECK_EQ(tm->settlement(Datetime(199911170000)), true);
+
+    auto* account = dynamic_cast<TradeManager*>(tm.get());
+    REQUIRE(account);
+    DateSnapshotList snaps = account->getPositionSnapshots(DatetimeList({Datetime(199911170000)}));
+    REQUIRE_EQ(snaps[0].holdings.size(), 1u);
+    CHECK_EQ(snaps[0].holdings[0].basis, tm->getPosition(Datetime(199911170000), stk).settleBasis);
+    // The settlement moved the basis away from the opening notional, otherwise the check above
+    // could not separate the two fields
+    CHECK_UNARY(snaps[0].holdings[0].basis !=
+                tm->getPosition(Datetime(199911170000), stk).openBasis);
+}
+
+/** @par Test point: the replayed basis rolls with a settlement exactly like the live books; a
+ *  second account whose last trade is the settlement day provides the live oracle, since
+ *  getPosition keeps the live economic fields for a historical date */
+TEST_CASE("test_getPositionSnapshots_replay_basis_after_settlement") {
+    StockManager& sm = StockManager::instance();
+    Stock stk = sm.getStock("sh600000");
+
+    auto make_tm = [&]() {
+        TradeManagerPtr tm = crtTM(Datetime(199901010000), 100000, TC_Zero());
+        tm->setParam<bool>("margin_accounting", true);
+        tm->setParam<bool>("support_borrow_cash", true);
+        tm->margin(MG_ByType("SH:0.5"));
+        tm->buy(Datetime(199911160000L), stk, 10.0, 1000);
+        REQUIRE_EQ(tm->settlement(Datetime(199911170000)), true);
+        return tm;
+    };
+
+    // The later trade keeps the settlement day on the replay path
+    TradeManagerPtr replayed = make_tm();
+    replayed->buy(Datetime(199911180000L), stk, 10.0, 200);
+    auto* account = dynamic_cast<TradeManager*>(replayed.get());
+    REQUIRE(account);
+    DateSnapshotList snaps =
+      account->getPositionSnapshots(DatetimeList({Datetime(199911170000), Datetime(199911180000)}));
+    REQUIRE_EQ(snaps[0].holdings.size(), 1u);
+
+    // With the settlement as its last trade, the same account reads the live books for the day
+    TradeManagerPtr live = make_tm();
+    auto* live_account = dynamic_cast<TradeManager*>(live.get());
+    REQUIRE(live_account);
+    DateSnapshotList live_snaps =
+      live_account->getPositionSnapshots(DatetimeList({Datetime(199911170000)}));
+    REQUIRE_EQ(live_snaps[0].holdings.size(), 1u);
+
+    /** @arg The settlement moved the basis away from the opening notional */
+    CHECK_UNARY(live_snaps[0].holdings[0].basis !=
+                live->getPosition(Datetime(199911170000), stk).openBasis);
+    /** @arg The replayed basis equals the live basis of the same books */
+    CHECK_EQ(snaps[0].holdings[0].basis, live_snaps[0].holdings[0].basis);
+}
+
 /** @par Test point: updateWithWeight must not double count a dividend in a record's cash snapshot
  *  (issue #511). sz000001 on 1993-05-24 pays a 3.0 dividend plus gift/increasement shares. After
  *  buying 100 shares on 05-20 the cash is 94430; the 05-25 buy triggers the update (bonus = 30), so

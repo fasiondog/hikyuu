@@ -457,6 +457,16 @@
         :param Query.KType ktype: K 线类型
         :rtype: FundsList
 
+    .. py:method:: get_position_snapshots(self, dates)
+
+        获取指定日期列表各日的持仓账本快照（现金与各标的持仓数量 / 保证金 / 成本基数，不估值）。
+        分支与 get_funds_list 一致：建账日之前的日期返回零现金、无持仓的空快照；最新日期及日终
+        晚于最后成交日的日期取自当前账簿（可能推进除权数据）；其余历史日期对成交列表单遍回放，
+        复杂度 O(成交数 + 日期数 × 持仓数)
+
+        :param DatetimeList dates: 日期列表
+        :rtype: DateSnapshotList
+
     .. py:method:: get_funds_curve(self, dates[, ktype = Query.DAY])
     
         获取资产净值曲线

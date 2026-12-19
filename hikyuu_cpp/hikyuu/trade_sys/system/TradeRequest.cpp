@@ -27,6 +27,7 @@ void TradeRequest::clear() noexcept {
     number = 0.0;
     from = PART_INVALID;
     count = 0;
+    intent_id = 0;
 }
 
 } /* namespace hku */

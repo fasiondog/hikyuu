@@ -34,6 +34,9 @@ public:
     SystemPart from{PART_INVALID};  // Records SystemBase::Part
     string remark;
     int count{0};  // The number of the consecutive delays due to the failed operation
+    // The decision ledger intent which produced the request; carried across the delayed days so
+    // the terminal fill/reject can be joined back to it (runtime only, not serialized)
+    uint16_t intent_id{0};
     KRecord krecord;
 
 //============================================

@@ -465,6 +465,18 @@ sub-system account's rate, so sub-systems should carry the same ``currency_rates
         :param Query.KType ktype: the K-line type
         :rtype: FundsList
 
+    .. py:method:: get_position_snapshots(self, dates)
+
+        Snapshot the position books (cash and the per-stock number / margin / basis, without
+        valuation) at each given date. The branches match get_funds_list: a date before the
+        account creation date yields an empty snapshot with zero cash; the latest date and any
+        date whose day-end is past the last trade date read the live books (they may advance the
+        ex-rights data); the rest are replayed from the trade list in one pass,
+        O(trades + dates x positions)
+
+        :param DatetimeList dates: the date list
+        :rtype: DateSnapshotList
+
     .. py:method:: get_funds_curve(self, dates[, ktype = Query.DAY])
     
         Get the net asset value (NAV) curve

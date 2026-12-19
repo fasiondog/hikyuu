@@ -128,6 +128,7 @@ setup(
             'importdata=hikyuu.gui.importdata:main',
             'dataserver=hikyuu.gui.dataserver:main',
             'shmserver=hikyuu.gui.shmserver:main',
+            'hikyuu-factor-input=hikyuu.analysis.attribution:factor_input_main',
         ]
     },
     install_requires=requirements,

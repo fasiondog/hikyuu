@@ -7,6 +7,11 @@
 
 #include <cmath>
 #include "MoneyManagerBase.h"
+
+#include <algorithm>
+#include <limits>
+
+#include "hikyuu/plugin/interface/AttributionRecorderInterface.h"
 #include "hikyuu/StockManager.h"
 
 namespace hku {
@@ -14,6 +19,31 @@ namespace hku {
 // Values above this cannot be cast to int64_t: INT64_MAX is 9.22e18 and the cast of anything
 // beyond it (or of NaN/inf) is undefined behaviour
 constexpr double MAX_INT64_CAST_VALUE{9.0e18};
+
+// Each decision entry point starts a new intent: dropping the previous id here keeps the system
+// from attaching a reject/fill to the intent of an unrelated earlier decision
+static void mm_reset_decision(MoneyManagerBase& self) {
+    if (auto* recorder = self.getAttributionRecorder()) {
+        recorder->resetDecision();
+    }
+}
+
+static uint16_t mm_record_intent(AttributionRecorder* recorder, const Datetime& datetime,
+                                 const Stock& stock, SystemPart from, double n, price_t price,
+                                 bool shortSide, double resolved = 0.0) {
+    return recorder ? recorder->recordIntent(datetime, stock, from, n, price, shortSide, resolved)
+                    : 0;
+}
+
+static void mm_record_cut(AttributionRecorder* recorder, const Datetime& datetime,
+                          const Stock& stock, double qty_in, double qty_out, price_t price,
+                          bool shortSide, AttributionDecisionCause cause, bool lotRound,
+                          uint16_t intent_id) {
+    if (recorder) {
+        recorder->recordCut(datetime, stock, qty_in, qty_out, price, shortSide, cause, lotRound,
+                            intent_id);
+    }
+}
 
 namespace {
 
@@ -111,16 +141,28 @@ MoneyManagerPtr MoneyManagerBase::clone() {
 
 double MoneyManagerBase::getSellNumber(const Datetime& datetime, const Stock& stock, price_t price,
                                        price_t risk, SystemPart from) {
+    mm_reset_decision(*this);
     HKU_ERROR_IF_RETURN(!m_tm, 0.0, "m_tm is null! Datetime({}) price({:<.4f}) risk({:<.2f})",
                         datetime, price, risk);
 
+    auto* ledger = m_attribution_recorder;
+    uint16_t intent_id = 0;
+
     if (PART_ENVIRONMENT == from) {
         // Force selling everything
-        HKU_IF_RETURN(!getParam<bool>("disable_ev_force_clean_position"), MAX_DOUBLE);
+        if (!getParam<bool>("disable_ev_force_clean_position")) {
+            intent_id = mm_record_intent(ledger, datetime, stock, from, -MAX_DOUBLE, price, false,
+                                         -m_tm->getHoldNumber(datetime, stock));
+            return MAX_DOUBLE;
+        }
     }
 
     if (PART_CONDITION == from) {
-        HKU_IF_RETURN(!getParam<bool>("disable_cn_force_clean_position"), MAX_DOUBLE);
+        if (!getParam<bool>("disable_cn_force_clean_position")) {
+            intent_id = mm_record_intent(ledger, datetime, stock, from, -MAX_DOUBLE, price, false,
+                                         -m_tm->getHoldNumber(datetime, stock));
+            return MAX_DOUBLE;
+        }
     }
 
     HKU_ERROR_IF_RETURN(stock.isNull(), 0.0, "stock is Null!");
@@ -133,10 +175,40 @@ double MoneyManagerBase::getSellNumber(const Datetime& datetime, const Stock& st
     // position directly, otherwise the subclass _getSellNumber is left to decide
     if (!(risk > 0.0) && !m_support_mult_buy_sell) {
         // The stop-loss liquidation cannot close the T+n locked shares either
-        return _capSellNumber(datetime, stock, MAX_DOUBLE);
+        const double liquidate = _capSellNumber(datetime, stock, MAX_DOUBLE);
+        const double held = m_tm->getHoldNumber(datetime, stock);
+        intent_id = mm_record_intent(ledger, datetime, stock, from, -MAX_DOUBLE, price, false,
+                                     -held);
+        if (ledger) {
+            // The target is flat: the shares the T+n lock holds back are a gap, not a position
+            // the strategy wants to keep
+            ledger->recordMoneyManagerTarget(datetime, stock, 0.0,
+                                             m_tm->getShortHoldNumber(datetime, stock), true);
+        }
+        if (liquidate != MAX_DOUBLE) {
+            // The cut has to start from the resolved position, otherwise the chain breaks at the
+            // sell-all sentinel
+            mm_record_cut(ledger, datetime, stock, -held, -liquidate, price, false,
+                          AttributionDecisionCause::TPlus1, false, intent_id);
+        }
+        return liquidate;
     }
 
-    double n = _capSellNumber(datetime, stock, _getSellNumber(datetime, stock, price, risk, from));
+    const double raw = _getSellNumber(datetime, stock, price, risk, from);
+    double n = _capSellNumber(datetime, stock, raw);
+    // The ledger encodes the position change of the long book, so a sell is recorded negative
+    const double hold = m_tm->getHoldNumber(datetime, stock);
+    intent_id = mm_record_intent(ledger, datetime, stock, from, -raw, price, false, -hold);
+    if (ledger && std::isfinite(raw)) {
+        const double short_hold = m_tm->getShortHoldNumber(datetime, stock);
+        ledger->recordMoneyManagerTarget(datetime, stock, hold - raw, short_hold, false);
+    }
+    if (n != raw) {
+        // Same resolution as above: a cut starting from the sentinel would record a 0 here
+        const double resolved_raw = std::abs(raw) >= MAX_DOUBLE ? hold : raw;
+        mm_record_cut(ledger, datetime, stock, -resolved_raw, -n, price, false,
+                      AttributionDecisionCause::TPlus1, false, intent_id);
+    }
 
     // The "sell everything" sentinel is resolved to the position by the trade manager
     HKU_IF_RETURN(n == MAX_DOUBLE, MAX_DOUBLE);
@@ -152,7 +224,10 @@ double MoneyManagerBase::getSellNumber(const Datetime& datetime, const Stock& st
                        stock.market_code(), stock.name());
     if (n > max_trade) {
         HKU_WARN("Over stock.maxTradeNumber({}), will use maxTradeNumber", max_trade);
+        const double before_max = n;
         n = max_trade;
+        mm_record_cut(ledger, datetime, stock, -before_max, -n, price, false,
+                      AttributionDecisionCause::MaxPosition, false, intent_id);
     }
     // The size is neither clamped to the holding (the caller sells against the position it holds)
     // nor aligned to minTradeNumber: a dividend or a stock gift may leave an odd lot
@@ -206,6 +281,7 @@ void MoneyManagerBase::_trimTplusCache(std::vector<std::pair<Datetime, double>>&
 
 double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& stock, price_t price,
                                       price_t risk, SystemPart from) {
+    mm_reset_decision(*this);
     HKU_ERROR_IF_RETURN(!m_tm, 0.0, "m_tm is null! Datetime({}) price({:<.3f}) risk({:<.2f})",
                         datetime, price, risk);
     HKU_ERROR_IF_RETURN(stock.isNull(), 0.0, "stock is Null!");
@@ -224,14 +300,36 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
                        datetime, stock.market_code(), stock.name(), price, risk,
                        getSystemPartName(from));
 
-    HKU_TRACE_IF_RETURN(m_tm->getStockNumber() >= getParam<int>("max_stock"), 0.0,
-                        "Ignore! TM had max_stock number!");
+    if (m_tm->getStockNumber() >= getParam<int>("max_stock")) {
+        HKU_TRACE("Ignore! TM had max_stock number!");
+        // The intent is written even though nothing will trade: the reject that follows has to
+        // point at the decision which produced it
+        auto* ledger = m_attribution_recorder;
+        mm_record_intent(ledger, datetime, stock, from, 0.0, price, false);
+        if (ledger) {
+            ledger->setLastDecisionCause(AttributionDecisionCause::MaxPosition);
+        }
+        return 0.0;
+    }
 
     double n = _getBuyNumber(datetime, stock, price, risk, from);
+    auto* ledger = m_attribution_recorder;
+    uint16_t intent_id =
+      mm_record_intent(ledger, datetime, stock, from, n, price, false);
+    if (ledger && std::isfinite(n)) {
+        const auto hold = m_tm->getHoldNumber(datetime, stock);
+        const auto short_hold = m_tm->getShortHoldNumber(datetime, stock);
+        ledger->recordMoneyManagerTarget(datetime, stock, hold + n, short_hold, false);
+    }
     double min_trade = stock.minTradeNumber();
-    HKU_TRACE_IF_RETURN(n < min_trade, 0.0,
-                        "Ignore! Is less than the minimum number of transactions({:<.4f}<{}) {}", n,
-                        min_trade, stock.market_code());
+    if (n < min_trade) {
+        HKU_TRACE("Ignore! Is less than the minimum number of transactions({:<.4f}<{}) {}", n,
+                  min_trade, stock.market_code());
+        if (ledger) {
+            ledger->setLastDecisionCause(AttributionDecisionCause::MinTrade);
+        }
+        return 0.0;
+    }
 
     // A non-finite quotient (NaN, or a division by a dirty minTradeNumber) and an out-of-range
     // one both make the int64_t cast below undefined behaviour
@@ -243,7 +341,13 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
       datetime, stock.market_code(), stock.name(), price, n, min_trade);
 
     // Convert it into an integer multiple of the minimum trade quantity
+    const double before_lot = n;
     n = int64_t(lot_count) * min_trade;
+    // Only a real alignment is worth a record: a no-op would just noise the chain
+    if (n != before_lot) {
+        mm_record_cut(ledger, datetime, stock, before_lot, n, price, false,
+                      AttributionDecisionCause::LotSize, true, intent_id);
+    }
 
     // Reject a dirty maxTradeNumber (NaN / +-Inf / negative) before the cap comparison: against
     // NaN or +Inf that comparison is always false, so a guard nested in the cap branch could never
@@ -254,11 +358,15 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
                        stock.market_code(), stock.name());
     if (n > max_trade) {
         HKU_WARN("Over stock.maxTradeNumber({}), will use maxTradeNumber", max_trade);
+        const double before_max = n;
         n = max_trade;
+        mm_record_cut(ledger, datetime, stock, before_max, n, price, false,
+                      AttributionDecisionCause::MaxPosition, false, intent_id);
     }
 
     // With auto_checkin System deposits the cash at the actual trade, so the number is not
     // constrained by the current cash here
+    const double before_cash = n;
     if (!getParam<bool>("auto_checkin")) {
         // Mirror the affordability check of TradeManager::buy: the amount and the cost are both
         // rounded to the account precision, otherwise a size a fraction of a cent above the cash
@@ -293,12 +401,17 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
             }
         }
     }
+    if (n != before_cash) {
+        mm_record_cut(ledger, datetime, stock, before_cash, n, price, false,
+                      AttributionDecisionCause::CashInsufficient, false, intent_id);
+    }
 
     return n;
 }
 
 double MoneyManagerBase::getSellShortNumber(const Datetime& datetime, const Stock& stock,
                                             price_t price, price_t risk, SystemPart from) {
+    mm_reset_decision(*this);
     HKU_ERROR_IF_RETURN(!m_tm, 0.0, "m_tm is null! Datetime({}) price({:<.3f}) risk({:<.2f})",
                         datetime, price, risk);
     HKU_ERROR_IF_RETURN(stock.isNull(), 0.0, "stock is Null!");
@@ -315,13 +428,26 @@ double MoneyManagerBase::getSellShortNumber(const Datetime& datetime, const Stoc
                        getSystemPartName(from));
 
     double n = _getSellShortNumber(datetime, stock, price, risk, from);
+    auto* ledger = m_attribution_recorder;
+    uint16_t intent_id =
+      mm_record_intent(ledger, datetime, stock, from, n, price, true);
+    if (ledger && std::isfinite(n)) {
+        const auto hold = m_tm->getHoldNumber(datetime, stock);
+        const auto short_hold = m_tm->getShortHoldNumber(datetime, stock);
+        ledger->recordMoneyManagerTarget(datetime, stock, hold, short_hold + n, false);
+    }
 
     // Align to the lot size and clamp to maxTradeNumber, mirroring getBuyNumber: the trade
     // manager rejects a fractional or an oversized quantity
     double min_trade = stock.minTradeNumber();
-    HKU_TRACE_IF_RETURN(n < min_trade, 0.0,
-                        "Ignore! Is less than the minimum number of transactions({:<.4f}<{}) {}", n,
-                        min_trade, stock.market_code());
+    if (n < min_trade) {
+        HKU_TRACE("Ignore! Is less than the minimum number of transactions({:<.4f}<{}) {}", n,
+                  min_trade, stock.market_code());
+        if (ledger) {
+            ledger->setLastDecisionCause(AttributionDecisionCause::MinTrade);
+        }
+        return 0.0;
+    }
 
     double lot_count = n / min_trade;
     HKU_WARN_IF_RETURN(
@@ -330,7 +456,12 @@ double MoneyManagerBase::getSellShortNumber(const Datetime& datetime, const Stoc
       "minTradeNumber({:<.4f})",
       datetime, stock.market_code(), stock.name(), price, n, min_trade);
 
+    const double before_lot = n;
     n = int64_t(lot_count) * min_trade;
+    if (n != before_lot) {
+        mm_record_cut(ledger, datetime, stock, before_lot, n, price, true,
+                      AttributionDecisionCause::LotSize, true, intent_id);
+    }
 
     double max_trade = stock.maxTradeNumber();
     HKU_WARN_IF_RETURN(!std::isfinite(max_trade) || !(max_trade > 0.0), 0.0,
@@ -338,7 +469,10 @@ double MoneyManagerBase::getSellShortNumber(const Datetime& datetime, const Stoc
                        stock.market_code(), stock.name());
     if (n > max_trade) {
         HKU_WARN("Over stock.maxTradeNumber({}), will use maxTradeNumber", max_trade);
-        return max_trade;
+        const double before_max = n;
+        n = max_trade;
+        mm_record_cut(ledger, datetime, stock, before_max, n, price, true,
+                      AttributionDecisionCause::MaxPosition, false, intent_id);
     }
 
     return n;
@@ -346,16 +480,27 @@ double MoneyManagerBase::getSellShortNumber(const Datetime& datetime, const Stoc
 
 double MoneyManagerBase::getBuyShortNumber(const Datetime& datetime, const Stock& stock,
                                            price_t price, price_t risk, SystemPart from) {
+    mm_reset_decision(*this);
     HKU_ERROR_IF_RETURN(!m_tm, 0.0, "m_tm is null! Datetime({}) price({:<.3f}) risk({:<.2f})",
                         datetime, price, risk);
 
+    auto* ledger = m_attribution_recorder;
+
     if (PART_ENVIRONMENT == from) {
         // Force covering the whole short position
-        HKU_IF_RETURN(!getParam<bool>("disable_ev_force_clean_position"), MAX_DOUBLE);
+        if (!getParam<bool>("disable_ev_force_clean_position")) {
+            mm_record_intent(ledger, datetime, stock, from, -MAX_DOUBLE, price, true,
+                             -m_tm->getShortHoldNumber(datetime, stock));
+            return MAX_DOUBLE;
+        }
     }
 
     if (PART_CONDITION == from) {
-        HKU_IF_RETURN(!getParam<bool>("disable_cn_force_clean_position"), MAX_DOUBLE);
+        if (!getParam<bool>("disable_cn_force_clean_position")) {
+            mm_record_intent(ledger, datetime, stock, from, -MAX_DOUBLE, price, true,
+                             -m_tm->getShortHoldNumber(datetime, stock));
+            return MAX_DOUBLE;
+        }
     }
 
     HKU_ERROR_IF_RETURN(stock.isNull(), 0.0, "stock is Null!");
@@ -365,9 +510,25 @@ double MoneyManagerBase::getBuyShortNumber(const Datetime& datetime, const Stock
 
     // When the risk is not positive (NaN included, i.e. the price has risen to or above the
     // stop-loss price), the MMs which do not support multi-trading cover the whole position
-    HKU_IF_RETURN(!(risk > 0.0) && !m_support_mult_buy_sell, MAX_DOUBLE);
+    if (!(risk > 0.0) && !m_support_mult_buy_sell) {
+        mm_record_intent(ledger, datetime, stock, from, -MAX_DOUBLE, price, true,
+                         -m_tm->getShortHoldNumber(datetime, stock));
+        if (ledger) {
+            const auto hold = m_tm->getHoldNumber(datetime, stock);
+            ledger->recordMoneyManagerTarget(datetime, stock, hold, 0.0, true);
+        }
+        return MAX_DOUBLE;
+    }
 
-    return _getBuyShortNumber(datetime, stock, price, risk, from);
+    const double n = _getBuyShortNumber(datetime, stock, price, risk, from);
+    // A cover reduces the short book, so it is recorded negative under the short flag
+    const double short_hold = m_tm->getShortHoldNumber(datetime, stock);
+    mm_record_intent(ledger, datetime, stock, from, -n, price, true, -short_hold);
+    if (ledger && std::isfinite(n)) {
+        const auto hold = m_tm->getHoldNumber(datetime, stock);
+        ledger->recordMoneyManagerTarget(datetime, stock, hold, short_hold - n, false);
+    }
+    return n;
 }
 
 double MoneyManagerBase::_getSellNumber(const Datetime& datetime, const Stock& stock, price_t price,

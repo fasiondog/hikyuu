@@ -29,6 +29,24 @@ namespace hku {
 
 class HKU_API Performance;
 
+/** Per-stock quantity snapshot of the replayed position books (no valuation) */
+struct PositionHolding {
+    Stock stock;
+    double number{0.0};
+    price_t margin{0.0};  // locked margin, 0 for the plain cash holding
+    price_t basis{0.0};   // notional basis of the held lots
+};
+
+/** Position books snapshot at a date, taken from the trade list replay or the live books */
+struct DateSnapshot {
+    Datetime date;
+    price_t cash{0.0};
+    std::vector<PositionHolding> holdings;        // ascending by the stock id
+    std::vector<PositionHolding> short_holdings;  // ascending by the stock id
+};
+
+typedef std::vector<DateSnapshot> DateSnapshotList;
+
 /**
  * Base class of the account trade management; it manages the trade records and the fund usage of
  * the account
@@ -354,6 +372,18 @@ public:
      */
     virtual FundsList getFundsList(const DatetimeList& dates,
                                    const KQuery::KType& ktype = KQuery::DAY);
+
+    /**
+     * Snapshot the position books (cash and the held quantities) at each given date
+     * @note Quantities only, no valuation. The dates take the same branches as getFundsList: a
+     *       date before the account creation date yields an empty snapshot with zero cash, the
+     *       latest date and any date whose day-end is past the last trade date read the live
+     *       books (they may advance the ex-rights data), the rest are replayed from the trade
+     *       list in one pass, O(trades + dates x positions)
+     * @param dates date list, kept in the input order of the result
+     * @return snapshot list aligned with the input dates
+     */
+    virtual DateSnapshotList getPositionSnapshots(const DatetimeList& dates);
 
     /**
      * Get the net value curve of the assets, including the borrowed assets
@@ -1023,6 +1053,33 @@ protected:
                  ? lastDatetime()
                  : Datetime(datetime.year(), datetime.month(), datetime.day(), 23, 59);
     }
+
+    /** Replay accumulator shared by the snapshot replay and the derived account views */
+    struct ReplayHolding {
+        Stock stock;
+        double number;
+        price_t margin;  // locked margin, 0 for the plain cash holding
+        price_t basis;   // notional basis of the held lots, used by the margin holdings only
+    };
+    struct ReplaySnapshot {
+        price_t cash;
+        price_t checkin_cash;
+        price_t checkout_cash;
+        price_t checkin_stock;
+        price_t checkout_stock;
+        price_t borrow_cash;
+        price_t borrow_asset;
+        std::vector<ReplayHolding> holdings;        // ascending by the stock id
+        std::vector<ReplayHolding> short_holdings;  // ascending by the stock id
+    };
+
+    /** One-pass replay of the trade list, snapshotting the books at each replay date */
+    void replayTradeList_(const TradeRecordList& trades, const DatetimeList& dates,
+                          const std::vector<size_t>& replay_pos,
+                          std::vector<ReplaySnapshot>& snapshots) const;
+
+    /** Live-books snapshot for the current-state branch of getPositionSnapshots */
+    DateSnapshot currentPositionSnapshot_(const Datetime& date);
 
     string m_name;            // Account name
     TradeCostPtr m_costfunc;  // Cost algorithm

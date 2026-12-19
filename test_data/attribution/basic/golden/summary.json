@@ -1,0 +1,134 @@
+{
+  "caveats": [
+    "unallocated_gap",
+    "gap_attribution=cause_chain",
+    "factor_segment=unavailable"
+  ],
+  "exec_rows": [
+    {
+      "event": 2,
+      "loss": -0.001000500250,
+      "market_code": "SH600000",
+      "node_id": 1,
+      "part": 5,
+      "reason": 2,
+      "side": 0,
+      "stock_id": 1,
+      "sys_sn": 1
+    },
+    {
+      "event": 5,
+      "loss": -0.000400000000,
+      "market_code": "SH600000",
+      "node_id": 1,
+      "part": 7,
+      "reason": 14,
+      "side": 0,
+      "stock_id": 1,
+      "sys_sn": 1
+    },
+    {
+      "event": 5,
+      "loss": -0.000100000000,
+      "market_code": "SH600000",
+      "node_id": 1,
+      "part": 7,
+      "reason": 15,
+      "side": 0,
+      "stock_id": 1,
+      "sys_sn": 1
+    }
+  ],
+  "execution_loss": -0.001500500250,
+  "price_gap_share": 0.000000000000,
+  "rows_consistent": true,
+  "quality": {"actual_excess": "M", "factor_contribution": "M", "specific_return": "M", "execution_loss": "M", "risk_total": "E", "node_rows": "M"},
+  "rebalance": {
+    "trading_days": 3,
+    "rows": [
+    {
+      "date": 1,
+      "node_id": 1,
+      "trigger": 1,
+      "source": 2,
+      "trades": 0,
+      "turnover": 0.000000000000,
+      "cost": 0.000000000000,
+      "cost_bp": 0.000000000000,
+      "target_change": 10000.000000000000,
+      "gap_notional": 10000.000000000000,
+      "unfinished": 1.000000000000,
+      "cost_pp": 0.000000000000,
+      "gap_loss": 0.000000000000,
+      "l5_effect": null,
+      "net_effect": null
+    },
+    {
+      "date": 2,
+      "node_id": 1,
+      "trigger": 3,
+      "source": 255,
+      "trades": 1,
+      "turnover": 8040.000000000001,
+      "cost": 50.000000000000,
+      "cost_bp": 62.189054726368,
+      "target_change": 0.000000000000,
+      "gap_notional": 0.000000000000,
+      "unfinished": 0.000000000000,
+      "cost_pp": 0.000500000000,
+      "gap_loss": 0.000000000000,
+      "l5_effect": null,
+      "net_effect": null
+    }
+    ]
+  },
+  "part_stability": {
+    "gap": 0.000500500250,
+    "sortable": false,
+    "shapley_available": false,
+    "shapley_days": 0,
+    "excluded_chains": 0,
+    "untried_chains": 1,
+    "leader_covered": false,
+    "flipped": false,
+    "rows": [
+    {
+      "part": 5,
+      "loss": -0.001000500250,
+      "share": 0.666777796299,
+      "shapley_share": null
+    },
+    {
+      "part": 7,
+      "loss": -0.000500000000,
+      "share": 0.333222203701,
+      "shapley_share": null
+    }
+    ]
+  },
+  "loss_tiers": {
+    "rule_given": 0.000000000000,
+    "rule_given_share": 0.000000000000,
+    "node_adjustable": 0.000000000000,
+    "node_adjustable_share": 0.000000000000,
+    "part_adjustable": -0.001500500250,
+    "part_adjustable_share": 1.000000000000,
+    "gate_reject": 0.000000000000,
+    "gate_reject_share": 0.000000000000,
+    "unallocated": 0.000000000000,
+    "unallocated_share": 0.000000000000,
+    "account_cost": 0.000000000000,
+    "account_cost_share": 0.000000000000
+  },
+  "gates": {
+    "G1": true,
+    "G2a": true,
+    "G2b": false,
+    "G3": false
+  },
+  "closed": false,
+  "headline": null,
+  "anomalies": null,
+  "run_id": "fixture-run",
+  "period": [1, 3]
+}

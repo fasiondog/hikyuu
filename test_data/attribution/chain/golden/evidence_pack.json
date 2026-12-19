@@ -1,0 +1,295 @@
+{
+  "schema": "attribution.evidence_pack/v1",
+  "basis": {
+    "period": [
+      "1",
+      "3"
+    ],
+    "right_open": true,
+    "run_id": "fixture-chain",
+    "writer_count": 1,
+    "nest_mode": "A",
+    "weight_basis": "target",
+    "decision_ledger_available": true,
+    "exec_basis": {
+      "method": "gap_accrual",
+      "gap_alloc": "chain_cut_ratio",
+      "price_gap_share": 0.0
+    }
+  },
+  "gates": {
+    "G1": {
+      "passed": true,
+      "reason": ""
+    },
+    "G2a": {
+      "passed": true,
+      "reason": ""
+    },
+    "G2b": {
+      "passed": true,
+      "reason": ""
+    },
+    "G3": {
+      "passed": true,
+      "reason": ""
+    },
+    "verdict": "PASS",
+    "reason": ""
+  },
+  "headline": {
+    "pp": -0.004002319156,
+    "q": "M",
+    "ref": "h1"
+  },
+  "breakdown": {
+    "factor": {
+      "pp": 0.004948031207,
+      "q": "M",
+      "ref": "h2"
+    },
+    "specific": {
+      "pp": -2.3399928e-05,
+      "q": "M",
+      "ref": "h3"
+    },
+    "exec": {
+      "pp": -0.008926950436,
+      "q": "M",
+      "ref": "h4"
+    },
+    "exec_items": [
+      {
+        "pp": 0.031753176248,
+        "q": "M",
+        "ref": "e1",
+        "part": "SP",
+        "reason": "COST_SLIPPAGE"
+      },
+      {
+        "pp": -0.0271624886,
+        "q": "M",
+        "ref": "e2",
+        "part": "UNALLOCATED",
+        "reason": "NONE"
+      },
+      {
+        "pp": -0.009011758723,
+        "q": "M",
+        "ref": "e3",
+        "part": "MM",
+        "reason": "CASH_INSUFFICIENT"
+      },
+      {
+        "pp": -0.004505879362,
+        "q": "M",
+        "ref": "e4",
+        "part": "INVALID",
+        "reason": "LOT_SIZE"
+      }
+    ],
+    "factor_items": [
+      {
+        "pp": 0.007309518953,
+        "q": "M",
+        "ref": "f1",
+        "factor": "MARKET"
+      },
+      {
+        "pp": -0.002006476238,
+        "q": "M",
+        "ref": "f2",
+        "factor": "B"
+      },
+      {
+        "pp": -0.000355011508,
+        "q": "M",
+        "ref": "f3",
+        "factor": "A"
+      }
+    ]
+  },
+  "anomalies": [
+    {
+      "code": "unallocated_gap",
+      "severity": "high"
+    }
+  ],
+  "rebalance": {
+    "batches": 3,
+    "passive": 2,
+    "cost_pp": {
+      "pp": -0.022727272727,
+      "q": "M",
+      "ref": "r1"
+    },
+    "gap_loss_pp": {
+      "pp": 0.068181818182,
+      "q": "M",
+      "ref": "r2"
+    },
+    "l5_pp": {
+      "pp": -0.000329957245,
+      "q": "E",
+      "ref": "r3"
+    },
+    "net_pp": {
+      "pp": -0.0457845027,
+      "q": "E",
+      "ref": "r4"
+    },
+    "excluded_batches": 1
+  },
+  "part_stability": {
+    "leader": "SP",
+    "gap_pp": {
+      "pp": 2.2741417525,
+      "q": "M",
+      "ref": "s1"
+    },
+    "sortable": true,
+    "shapley_available": false,
+    "covered_days": 0,
+    "excluded_chains": 1,
+    "untried_chains": 0,
+    "leader_covered": false,
+    "flipped": false
+  },
+  "loss_tiers": {
+    "rule_given_pp": {
+      "pp": -0.4505879362,
+      "q": "M",
+      "ref": "t1"
+    },
+    "rule_given_share": {
+      "share": 0.082813768171,
+      "q": "M",
+      "ref": "t7"
+    },
+    "node_adjustable_pp": {
+      "pp": 0.0,
+      "q": "M",
+      "ref": "t2"
+    },
+    "part_adjustable_pp": {
+      "pp": 2.2741417525,
+      "q": "M",
+      "ref": "t3"
+    },
+    "gate_reject_pp": {
+      "pp": 0.0,
+      "q": "M",
+      "ref": "t4"
+    },
+    "unallocated_pp": {
+      "pp": -2.71624886,
+      "q": "M",
+      "ref": "t5"
+    },
+    "account_cost_pp": {
+      "pp": 0.0,
+      "q": "M",
+      "ref": "t6"
+    }
+  },
+  "caveats": [
+    {
+      "id": "c1",
+      "kind": "unallocated_gap",
+      "detail": "unallocated_gap",
+      "affects": [
+        "exec.*",
+        "anomalies"
+      ]
+    },
+    {
+      "id": "c2",
+      "kind": "target_over_leverage",
+      "detail": "target_over_leverage",
+      "affects": [
+        "*"
+      ]
+    },
+    {
+      "id": "c3",
+      "kind": "positive_exec_contribution",
+      "detail": "positive_exec_contribution",
+      "affects": [
+        "*"
+      ]
+    },
+    {
+      "id": "c4",
+      "kind": "gap_attribution",
+      "detail": "gap_attribution=cause_chain",
+      "affects": [
+        "*"
+      ]
+    }
+  ],
+  "drill": [
+    {
+      "id": "d1",
+      "query": "attrib.query(segment='exec', part='SP', reason='COST_SLIPPAGE')",
+      "result": {
+        "rows": 1,
+        "sum_pp": 0.031753176248,
+        "q": "M"
+      }
+    },
+    {
+      "id": "d2",
+      "query": "attrib.query(segment='exec', part='UNALLOCATED', reason='NONE')",
+      "result": {
+        "rows": 1,
+        "sum_pp": -0.0271624886,
+        "q": "M"
+      }
+    },
+    {
+      "id": "d3",
+      "query": "attrib.query(segment='exec', part='MM', reason='CASH_INSUFFICIENT')",
+      "result": {
+        "rows": 1,
+        "sum_pp": -0.009011758723,
+        "q": "M"
+      }
+    },
+    {
+      "id": "d4",
+      "query": "attrib.query(segment='factor', factor='MARKET')",
+      "result": {
+        "rows": 1,
+        "sum_pp": 0.007309518953,
+        "q": "M"
+      }
+    },
+    {
+      "id": "d5",
+      "query": "attrib.query(segment='exec', part='INVALID', reason='LOT_SIZE')",
+      "result": {
+        "rows": 1,
+        "sum_pp": -0.004505879362,
+        "q": "M"
+      }
+    },
+    {
+      "id": "d6",
+      "query": "attrib.query(segment='factor', factor='B')",
+      "result": {
+        "rows": 1,
+        "sum_pp": -0.002006476238,
+        "q": "M"
+      }
+    },
+    {
+      "id": "d7",
+      "query": "attrib.query(segment='factor', factor='A')",
+      "result": {
+        "rows": 1,
+        "sum_pp": -0.000355011508,
+        "q": "M"
+      }
+    }
+  ]
+}
