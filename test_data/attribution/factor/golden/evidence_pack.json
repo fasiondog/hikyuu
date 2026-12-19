@@ -1,0 +1,149 @@
+{
+  "schema": "attribution.evidence_pack/v1",
+  "basis": {
+    "period": [
+      "1",
+      "3"
+    ],
+    "right_open": true,
+    "run_id": "fixture-factor",
+    "writer_count": 1,
+    "nest_mode": "A",
+    "weight_basis": "target",
+    "decision_ledger_available": true,
+    "exec_basis": {
+      "method": "gap_accrual",
+      "gap_alloc": "chain_cut_ratio",
+      "price_gap_share": 0.0
+    }
+  },
+  "gates": {
+    "G1": {
+      "passed": true,
+      "reason": ""
+    },
+    "G2a": {
+      "passed": true,
+      "reason": ""
+    },
+    "G2b": {
+      "passed": true,
+      "reason": ""
+    },
+    "G3": {
+      "passed": true,
+      "reason": ""
+    },
+    "verdict": "PASS",
+    "reason": ""
+  },
+  "headline": {
+    "pp": -0.020184137338,
+    "q": "M",
+    "ref": "h1"
+  },
+  "breakdown": {
+    "factor": {
+      "pp": -0.020063385428,
+      "q": "M",
+      "ref": "h2"
+    },
+    "specific": {
+      "pp": -0.00012075191,
+      "q": "M",
+      "ref": "h3"
+    },
+    "exec": {
+      "pp": 0.0,
+      "q": "M",
+      "ref": "h4"
+    },
+    "exec_items": [],
+    "factor_items": [
+      {
+        "pp": -0.018026823786,
+        "q": "M",
+        "ref": "f1",
+        "factor": "MARKET"
+      },
+      {
+        "pp": -0.001983486334,
+        "q": "M",
+        "ref": "f2",
+        "factor": "B"
+      },
+      {
+        "pp": -5.3075308e-05,
+        "q": "M",
+        "ref": "f3",
+        "factor": "A"
+      }
+    ]
+  },
+  "anomalies": [],
+  "rebalance": {
+    "batches": 1,
+    "passive": 0,
+    "cost_pp": {
+      "pp": 0.0,
+      "q": "M",
+      "ref": "r1"
+    },
+    "gap_loss_pp": {
+      "pp": 0.0,
+      "q": "M",
+      "ref": "r2"
+    },
+    "l5_pp": {
+      "pp": 0.0,
+      "q": "E",
+      "ref": "r3"
+    },
+    "net_pp": {
+      "pp": 0.0,
+      "q": "E",
+      "ref": "r4"
+    }
+  },
+  "part_stability": null,
+  "loss_tiers": null,
+  "caveats": [
+    {
+      "id": "c1",
+      "kind": "gap_attribution",
+      "detail": "gap_attribution=cause_chain",
+      "affects": [
+        "*"
+      ]
+    }
+  ],
+  "drill": [
+    {
+      "id": "d1",
+      "query": "attrib.query(segment='factor', factor='MARKET')",
+      "result": {
+        "rows": 1,
+        "sum_pp": -0.018026823786,
+        "q": "M"
+      }
+    },
+    {
+      "id": "d2",
+      "query": "attrib.query(segment='factor', factor='B')",
+      "result": {
+        "rows": 1,
+        "sum_pp": -0.001983486334,
+        "q": "M"
+      }
+    },
+    {
+      "id": "d3",
+      "query": "attrib.query(segment='factor', factor='A')",
+      "result": {
+        "rows": 1,
+        "sum_pp": -5.3075308e-05,
+        "q": "M"
+      }
+    }
+  ]
+}

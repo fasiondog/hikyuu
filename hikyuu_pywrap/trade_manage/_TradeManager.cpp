@@ -248,6 +248,7 @@ public:
         PYBIND11_OVERRIDE_NAME(void, TradeManagerBase, "fetch_asset_info_from_broker",
                                fetchAssetInfoFromBroker, broker, datetime);
     }
+
 };
 
 TradeCostPtr (TradeManagerBase::*get_costFunc)() const = &TradeManagerBase::costFunc;
@@ -261,6 +262,24 @@ TradeRecordList (TradeManagerBase::*_getTradeList_2)(const Datetime&, const Date
   &TradeManagerBase::getTradeList;
 
 void export_TradeManager(py::module& m) {
+    py::class_<PositionHolding>(m, "PositionHolding",
+                                "Per-stock quantity snapshot of the position books (no valuation)")
+      .def(py::init<>())
+      .def_readwrite("stock", &PositionHolding::stock)
+      .def_readwrite("number", &PositionHolding::number)
+      .def_readwrite("margin", &PositionHolding::margin)
+      .def_readwrite("basis", &PositionHolding::basis)
+      .def("__repr__", [](const PositionHolding& h) {
+          return fmt::format("PositionHolding({}, {})", h.stock.market_code(), h.number);
+      });
+
+    py::class_<DateSnapshot>(m, "DateSnapshot", "Position books snapshot at a date")
+      .def(py::init<>())
+      .def_readwrite("date", &DateSnapshot::date)
+      .def_readwrite("cash", &DateSnapshot::cash)
+      .def_readwrite("holdings", &DateSnapshot::holdings)
+      .def_readwrite("short_holdings", &DateSnapshot::short_holdings);
+
     py::class_<TradeManagerBase, TradeManagerPtr, PyTradeManagerBase>(
       m, "TradeManager", py::dynamic_attr(),
       R"(The trade manager class, which can be understood as a simulated account performing the simulated trades. Generally, use crtTM to create the trade manager instance.
@@ -865,6 +884,22 @@ Common parameters:
 
     :param PositionRecord position: the position record
     return True | False)")
+
+      .def(
+        "get_position_snapshots",
+        [](TradeManagerBase& self, const DatetimeList& dates) {
+            ScopeGilRelease gil(!self.hasPythonPart());
+            return self.getPositionSnapshots(dates);
+        },
+        py::arg("dates"),
+        R"(get_position_snapshots(self, dates)
+
+    Snapshot the position books (cash and the held quantities) at each given date, without
+    valuation; the latest date is taken from the live books, the historical ones are replayed
+    from the trade list in one pass
+
+    :param DatetimeList dates: the date list
+    :rtype: DateSnapshotList)")
 
       .def("tocsv", &TradeManagerBase::tocsv, R"(tocsv(self, path)
 

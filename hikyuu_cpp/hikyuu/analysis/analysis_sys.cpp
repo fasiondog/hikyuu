@@ -5,10 +5,98 @@
  *      Author: fasiondog
  */
 
+#include <memory>
+#include <set>
+#include <type_traits>
+#include <vector>
+
+#include <fmt/format.h>
+
 #include "hikyuu/Block.h"
+#include "hikyuu/plugin/interface/AttributionRecorderInterface.h"
 #include "analysis_sys.h"
 
 namespace hku {
+
+namespace {
+
+// The ledger settings are lent to one run only: the caller's system keeps its own parameters
+// once the run returns, whether it returned normally or threw
+struct LedgerRunScope {
+    System* sys;
+    string dir;
+    string run_id;
+    int sys_sn{0};
+    int writer_id{0};
+    bool enabled{false};
+
+    LedgerRunScope(const LedgerRunScope&) = delete;
+    LedgerRunScope& operator=(const LedgerRunScope&) = delete;
+    LedgerRunScope(LedgerRunScope&&) = delete;
+    LedgerRunScope& operator=(LedgerRunScope&&) = delete;
+
+    LedgerRunScope(System* sys_, const string& base, size_t i) : sys(sys_) {
+        dir = sys->getParam<string>("decision_ledger_dir");
+        run_id = sys->getParam<string>("decision_ledger_run_id");
+        sys_sn = sys->getParam<int>("decision_ledger_sys_sn");
+        writer_id = sys->getParam<int>("decision_ledger_writer_id");
+        enabled = sys->getParam<bool>("decision_ledger_enabled");
+        // Each run-i is its own run directory with a single writer. The id is stable, so a later
+        // call rewrites that directory instead of colliding with the earlier run
+        sys->setParam<string>("decision_ledger_dir", fmt::format("{}/run-{}", base, i));
+        sys->setParam<string>("decision_ledger_run_id", fmt::format("r{}", i));
+        sys->setParam<int>("decision_ledger_sys_sn", static_cast<int>(i + 1));
+        sys->setParam<int>("decision_ledger_writer_id", 0);
+        sys->setParam<bool>("decision_ledger_enabled", true);
+    }
+
+    ~LedgerRunScope() {
+        sys->setParam<string>("decision_ledger_dir", dir);
+        sys->setParam<string>("decision_ledger_run_id", run_id);
+        sys->setParam<int>("decision_ledger_sys_sn", sys_sn);
+        sys->setParam<int>("decision_ledger_writer_id", writer_id);
+        sys->setParam<bool>("decision_ledger_enabled", enabled);
+    }
+};
+
+// Only lend a ledger scope when the caller asked to record: every entry point which runs the same
+// system repeatedly must give each candidate its own run directory. A unique_ptr avoids depending
+// on copy elision: moving the scope would destroy the source and restore the parameters at once.
+std::unique_ptr<LedgerRunScope> makeLedgerScope(System* sys, const string& base, size_t i) {
+    if (!base.empty() && (sys->getParam<bool>("decision_ledger_enabled") ||
+                          attributionDecisionLedgerEnvEnabled())) {
+        return std::make_unique<LedgerRunScope>(sys, base, i);
+    }
+    return nullptr;
+}
+
+// A System is not thread-safe and its ledger parameters are mutated per run: repeated pointers in
+// the list must be executed serially instead of racing on the same instance
+// NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward)
+template <typename FunctionType>
+auto run_for_system_index(const SystemList& sys_list, FunctionType&& f) {
+    using Ret = typename std::invoke_result<FunctionType, size_t>::type;
+    const size_t total = sys_list.size();
+    std::set<const System*> seen;
+    bool has_duplicate = false;
+    for (const auto& sys : sys_list) {
+        if (sys && !seen.insert(sys.get()).second) {
+            has_duplicate = true;
+            break;
+        }
+    }
+    if (has_duplicate) {
+        std::vector<Ret> ret;
+        ret.reserve(total);
+        for (size_t i = 0; i < total; ++i) {
+            ret.emplace_back(f(i));
+        }
+        return ret;
+    }
+    return global_parallel_for_index(0, total, std::forward<FunctionType>(f));
+}
+
+}  // namespace
 
 DatetimeList getAnalysisCalendar(const StockList& stk_list, const KQuery& query) {
     auto& sm = StockManager::instance();
@@ -63,7 +151,7 @@ vector<AnalysisSystemOutput> HKU_API analysisSystemList(const SystemList& sys_li
     HKU_IF_RETURN(date_list.empty(), result);
     Datetime last_datetime = date_list.back();
 
-    result = global_parallel_for_index(0, total, [&, last_datetime](size_t i) {
+    result = run_for_system_index(sys_list, [&, last_datetime](size_t i) {
         const auto& sys = sys_list[i];
         const auto& stk = stk_list[i];
 
@@ -73,6 +161,8 @@ vector<AnalysisSystemOutput> HKU_API analysisSystemList(const SystemList& sys_li
         }
 
         try {
+            auto ledger =
+              makeLedgerScope(sys.get(), sys->getParam<string>("decision_ledger_dir"), i);
             sys->run(stk, query);
             Performance per;
             per.statistics(sys->getTM(), last_datetime);
@@ -100,7 +190,7 @@ vector<AnalysisSystemOutput> HKU_API analysisSystemList(const SystemList& sys_li
     HKU_IF_RETURN(date_list.empty(), result);
     Datetime last_datetime = date_list.back();
 
-    result = global_parallel_for_index(0, total, [&, stk, last_datetime](size_t i) {
+    result = run_for_system_index(sys_list, [&, stk, last_datetime](size_t i) {
         const auto& sys = sys_list[i];
         AnalysisSystemOutput ret;
         if (!sys || stk.isNull()) {
@@ -108,6 +198,8 @@ vector<AnalysisSystemOutput> HKU_API analysisSystemList(const SystemList& sys_li
         }
 
         try {
+            auto ledger =
+              makeLedgerScope(sys.get(), sys->getParam<string>("decision_ledger_dir"), i);
             sys->run(stk, query);
             Performance per;
             per.statistics(sys->getTM(), last_datetime);
@@ -151,6 +243,8 @@ std::pair<double, SYSPtr> HKU_API findOptimalSystem(const SystemList& sys_list, 
         }
 
         try {
+            auto ledger =
+              makeLedgerScope(sys.get(), sys->getParam<string>("decision_ledger_dir"), i);
             sys->run(stk, query);
             Performance per;
             per.statistics(sys->getTM(), last_datetime);
@@ -193,13 +287,15 @@ std::pair<double, SYSPtr> HKU_API findOptimalSystemMulti(const SystemList& sys_l
     Datetime last_datetime = date_list.back();
 
     auto all_result =
-      global_parallel_for_index(0, total, [&, stk, last_datetime, init_val](size_t i) {
+      run_for_system_index(sys_list, [&, stk, last_datetime, init_val](size_t i) {
           const auto& sys = sys_list[i];
           std::pair<double, SYSPtr> ret{init_val, sys};
 
           HKU_ERROR_IF_RETURN(!sys, ret, "sys_list[{}] is null!", i);
 
           try {
+              auto ledger =
+                makeLedgerScope(sys.get(), sys->getParam<string>("decision_ledger_dir"), i);
               sys->run(stk, query);
               Performance per;
               per.statistics(sys->getTM(), last_datetime);

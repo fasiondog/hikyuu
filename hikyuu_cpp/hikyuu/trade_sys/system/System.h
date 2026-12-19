@@ -10,6 +10,7 @@
 #define SYSTEMBASE_H_
 
 #include <nlohmann/json.hpp>
+#include <memory>
 // #include "../../KData.h"
 // #include "../../utilities/Parameter.h"
 // #include "../../trade_manage/TradeManager.h"
@@ -30,7 +31,10 @@ namespace hku {
 using json = nlohmann::json;
 
 class HKU_API WalkForwardSystem;
+class AttributionRecorder;
 class HKU_API MultiSystem;
+
+enum class AttributionDecisionCause : uint16_t;
 
 /**
  * Base class of the trading system
@@ -269,6 +273,16 @@ public:
         return m_aggregate_owner;
     }
 
+    /** Attach a runtime attribution recorder; not serialized */
+    void setAttributionRecorder(const std::shared_ptr<AttributionRecorder>& recorder) {
+        m_attribution_recorder = recorder;
+    }
+
+    /** Get the runtime attribution recorder */
+    const std::shared_ptr<AttributionRecorder>& getAttributionRecorder() const {
+        return m_attribution_recorder;
+    }
+
     /** Set the hierarchy path (the aggregate form writes it into the sub-systems recursively at
      * readyForRun) */
     void setPath(const string& path) {
@@ -434,7 +448,7 @@ private:
 
     /** Drop the queued delayed entries: the entry intent is void after a forced exit, while the
      *  queued exits are kept because they cut the risk instead of adding it */
-    void _dropPendingEntries();
+    void _dropPendingEntries(const Datetime& datetime, price_t price, AttributionDecisionCause cause);
 
     // Fold the valid pending delayed requests into result.delayOnNextOpen (shared by runMoment /
     // runMomentOnClose)
@@ -463,6 +477,7 @@ protected:
 
     bool m_is_python_object{false};
     const void* m_aggregate_owner{nullptr};  // runtime only, not serialized
+    std::shared_ptr<AttributionRecorder> m_attribution_recorder;  // runtime only
     bool m_calculated;                       // Controls whether a recalculation is needed
     bool m_pre_ev_valid;
     bool m_pre_cn_valid;

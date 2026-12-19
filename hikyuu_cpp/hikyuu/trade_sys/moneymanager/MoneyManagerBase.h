@@ -17,6 +17,8 @@
 
 namespace hku {
 
+class AttributionRecorder;
+
 /**
  * Base class of the money management (**single system/single security** form)
  * @details Responsibility: given the market data, price, risk and cash of a single instrument (its
@@ -61,6 +63,16 @@ public:
      */
     TradeManagerPtr getTM() const {
         return m_tm;
+    }
+
+    /** Attach the runtime attribution recorder (not serialized) */
+    void setAttributionRecorder(AttributionRecorder* recorder) {
+        m_attribution_recorder = recorder;
+    }
+
+    /** Get the runtime attribution recorder */
+    AttributionRecorder* getAttributionRecorder() const {
+        return m_attribution_recorder;
     }
 
     /**
@@ -247,6 +259,7 @@ protected:
     string m_name;
     KQuery m_query;
     TradeManagerPtr m_tm;
+    AttributionRecorder* m_attribution_recorder{nullptr};  // runtime only, not serialized
     // Assigned by the owning system at run time (System::readyForRun), not serialized; with
     // shared_mm the last system to run decides them
     EnvironmentPtr m_ev;

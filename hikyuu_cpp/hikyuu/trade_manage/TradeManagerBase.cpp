@@ -5,6 +5,8 @@
  *      Author: fasiondog
  */
 
+#include <numeric>
+
 #include "hikyuu/plugin/interface/plugins.h"
 #include "hikyuu/plugin/device.h"
 #include "TradeManagerBase.h"
@@ -312,6 +314,517 @@ price_t TradeManagerBase::getCollateralHaircut(const Datetime& datetime,
         result = roundEx(result + base * (1.0 - rate), precision);
     }
     return result;
+}
+
+void TradeManagerBase::replayTradeList_(const TradeRecordList& trades, const DatetimeList& dates,
+                                        const std::vector<size_t>& replay_pos,
+                                        std::vector<ReplaySnapshot>& snapshots) const {
+    size_t num_replay = replay_pos.size();
+
+    // Same as the local accumulator struct of the getFunds replay branch
+    struct StockNumber {
+        StockNumber() : number(0), margin(0), settle_basis(0) {}
+        StockNumber(const Stock& stock, double number)
+        : stock(stock), number(number), margin(0), settle_basis(0) {}
+
+        Stock stock;
+        double number;
+        price_t margin;        // locked margin, 0 for the plain cash holding
+        price_t settle_basis;  // notional basis of the held lots, mirrors PositionRecord
+    };
+
+    int precision = getParam<int>("precision");
+    price_t cash = initCash();
+    price_t checkin_cash = 0.0, checkout_cash = 0.0;
+    price_t checkin_stock = 0.0, checkout_stock = 0.0;
+    price_t borrow_cash = 0.0, borrow_asset = 0.0;
+    std::map<uint64_t, StockNumber> stock_map;
+    std::map<uint64_t, StockNumber> short_stock_map;
+    std::map<uint64_t, BorrowRecord> bor_stock_map;
+    // Remaining opening notional of the still-open holding; unrounded, like settle_basis above
+    auto basis_of = [](const StockNumber& sn) -> price_t { return sn.settle_basis; };
+    auto trade_iter = trades.begin();
+
+    for (size_t r = 0; r < num_replay; ++r) {
+        const Datetime& d = dates[replay_pos[r]];
+        Datetime d_end(d.year(), d.month(), d.day(), 23, 59);
+
+        for (; trade_iter != trades.end() && trade_iter->datetime <= d_end; ++trade_iter) {
+            cash = trade_iter->cash;
+            switch (trade_iter->business) {
+                case BUSINESS_INIT:
+                    checkin_cash += trade_iter->realPrice;
+                    break;
+
+                case BUSINESS_BUY: {
+                    auto iter = stock_map.find(trade_iter->stock.id());
+                    if (iter == stock_map.end()) {
+                        iter = stock_map
+                                 .emplace(trade_iter->stock.id(),
+                                          StockNumber(trade_iter->stock, trade_iter->number))
+                                 .first;
+                    } else {
+                        iter->second.number += trade_iter->number;
+                    }
+                    // The cost pool covers the held lots, so the average opening price matches
+                    // the live books
+                    iter->second.settle_basis = roundEx(
+                      iter->second.settle_basis +
+                        trade_iter->realPrice * trade_iter->number * trade_iter->stock.unit(),
+                      precision);
+                    if (trade_iter->margin > 0.0) {
+                        iter->second.margin =
+                          roundEx(iter->second.margin + trade_iter->margin, precision);
+                    } else if (isMarginAccounted(trade_iter->stock) &&
+                               trade_iter->realPrice > 0.0) {
+                        iter->second.margin = roundEx(
+                          iter->second.margin +
+                            toAccount(trade_iter->stock,
+                                      getOpenMarginToLock(trade_iter->datetime, trade_iter->stock,
+                                                          trade_iter->realPrice, trade_iter->number,
+                                                          MarginSide::LONG)),
+                          precision);
+                    }
+                    break;
+                }
+
+                case BUSINESS_GIFT:
+                case BUSINESS_SUOGU: {
+                    auto iter = stock_map.find(trade_iter->stock.id());
+                    if (iter == stock_map.end()) {
+                        stock_map.emplace(trade_iter->stock.id(),
+                                          StockNumber(trade_iter->stock, trade_iter->number));
+                    } else {
+                        // Gift shares and consolidation only change the quantity; the cost pool
+                        // keeps its total
+                        iter->second.number += trade_iter->number;
+                    }
+                    break;
+                }
+
+                case BUSINESS_SELL: {
+                    auto iter = stock_map.find(trade_iter->stock.id());
+                    if (iter != stock_map.end()) {
+                        // Release the margin proportionally, in two steps like the live sell; a
+                        // placeholder price never releases it
+                        price_t released = 0.0;
+                        if (iter->second.margin > 0.0 && iter->second.number > 0.0) {
+                            if (trade_iter->realPrice <= 0.0) {
+                                HKU_WARN(
+                                  "{} {} Margin holding closed at a placeholder price(0) "
+                                  "in the trade list, the locked margin stays!",
+                                  d, trade_iter->stock.market_code());
+                            } else {
+                                released = roundEx(
+                                  iter->second.margin * (trade_iter->number / iter->second.number),
+                                  precision);
+                            }
+                        }
+                        // Release the basis proportionally before the quantity shrinks
+                        price_t basis =
+                          iter->second.number > 0.0
+                            ? iter->second.settle_basis * (trade_iter->number / iter->second.number)
+                            : 0.0;
+                        iter->second.number -= trade_iter->number;
+                        iter->second.margin = iter->second.number > 0.0
+                                                ? roundEx(iter->second.margin - released, precision)
+                                                : 0.0;
+                        iter->second.settle_basis =
+                          iter->second.number > 0.0
+                            ? roundEx(iter->second.settle_basis - basis, precision)
+                            : 0.0;
+                    } else {
+                        HKU_WARN("{} {} Sell error in the trade list!", d,
+                                 trade_iter->stock.market_code());
+                    }
+                    break;
+                }
+
+                case BUSINESS_SELL_SHORT: {
+                    auto iter = short_stock_map.find(trade_iter->stock.id());
+                    if (iter == short_stock_map.end()) {
+                        iter = short_stock_map
+                                 .emplace(trade_iter->stock.id(),
+                                          StockNumber(trade_iter->stock, trade_iter->number))
+                                 .first;
+                    } else {
+                        iter->second.number += trade_iter->number;
+                    }
+                    iter->second.settle_basis = roundEx(
+                      iter->second.settle_basis +
+                        trade_iter->realPrice * trade_iter->number * trade_iter->stock.unit(),
+                      precision);
+                    if (trade_iter->margin > 0.0) {
+                        iter->second.margin =
+                          roundEx(iter->second.margin + trade_iter->margin, precision);
+                    } else if (isMarginAccounted(trade_iter->stock) &&
+                               trade_iter->realPrice > 0.0) {
+                        iter->second.margin = roundEx(
+                          iter->second.margin +
+                            toAccount(trade_iter->stock,
+                                      getOpenMarginToLock(trade_iter->datetime, trade_iter->stock,
+                                                          trade_iter->realPrice, trade_iter->number,
+                                                          MarginSide::SHORT)),
+                          precision);
+                    }
+                    break;
+                }
+
+                case BUSINESS_BUY_SHORT: {
+                    auto iter = short_stock_map.find(trade_iter->stock.id());
+                    if (iter != short_stock_map.end()) {
+                        // Release the margin proportionally, in two steps like the live buyShort;
+                        // a placeholder price never releases it
+                        price_t released = 0.0;
+                        if (iter->second.margin > 0.0 && iter->second.number > 0.0) {
+                            if (trade_iter->realPrice <= 0.0) {
+                                HKU_WARN(
+                                  "{} {} Margin short closed at a placeholder price(0) in "
+                                  "trades, the locked margin stays!",
+                                  d, trade_iter->stock.market_code());
+                            } else {
+                                released = roundEx(
+                                  iter->second.margin * (trade_iter->number / iter->second.number),
+                                  precision);
+                            }
+                        }
+                        // Release the basis proportionally before the quantity shrinks
+                        price_t basis =
+                          iter->second.number > 0.0
+                            ? iter->second.settle_basis * (trade_iter->number / iter->second.number)
+                            : 0.0;
+                        iter->second.number -= trade_iter->number;
+                        iter->second.margin = iter->second.number > 0.0
+                                                ? roundEx(iter->second.margin - released, precision)
+                                                : 0.0;
+                        iter->second.settle_basis =
+                          iter->second.number > 0.0
+                            ? roundEx(iter->second.settle_basis - basis, precision)
+                            : 0.0;
+                    } else {
+                        HKU_WARN("{} {} BuyShort Error in the trade list!", d,
+                                 trade_iter->stock.market_code());
+                    }
+                    break;
+                }
+
+                case BUSINESS_BORROW_ADJUST: {
+                    auto iter = bor_stock_map.find(trade_iter->stock.id());
+                    if (iter != bor_stock_map.end()) {
+                        BorrowRecord& bor = iter->second;
+                        double total = 0.0;
+                        for (auto& entry : bor.record_list) {
+                            total += entry.number;
+                        }
+                        // Scale the entries so that the sum follows the new quantity while the
+                        // total value (price x number) stays invariant
+                        if (total != 0.0) {
+                            double factor = (total + trade_iter->number) / total;
+                            for (auto& entry : bor.record_list) {
+                                entry.number *= factor;
+                                entry.price /= factor;
+                            }
+                        }
+                    }
+                    break;
+                }
+
+                case BUSINESS_SHORT_ADJUST: {
+                    auto iter = short_stock_map.find(trade_iter->stock.id());
+                    if (iter == short_stock_map.end()) {
+                        iter = short_stock_map
+                                 .emplace(trade_iter->stock.id(),
+                                          StockNumber(trade_iter->stock, trade_iter->number))
+                                 .first;
+                    } else {
+                        // Gift and consolidation are quantity changes; the cost pool keeps its
+                        // total
+                        iter->second.number += trade_iter->number;
+                    }
+                    break;
+                }
+
+                case BUSINESS_BONUS:
+                case BUSINESS_DIVIDEND_COMPENSATION:
+                    break;
+
+                case BUSINESS_CHECKIN:
+                    checkin_cash += trade_iter->realPrice;
+                    break;
+
+                case BUSINESS_CHECKOUT:
+                    checkout_cash += trade_iter->realPrice;
+                    break;
+
+                case BUSINESS_CHECKIN_STOCK: {
+                    auto iter = stock_map.find(trade_iter->stock.id());
+                    if (iter == stock_map.end()) {
+                        iter = stock_map
+                                 .emplace(trade_iter->stock.id(),
+                                          StockNumber(trade_iter->stock, trade_iter->number))
+                                 .first;
+                    } else {
+                        iter->second.number += trade_iter->number;
+                    }
+                    // The deposit adds its market value to the cost pool, leaving the average
+                    // opening price unchanged
+                    iter->second.settle_basis = roundEx(
+                      iter->second.settle_basis +
+                        trade_iter->realPrice * trade_iter->number * trade_iter->stock.unit(),
+                      precision);
+                    checkin_stock =
+                      roundEx(checkin_stock + toAccount(trade_iter->stock,
+                                                        trade_iter->realPrice * trade_iter->number *
+                                                          trade_iter->stock.unit()),
+                              precision);
+                    break;
+                }
+
+                case BUSINESS_CHECKOUT_STOCK: {
+                    auto iter = stock_map.find(trade_iter->stock.id());
+                    if (iter != stock_map.end()) {
+                        // The withdrawal releases the cost basis proportionally (as in the live
+                        // checkoutStock)
+                        price_t basis =
+                          iter->second.number > 0.0
+                            ? iter->second.settle_basis * (trade_iter->number / iter->second.number)
+                            : 0.0;
+                        iter->second.number -= trade_iter->number;
+                        iter->second.settle_basis =
+                          iter->second.number > 0.0
+                            ? roundEx(iter->second.settle_basis - basis, precision)
+                            : 0.0;
+                    } else {
+                        HKU_WARN("{} {} CheckoutStock Error in the trade list!", d,
+                                 trade_iter->stock.market_code());
+                    }
+                    checkout_stock = roundEx(
+                      checkout_stock +
+                        toAccount(trade_iter->stock, trade_iter->realPrice * trade_iter->number *
+                                                       trade_iter->stock.unit()),
+                      precision);
+                    break;
+                }
+
+                case BUSINESS_BORROW_CASH:
+                    borrow_cash += trade_iter->realPrice;
+                    break;
+
+                case BUSINESS_RETURN_CASH:
+                    borrow_cash -= trade_iter->realPrice;
+                    break;
+
+                case BUSINESS_INTEREST:
+                    borrow_cash += trade_iter->realPrice;
+                    break;
+
+                case BUSINESS_BORROW_STOCK: {
+                    borrow_asset =
+                      roundEx(borrow_asset + toAccount(trade_iter->stock,
+                                                       trade_iter->realPrice * trade_iter->number *
+                                                         trade_iter->stock.unit()),
+                              precision);
+                    auto iter = bor_stock_map.find(trade_iter->stock.id());
+                    if (iter == bor_stock_map.end()) {
+                        BorrowRecord bor;
+                        BorrowRecord::Data data(trade_iter->datetime, trade_iter->realPrice,
+                                                trade_iter->number);
+                        bor.record_list.push_back(data);
+                        bor_stock_map.emplace(trade_iter->stock.id(), std::move(bor));
+                    } else {
+                        BorrowRecord::Data data(trade_iter->datetime, trade_iter->realPrice,
+                                                trade_iter->number);
+                        iter->second.record_list.push_back(data);
+                    }
+                    break;
+                }
+
+                case BUSINESS_RETURN_STOCK: {
+                    auto iter = bor_stock_map.find(trade_iter->stock.id());
+                    if (iter == bor_stock_map.end()) {
+                        HKU_WARN("{} {} Error return stock in the trade list!",
+                                 trade_iter->datetime, trade_iter->stock.market_code());
+                    } else {
+                        BorrowRecord& bor = iter->second;
+                        double remain_num = trade_iter->number;
+                        do {
+                            auto bor_iter = bor.record_list.begin();
+                            if (remain_num == bor_iter->number) {
+                                borrow_asset -= toAccount(
+                                  trade_iter->stock,
+                                  roundEx(bor_iter->price * remain_num * trade_iter->stock.unit(),
+                                          precision));
+                                bor.record_list.pop_front();
+                                break;
+
+                            } else if (remain_num < bor_iter->number) {
+                                borrow_asset -= toAccount(
+                                  trade_iter->stock,
+                                  roundEx(bor_iter->price * remain_num * trade_iter->stock.unit(),
+                                          precision));
+                                bor_iter->number -= remain_num;
+                                break;
+
+                            } else {  // remain_num > bor_iter->number
+                                borrow_asset -= toAccount(
+                                  trade_iter->stock, roundEx(bor_iter->price * bor_iter->number *
+                                                               trade_iter->stock.unit(),
+                                                             precision));
+                                remain_num -= bor_iter->number;
+                                bor.record_list.pop_front();
+                            }
+                        } while (!bor.record_list.empty());
+
+                        if (bor.record_list.empty()) {
+                            bor_stock_map.erase(iter);
+                        }
+                    }
+                    break;
+                }
+
+                case BUSINESS_SETTLEMENT: {
+                    // As in the getFunds replay: quantity sign is the side, price is the
+                    // settlement price, margin is the lock recomputed at it
+                    auto& holding_map = trade_iter->number >= 0.0 ? stock_map : short_stock_map;
+                    auto iter = holding_map.find(trade_iter->stock.id());
+                    if (iter != holding_map.end()) {
+                        iter->second.settle_basis = roundEx(
+                          trade_iter->realPrice * iter->second.number * trade_iter->stock.unit(),
+                          precision);
+                        // The record always carries the lock snapshot: zero demotes the holding
+                        // to the cash books, as in live settlement and the getFunds replay
+                        iter->second.margin =
+                          roundEx(std::max<price_t>(trade_iter->margin, 0.0), precision);
+                    }
+                    break;
+                }
+
+                default:
+                    HKU_WARN("{} {} Unknown business in the trade list!", d,
+                             trade_iter->stock.market_code());
+                    break;
+            }
+        }
+
+        // Snapshot the current accumulators; the map iteration order (ascending by the stock id)
+        // is preserved, so the market value accumulation below is identical to the per-date
+        // replay of getFunds
+        ReplaySnapshot& snap = snapshots[r];
+        snap.cash = cash;
+        snap.checkin_cash = checkin_cash;
+        snap.checkout_cash = checkout_cash;
+        snap.checkin_stock = checkin_stock;
+        snap.checkout_stock = checkout_stock;
+        snap.borrow_cash = borrow_cash;
+        snap.borrow_asset = borrow_asset;
+        for (const auto& kv : stock_map) {
+            snap.holdings.push_back(ReplayHolding{kv.second.stock, kv.second.number,
+                                                  kv.second.margin, basis_of(kv.second)});
+        }
+        for (const auto& kv : short_stock_map) {
+            snap.short_holdings.push_back(ReplayHolding{kv.second.stock, kv.second.number,
+                                                        kv.second.margin, basis_of(kv.second)});
+        }
+    }
+}
+
+DateSnapshotList TradeManagerBase::getPositionSnapshots(const DatetimeList& dates) {
+    size_t total = dates.size();
+    DateSnapshotList result(total);
+    HKU_IF_RETURN(total == 0, result);
+
+    // Partition like getFundsList: the latest date reads the live books first (it may advance
+    // the ex-rights data), the rest take the replay or the current-state branch
+    size_t max_pos = 0;
+    for (size_t i = 1; i < total; ++i) {
+        if (dates[max_pos] == Null<Datetime>() ||
+            (dates[i] != Null<Datetime>() && dates[max_pos] < dates[i])) {
+            max_pos = i;
+        }
+    }
+    if (dates[max_pos] == Null<Datetime>()) {
+        for (size_t i = 0; i < total; ++i) {
+            result[i] = currentPositionSnapshot_(dates[i]);
+        }
+        return result;
+    }
+    result[max_pos] = currentPositionSnapshot_(dates[max_pos]);
+    Datetime last_dt = lastDatetime();
+
+    std::vector<size_t> sorted_index(total);
+    std::iota(sorted_index.begin(), sorted_index.end(), 0);
+    std::stable_sort(sorted_index.begin(), sorted_index.end(),
+                     [&dates](size_t a, size_t b) { return dates[a] < dates[b]; });
+
+    std::vector<size_t> replay_pos;
+    for (size_t pos : sorted_index) {
+        if (pos == max_pos) {
+            continue;
+        }
+        const Datetime& d = dates[pos];
+        if (d == Null<Datetime>() || d == last_dt) {
+            result[pos] = currentPositionSnapshot_(d);
+            continue;
+        }
+        if (d < initDatetime()) {
+            // Nothing to report before the account exists, matching getFunds
+            result[pos].date = d;
+            continue;
+        }
+        Datetime d_end(d.year(), d.month(), d.day(), 23, 59);
+        if (d_end > last_dt) {
+            result[pos] = currentPositionSnapshot_(d);
+        } else {
+            replay_pos.push_back(pos);
+        }
+    }
+    HKU_IF_RETURN(replay_pos.empty(), result);
+
+    std::vector<ReplaySnapshot> snapshots(replay_pos.size());
+    replayTradeList_(getRefTradeList(), dates, replay_pos, snapshots);
+    for (size_t r = 0; r < replay_pos.size(); ++r) {
+        const ReplaySnapshot& snap = snapshots[r];
+        DateSnapshot& out = result[replay_pos[r]];
+        out.date = dates[replay_pos[r]];
+        out.cash = snap.cash;
+        for (const auto& h : snap.holdings) {
+            if (h.number != 0.0) {
+                out.holdings.push_back(PositionHolding{h.stock, h.number, h.margin, h.basis});
+            }
+        }
+        for (const auto& h : snap.short_holdings) {
+            if (h.number != 0.0) {
+                out.short_holdings.push_back(PositionHolding{h.stock, h.number, h.margin, h.basis});
+            }
+        }
+    }
+    return result;
+}
+
+DateSnapshot TradeManagerBase::currentPositionSnapshot_(const Datetime& date) {
+    DateSnapshot snap;
+    snap.date = date;
+    // Nothing to report before the account exists, matching getFunds
+    HKU_IF_RETURN(date < initDatetime(), snap);
+    // The books are updated lazily; advancing them first keeps the live snapshot consistent with
+    // getFunds at the same date (ex-rights data may move cash and quantities)
+    getFunds(date, KQuery::DAY);
+    snap.cash = currentCash();
+    auto fill = [](const PositionRecordList& records, std::vector<PositionHolding>& out) {
+        for (const auto& pos : records) {
+            if (pos.number == 0.0) {
+                continue;
+            }
+            out.push_back(PositionHolding{pos.stock, pos.number, pos.margin, pos.settleBasis});
+        }
+        // Keep the same ascending-by-stock-id order as the replay branch
+        std::sort(out.begin(), out.end(), [](const PositionHolding& a, const PositionHolding& b) {
+            return a.stock.id() < b.stock.id();
+        });
+    };
+    fill(getPositionList(), snap.holdings);
+    fill(getShortPositionList(), snap.short_holdings);
+    return snap;
 }
 
 }  // namespace hku

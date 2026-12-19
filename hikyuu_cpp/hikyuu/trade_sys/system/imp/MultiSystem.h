@@ -104,6 +104,7 @@ namespace hku {
 
 class SelectorBase;  // Forward declaration, to avoid a circular include with SelectorBase.h (which
                      // includes System.h)
+class AttributionAggregateSession;
 
 class HKU_API MultiSystem : public System {
 public:
@@ -445,6 +446,12 @@ private:
      * constitute a gap) */
     void _runAxis(const KData& kdata, const DatetimeList* axis, bool reset, bool resetAll);
 
+    /** Attribution: open the run session owning the parent/leaf recorder tree */
+    void _beginLedger();
+
+    /** Attribution: close the run session and detach every recorder */
+    void _endLedger(const KData& kdata);
+
     /** Register the parameters of the aggregate system itself (axis_mode / adjust_mode /
      * delay_to_trading_day) and the parameter aliases of the run-time switches (adjust_cycle /
      * trade_on_close / sell_at_not_selected / keep_watch_force_sell) */
@@ -706,15 +713,26 @@ private:
     price_t _getOpenPrice(const Datetime& date, const Stock& stock);
 
 protected:
-    /** Whether the parent may fill the given side on the bar, following the System entry guards: a
-     *  one-price bar blocks only the locked-out side (the buy on a limit-up lock, the sell on a
-     *  limit-down lock) unless can_trade_when_high_eq_low, and a bar without any trade (a padded
-     *  suspension bar, or a zero-volume minute) never fills. @param preday the previous bar, null
-     *  when the bar is the first one (the lock direction is then unknown) */
+    /** The reason the given side cannot fill on the bar, AttributionDecisionCause::None when it can:
+     *  a one-price bar
+     *  blocks only the locked-out side (the buy on a limit-up lock, the sell on a limit-down lock)
+     *  unless can_trade_when_high_eq_low, and a bar without any trade (a padded suspension bar, or
+     *  a zero-volume minute) never fills. @param preday the previous bar, null when the bar is the
+     *  first one (a one-price bar is then indistinguishable from a suspension) */
+    AttributionDecisionCause _untradableReason(const KRecord& today, const KRecord* preday,
+                                               bool is_buy) const;
+
+    /** Whether the parent may fill the given side on the bar @see _untradableReason */
     bool _isTradableBar(const KRecord& today, const KRecord* preday, bool is_buy) const;
 
-    /** Whether the parent may fill the side on the instrument on the date: false when there is no
-     *  bar or the bar itself does not fill @see _isTradableBar */
+    /** The reason the parent cannot fill the side on the instrument on the date:
+     *  AttributionDecisionCause::Suspended when there is no bar, otherwise the bar's own reason
+     *  @see _untradableReason */
+    AttributionDecisionCause _untradableReasonAt(const Datetime& date, const Stock& stock,
+                                                 bool is_buy);
+
+    /** Whether the parent may fill the side on the instrument on the date
+     *  @see _untradableReasonAt */
     bool _isTradableAt(const Datetime& date, const Stock& stock, bool is_buy);
 
 private:
@@ -948,6 +966,10 @@ private:
     // per member and stage). Runtime state, not serialized.
     KQuery::KType m_lag_axis_ktype;
     bool m_lag_axis_daily_plus{true};
+
+    // Attribution runtime state (not serialized): the aggregate run session owning the parent
+    // and per-node recorders
+    std::shared_ptr<AttributionAggregateSession> m_ledger_session;
 
 //========================================
 // Serialization support

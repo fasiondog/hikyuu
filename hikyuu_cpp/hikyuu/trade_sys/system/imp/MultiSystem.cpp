@@ -19,6 +19,7 @@
 #include "../../selector/SelectorBase.h"
 #include "../../../utilities/arithmetic.h"
 #include "../../../StockManager.h"
+#include "../../../plugin/interface/AttributionRecorderInterface.h"
 
 #if HKU_SUPPORT_SERIALIZATION
 BOOST_CLASS_EXPORT(hku::MultiSystem)
@@ -1867,10 +1868,40 @@ void MultiSystem::_runAxis(const KData& kdata, const DatetimeList* axis, bool re
         m_se->calculate(m_sys_list, m_kdata.getQuery());
     }
 
-    for (const auto& dt : driven_axis) {
-        runMoment(dt);
+    // One writer per system, sharing the run-level stock table and node tree. The writers are
+    // attached after readyForRun, when the sub-system trading objects of this run exist.
+    _beginLedger();
+    try {
+        for (const auto& dt : driven_axis) {
+            runMoment(dt);
+        }
+    } catch (...) {
+        _endLedger(kdata);
+        throw;
     }
+    _endLedger(kdata);
     m_calculated = true;
+}
+
+void MultiSystem::_beginLedger() {
+    m_ledger_session.reset();
+    if (!m_tm) {
+        return;
+    }
+    m_ledger_session = createAggregateAttributionRecorder(*this, m_kdata);
+}
+
+void MultiSystem::_endLedger(const KData& kdata) {
+    if (m_ledger_session) {
+        try {
+            m_ledger_session->finish(kdata);
+        } catch (const std::exception& e) {
+            HKU_ERROR("[{}] decision ledger not closed: {}", name(), e.what());
+        } catch (...) {
+            HKU_ERROR("[{}] decision ledger not closed: unknown error", name());
+        }
+        m_ledger_session.reset();
+    }
 }
 
 TradeSuggestionList MultiSystem::_toSuggestions(const SystemPtr& sys, const TradeRecordList& trades,
@@ -2161,10 +2192,32 @@ TradeSuggestionList MultiSystem::_netSuggestions(const Datetime& date,
 void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestionList& suggestions,
                                       KQuery::KType ktype, TradeRecordList& out_trades) {
     TradeSuggestionList netted = _netSuggestions(date, suggestions);
+    // The parent target is decided here, before any leg is placed, so the attribution can tell an
+    // unfilled target from a position that was never intended
+    if (m_ledger_session) {
+        m_ledger_session->recordParentTargets(date, netted);
+    }
     // A mode A leg is the parent's own target delta: a bar the parent cannot trade is skipped like
     // a missing quote (the intent is re-sampled at the next rebalancing close). The mode B legs
     // mirror the sub-system fills, which the sub-system itself gated already
     const bool check_tradable = (m_mode == "A");
+    // The parent places its own legs, so it has to book the L3 gap like a sub-system would:
+    // a size clipped here is the "second ordering friction" the attribution must be able to see
+    auto ledger_l3 = [&](const TradeSuggestion& s, bool cut, AttributionDecisionCause cause,
+                         double in_qty, double out_qty, bool market_refusal = false) {
+        if (!m_ledger_session) {
+            return;
+        }
+        // A full-close request carries MAX_DOUBLE: record the actual book quantity it resolves to
+        double resolved_in = in_qty;
+        if (!std::isfinite(resolved_in) || std::abs(resolved_in) >= MAX_DOUBLE) {
+            resolved_in = s.short_side ? m_tm->getShortPosition(s.stock).number
+                                       : m_tm->getPosition(date, s.stock).number;
+        }
+        const double resolved_out = std::isfinite(out_qty) ? out_qty : 0.0;
+        m_ledger_session->recordParentLeg(date, s.stock, s.plan_price, s.short_side, cause,
+                                          resolved_in, resolved_out, cut, market_refusal);
+    };
     // The cash-generating group runs first (sell a long, open a short) so that the freed cash backs
     // the cash-consuming group (cover a short, buy a long) that runs afterwards
     for (const auto& s : netted) {
@@ -2192,22 +2245,35 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
             if (min_trade > 0.0) {
                 num = std::floor(num / min_trade) * min_trade;
                 if (num < min_trade) {
+                    ledger_l3(s, true, AttributionDecisionCause::LotSize, s.number, 0.0);
                     continue;
                 }
             }
         }
         // No quote (e.g. suspended): a 0-price sell would wipe the holding, skip it
-        if (s.plan_price <= 0.0 || (check_tradable && !_isTradableAt(date, s.stock, false))) {
+        AttributionDecisionCause untradable =
+          s.plan_price <= 0.0 ? AttributionDecisionCause::Suspended : AttributionDecisionCause::None;
+        if (untradable == AttributionDecisionCause::None && check_tradable) {
+            untradable = _untradableReasonAt(date, s.stock, false);
+        }
+        if (untradable != AttributionDecisionCause::None) {
             HKU_DEBUG("Skip the SELL suggestion, {} cannot be traded on {}", s.stock.market_code(),
                       date);
+            // A market-given refusal carries no knob, so it is booked against no part
+            ledger_l3(s, false, untradable, num, 0.0, true);
             continue;
         }
         TradeRecord tr = s.short_side ? m_tm->sellShort(date, s.stock, s.plan_price, num, 0.0, 0.0,
                                                         s.plan_price, PART_SYSTEM, "MultiSystem")
                                       : m_tm->sell(date, s.stock, s.plan_price, num, 0.0, 0.0,
                                                    s.plan_price, PART_SYSTEM, "MultiSystem");
-        if (!tr.isNull()) {
+        if (tr.isNull()) {
+            ledger_l3(s, false, AttributionDecisionCause::None, num, 0.0);
+        } else {
             out_trades.push_back(tr);
+            if (tr.number + 1e-9 < num) {
+                ledger_l3(s, true, AttributionDecisionCause::None, num, tr.number);
+            }
         }
     }
 
@@ -2336,9 +2402,16 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
         if (s.stock.isNull() || !s.short_side || s.type != SuggestionType::BUY) {
             continue;
         }
-        if (s.plan_price <= 0.0 || (check_tradable && !_isTradableAt(date, s.stock, true))) {
+        AttributionDecisionCause untradable =
+          s.plan_price <= 0.0 ? AttributionDecisionCause::Suspended : AttributionDecisionCause::None;
+        if (untradable == AttributionDecisionCause::None && check_tradable) {
+            untradable = _untradableReasonAt(date, s.stock, true);
+        }
+        if (untradable != AttributionDecisionCause::None) {
             HKU_DEBUG("Skip the BUY suggestion, {} cannot be traded on {}", s.stock.market_code(),
                       date);
+            // A market-given refusal carries no knob, so it is booked against no part
+            ledger_l3(s, false, untradable, cover_qty(s), 0.0, true);
             continue;
         }
         double short_num = m_tm->getShortPosition(s.stock).number;
@@ -2351,11 +2424,19 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
             // (bonus-adjusted) short is not accepted as a plain order number by the trade manager
             num = MAX_DOUBLE;
         }
+        // The requested quantity is the order quantity, not the whole short book: a partial cover
+        // must not record the remainder as a cut
+        const double requested = num >= MAX_DOUBLE ? short_num : num;
         TradeRecord tr = m_tm->buyShort(date, s.stock, s.plan_price, num, 0.0, 0.0, s.plan_price,
                                         PART_SYSTEM, "MultiSystem");
-        if (!tr.isNull()) {
+        if (tr.isNull()) {
+            ledger_l3(s, false, AttributionDecisionCause::CashInsufficient, requested, 0.0);
+        } else {
             out_trades.push_back(tr);
             cash = m_tm->getFunds(date, ktype).cash;
+            if (tr.number + 1e-9 < requested) {
+                ledger_l3(s, true, AttributionDecisionCause::None, requested, tr.number);
+            }
         }
     }
 
@@ -2366,15 +2447,23 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
         if (s.number <= 0.0) {
             continue;
         }
-        if (s.plan_price <= 0.0 || (check_tradable && !_isTradableAt(date, s.stock, true))) {
+        AttributionDecisionCause untradable =
+          s.plan_price <= 0.0 ? AttributionDecisionCause::Suspended : AttributionDecisionCause::None;
+        if (untradable == AttributionDecisionCause::None && check_tradable) {
+            untradable = _untradableReasonAt(date, s.stock, true);
+        }
+        if (untradable != AttributionDecisionCause::None) {
             HKU_DEBUG("Skip the BUY suggestion, {} cannot be traded on {}", s.stock.market_code(),
                       date);
+            // A market-given refusal carries no knob, so it is booked against no part
+            ledger_l3(s, false, untradable, s.number, 0.0, true);
             continue;
         }
         double min_trade = s.stock.minTradeNumber();
         if (min_trade <= 0.0) {
             HKU_WARN("Invalid minTradeNumber {} of {}, skip the BUY suggestion!", min_trade,
                      s.stock.market_code());
+            ledger_l3(s, false, AttributionDecisionCause::LotSize, s.number, 0.0);
             continue;
         }
         double qty = std::floor(s.number * cash_scale / min_trade) * min_trade;
@@ -2393,12 +2482,26 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
                 qty = cap_qty;
             }
         }
+        // The gap between the planned quantity and what the parent account can afford is exactly
+        // the second-ordering friction, so it is booked before the order goes out
+        if (qty + 1e-9 < s.number) {
+            const bool cash_bound = qty < min_trade && s.number >= min_trade;
+            ledger_l3(s, true,
+                      cash_bound ? AttributionDecisionCause::CashInsufficient
+                                 : AttributionDecisionCause::LotSize,
+                      s.number, std::max(0.0, qty));
+        }
         if (qty >= min_trade) {
             TradeRecord tr = m_tm->buy(date, s.stock, s.plan_price, qty, 0.0, 0.0, s.plan_price,
                                        PART_SYSTEM, "MultiSystem");
-            if (!tr.isNull()) {
+            if (tr.isNull()) {
+                ledger_l3(s, false, AttributionDecisionCause::CashInsufficient, qty, 0.0);
+            } else {
                 out_trades.push_back(tr);
                 cash = m_tm->getFunds(date, ktype).cash;
+                if (tr.number + 1e-9 < qty) {
+                    ledger_l3(s, true, AttributionDecisionCause::None, qty, tr.number);
+                }
             }
         }
     }
@@ -2869,6 +2972,19 @@ TradeRecordList MultiSystem::_closePhase(const Datetime& datetime) {
             }
             quota_calibrated = true;
         }
+        // The recorded context carries the weight caliber of the mirror rows without changing what
+        // the AF saw in allocateQuota
+        SubSystemContextList ledger_contexts;
+        ledger_contexts.reserve(quota_ctxs.size());
+        for (const auto& ctx : quota_ctxs) {
+            ledger_contexts.push_back(ctx);
+            if (assets_before > 0.0 && ctx.sys && ctx.sys->getTM()) {
+                ledger_contexts.back().current_weight = ctx.funds.total_assets() / assets_before;
+            }
+        }
+        if (m_ledger_session) {
+            m_ledger_session->recordAfContext(datetime, ledger_contexts, &quota_map);
+        }
         m_external_quota_set = false;
         m_external_quota = 0.0;
     }
@@ -3122,15 +3238,22 @@ TradeRecordList MultiSystem::_closePhase(const Datetime& datetime) {
     }
 
     if (!is_adjust) {
-        // Continuous mirror (mode B): the parent mirrors the sub-system trades of this bar at once
+        // Continuous mirror (mode B): only the non-rebalancing days land a context row here; the
+        // rebalancing day row comes from the quota calibration hook, which carries the quota
         // (mode A returns earlier and mode C trades on the shared account, so only mode B reaches
         // here); the quota calibration stays on the rebalancing day only. No L1 runs here, so the
         // L2 pass-through is called with an empty weight table: the built-in mode B _toTargets
         // ignores the weights by contract (it passes the sub-system instruction through unchanged).
-        // A custom AF that overrides _toTargets and needs the weights must run its own L1 here.
+        if (m_ledger_session) {
+            m_ledger_session->recordAfContext(datetime, contexts);
+        }
         if (!suggestions.empty()) {
+            const auto ledger_before = suggestions;
             getAF()->allocateTargets(datetime, m_tm, suggestions, AllocateFundsBase::Weights(),
                                      m_kdata.getQuery(), getMode());
+            if (m_ledger_session) {
+                m_ledger_session->recordAfRewrite(datetime, ledger_before, suggestions);
+            }
             if (m_trade_on_close) {
                 _executeSuggestions(datetime, suggestions, ktype, executed);
             } else {
@@ -3149,8 +3272,12 @@ TradeRecordList MultiSystem::_closePhase(const Datetime& datetime) {
         // The quota has been calibrated into the sub-system shadow accounts before driving
         // (the master order: adjust the funds first, run the systems afterwards). Here only
         // the L2 pass-through and the L3 risk control remain, then the parent orders uniformly.
+        const auto ledger_before = suggestions;
         getAF()->allocateTargets(datetime, m_tm, suggestions, af_weights, m_kdata.getQuery(),
                                  getMode());
+        if (m_ledger_session) {
+            m_ledger_session->recordAfRewrite(datetime, ledger_before, suggestions);
+        }
         if (!suggestions.empty()) {
             if (m_trade_on_close) {
                 _executeSuggestions(datetime, suggestions, ktype, executed);
@@ -3163,7 +3290,11 @@ TradeRecordList MultiSystem::_closePhase(const Datetime& datetime) {
         // No quota pre-calculation (no AF, or the SE selected nobody): keep the suggestion-driven
         // legacy flow, L1 runs here and the next-period quota is written back on the rebalancing
         // day (lagging one period behind, quota penetration).
+        const auto ledger_before = suggestions;
         getAF()->allocate(datetime, m_tm, suggestions, contexts, m_kdata.getQuery(), getMode());
+        if (m_ledger_session) {
+            m_ledger_session->recordAfRewrite(datetime, ledger_before, suggestions);
+        }
         // A zero quota takes the sub-system out of the allocation: liquidate both books and drop
         // its same-close fills from the mirror batch (the sub ledger is cleared as a whole, so
         // mirroring those fills would leave the parent with a phantom position)
@@ -3258,6 +3389,9 @@ TradeRecordList MultiSystem::_closePhaseModeA(const Datetime& datetime, bool is_
         contexts.push_back(ctx);
         _fillNetRatioSuggestions(sys, sub_results[i], datetime, suggestions);
     }
+    if (m_ledger_session) {
+        m_ledger_session->recordAfContext(datetime, contexts);
+    }
 
     // Include the parent's current holdings in the target set: an orphan position (held but no
     // longer covered by any sub-system) is flattened to zero instead of lingering forever. Only
@@ -3314,7 +3448,11 @@ TradeRecordList MultiSystem::_closePhaseModeA(const Datetime& datetime, bool is_
         }
     }
 
+    const auto ledger_before = suggestions;
     getAF()->allocate(datetime, m_tm, suggestions, contexts, m_kdata.getQuery(), getMode());
+    if (m_ledger_session) {
+        m_ledger_session->recordAfRewrite(datetime, ledger_before, suggestions);
+    }
     if (m_trade_on_close) {
         if (!suggestions.empty()) {
             _executeSuggestions(datetime, suggestions, ktype, executed);
@@ -4297,26 +4435,43 @@ price_t MultiSystem::_getLastClosePrice(const Datetime& date, const Stock& stock
     return lo == 0 ? 0.0 : kdata.getKRecord(lo - 1).closePrice;
 }
 
-bool MultiSystem::_isTradableBar(const KRecord& today, const KRecord* preday, bool is_buy) const {
+AttributionDecisionCause MultiSystem::_untradableReason(const KRecord& today,
+                                                        const KRecord* preday,
+                                                        bool is_buy) const {
     // A one-price bar is either a one-price board or a padded suspension bar; the board locks out
     // only one side, so the fill follows the System entry guards
     if (today.highPrice == today.lowPrice && !getParam<bool>("can_trade_when_high_eq_low")) {
-        HKU_IF_RETURN(!preday, false);
-        const bool locked =
-          is_buy ? today.closePrice > preday->closePrice : today.closePrice < preday->closePrice;
-        HKU_IF_RETURN(locked, false);
+        // Without a reference close the lock direction cannot be judged: the bar is refused like a
+        // suspension, which is the only market-given reading left
+        HKU_IF_RETURN(!preday, AttributionDecisionCause::Suspended);
+        if (is_buy && today.closePrice > preday->closePrice) {
+            return AttributionDecisionCause::LimitUp;
+        }
+        if (!is_buy && today.closePrice < preday->closePrice) {
+            return AttributionDecisionCause::LimitDown;
+        }
     }
     // A bar without any trade carries no fill (a padded suspension bar, or a zero-volume minute)
-    return today.transAmount != 0.0 && today.transCount != 0.0;
+    return today.transAmount != 0.0 && today.transCount != 0.0 ? AttributionDecisionCause::None
+                                                               : AttributionDecisionCause::Suspended;
+}
+
+bool MultiSystem::_isTradableBar(const KRecord& today, const KRecord* preday, bool is_buy) const {
+    return _untradableReason(today, preday, is_buy) == AttributionDecisionCause::None;
+}
+
+AttributionDecisionCause MultiSystem::_untradableReasonAt(const Datetime& date, const Stock& stock,
+                                                          bool is_buy) {
+    HKU_IF_RETURN(stock.isNull(), AttributionDecisionCause::Suspended);
+    KData kdata = _getStockSrcKData(stock);
+    size_t pos = kdata.getPos(date);
+    HKU_IF_RETURN(pos == Null<size_t>(), AttributionDecisionCause::Suspended);
+    const KRecord* preday = pos == 0 ? nullptr : &kdata.getKRecord(pos - 1);
+    return _untradableReason(kdata.getKRecord(pos), preday, is_buy);
 }
 
 bool MultiSystem::_isTradableAt(const Datetime& date, const Stock& stock, bool is_buy) {
-    HKU_IF_RETURN(stock.isNull(), false);
-    KData kdata = _getStockSrcKData(stock);
-    size_t pos = kdata.getPos(date);
-    HKU_IF_RETURN(pos == Null<size_t>(), false);
-    const KRecord* preday = pos == 0 ? nullptr : &kdata.getKRecord(pos - 1);
-    return _isTradableBar(kdata.getKRecord(pos), preday, is_buy);
+    return _untradableReasonAt(date, stock, is_buy) == AttributionDecisionCause::None;
 }
 
 price_t MultiSystem::_getOpenPrice(const Datetime& date, const Stock& stock) {

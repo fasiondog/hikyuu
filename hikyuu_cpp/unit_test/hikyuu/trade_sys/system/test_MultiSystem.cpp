@@ -34,6 +34,7 @@
 #include <unordered_map>
 #include <type_traits>
 #include <hikyuu/StockManager.h>
+#include <hikyuu/plugin/interface/AttributionRecorderInterface.h>
 #include <hikyuu/trade_sys/system/imp/MultiSystem.h>
 #include <hikyuu/trade_sys/system/crt/SYS_Simple.h>
 #include <hikyuu/trade_sys/system/crt/SYS_WalkForward.h>
@@ -8297,6 +8298,11 @@ public:
     bool probeTradable(const KRecord& today, const KRecord* preday, bool is_buy) const {
         return _isTradableBar(today, preday, is_buy);
     }
+
+    AttributionDecisionCause probeReason(const KRecord& today, const KRecord* preday,
+                                         bool is_buy) const {
+        return _untradableReason(today, preday, is_buy);
+    }
 };
 
 /** @par Check point: the parent tradability follows the side, as the System entry guards do: a
@@ -8327,6 +8333,35 @@ TEST_CASE("test_MultiSystem_is_tradable_bar_by_side") {
 
     /** @arg a one-price bar without a previous bar is left to the next session */
     CHECK_UNARY(!ms.probeTradable(board_up, nullptr, false));
+}
+
+/** @par Check point: the refusal carries the market-given reason, so the attribution can charge a
+ *  locked board and a suspension to the irreducible bound instead of the node knobs */
+TEST_CASE("test_MultiSystem_untradable_reason") {
+    TradableProbeMS ms;
+    const KRecord preday(Datetime(200001010000LL), 10.0, 10.0, 10.0, 10.0, 1000.0, 100.0);
+    const KRecord board_up(Datetime(200001020000LL), 11.0, 11.0, 11.0, 11.0, 1000.0, 100.0);
+    const KRecord board_down(Datetime(200001020000LL), 9.0, 9.0, 9.0, 9.0, 1000.0, 100.0);
+    const KRecord normal(Datetime(200001020000LL), 10.0, 10.5, 9.5, 10.2, 1000.0, 100.0);
+    const KRecord no_trade(Datetime(200001020000LL), 10.0, 10.0, 10.0, 10.0, 0.0, 0.0);
+
+    /** @arg a locked up board is a limit-up refusal on the buy and tradable on the sell */
+    CHECK_EQ(ms.probeReason(board_up, &preday, true), AttributionDecisionCause::LimitUp);
+    CHECK_EQ(ms.probeReason(board_up, &preday, false), AttributionDecisionCause::None);
+
+    /** @arg a locked down board is a limit-down refusal on the sell */
+    CHECK_EQ(ms.probeReason(board_down, &preday, false), AttributionDecisionCause::LimitDown);
+    CHECK_EQ(ms.probeReason(board_down, &preday, true), AttributionDecisionCause::None);
+
+    /** @arg a normal bar carries no reason */
+    CHECK_EQ(ms.probeReason(normal, &preday, true), AttributionDecisionCause::None);
+
+    /** @arg a bar without any trade is a suspension on both sides */
+    CHECK_EQ(ms.probeReason(no_trade, &preday, true), AttributionDecisionCause::Suspended);
+    CHECK_EQ(ms.probeReason(no_trade, &preday, false), AttributionDecisionCause::Suspended);
+
+    /** @arg a one-price first bar cannot tell a board from a suspension and reads as the latter */
+    CHECK_EQ(ms.probeReason(board_up, nullptr, false), AttributionDecisionCause::Suspended);
 }
 
 // ============================================================================

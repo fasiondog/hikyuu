@@ -20,6 +20,7 @@
 #include <hikyuu/hikyuu.h>
 #include <hikyuu/utilities/os.h>
 #include <hikyuu/debug.h>
+#include "analysis/attribution_test_plugin.h"
 using namespace hku;
 
 #ifdef HKU_USE_REAL_DATA_TEST
@@ -89,6 +90,14 @@ int main(int argc, char** argv) {
         SPEND_TIME_MSG(total_test_run, "Total test time");
         res = context.run();  // run
         std::cout << std::endl;
+    }
+
+    // A missing plugin skips its cases silently otherwise, which reads as a full green run
+    int attribution_skipped = g_attributionSkipped.load();
+    if (attribution_skipped > 0) {
+        fmt::print("WARNING: {} attribution case(s) skipped: plugin missing, outdated or license "
+                   "invalid\n",
+                   attribution_skipped);
     }
 
     if (context.shouldExit())  // important - query flags (and --exit) rely on the user doing this
