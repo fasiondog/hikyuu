@@ -500,7 +500,7 @@ class AttributionTestCase(unittest.TestCase):
                 }],
             }
             params = {"hash": "aaaa" if loss == "0.02" else "bbbb",
-                      "params": "mm:max_loss=" + loss, "data_version": "v1"}
+                      "params": "mm:max_loss=" + loss}
             if with_graph:
                 params["graph"] = graph
             with open(os.path.join(path, "params.json"), "w", encoding="utf-8") as f:

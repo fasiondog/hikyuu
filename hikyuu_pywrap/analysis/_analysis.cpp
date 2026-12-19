@@ -343,7 +343,6 @@ static void export_attribution(py::module& m) {
       .def_readwrite("factor_input_dir", &AttributionOptions::factor_input_dir)
       .def_readwrite("allow_intent_weight", &AttributionOptions::allow_intent_weight)
       .def_readwrite("expect_params_hash", &AttributionOptions::expect_params_hash)
-      .def_readwrite("expect_data_version", &AttributionOptions::expect_data_version)
       .def_readwrite("path_hold_days", &AttributionOptions::path_hold_days)
       .def_readwrite("path_top_n", &AttributionOptions::path_top_n);
 

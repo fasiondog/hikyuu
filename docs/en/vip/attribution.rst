@@ -38,9 +38,10 @@ global environment override.
 The raw fact products inside ``run_dir``:
 
 ``decision_ledger.header``
-    256B header: version, run_id, params_hash, data version, base currency and fx mode
-    (``base_currency`` / ``fx_mode``), the writer count, the node table and the shared stock
-    table. Every writer of one run feeds the same tables, so a ``stock_id`` is unique run-wide.
+    256B header: version, run_id, params_hash, base currency and fx mode
+    (``base_currency`` / ``fx_mode``, the former currently fixed at ``CNY``), the writer count,
+    the node table and the shared stock table. Every writer of one run feeds the same tables, so
+    a ``stock_id`` is unique run-wide.
 ``decision_ledger.w<n>.<seq>.chunk``
     Fixed 56B decision records (sharded per writer, CRC32); one writer per SYS
 ``target_position.w<n>.bin``
@@ -120,8 +121,7 @@ Record semantics:
   and usable for cross-version reconciliation. The snapshot covers the TM scalar parameters
   (``margin_accounting`` / ``currency_rates`` / ``precision`` ...) plus the margin model ``MG``
   name and parameters (``|mg:name(params)`` — MG hangs off the TM as an object, not a scalar);
-  market registry attributes (``dataLag`` etc.) are dataset state declared through ``data_version``
-  and stay out of the snapshot.
+  market registry attributes (``dataLag`` etc.) are dataset state and stay out of the snapshot.
 
 Notes:
 
@@ -532,8 +532,6 @@ The values of ``caveats`` (fixed order):
 - ``params_missing`` / ``params_hash_mismatch``: the snapshot is missing, differs from the header,
   does not hash back to the recorded value, or the caller's ``expect_params_hash`` differs, so
   reproducibility cannot be claimed;
-- ``data_version_mismatch``: the caller's ``expect_data_version`` differs from the header, so the
-  market data and the ledger may come from different snapshots;
 - ``rows_mismatch``: the fees and slippage in ``exec_rows`` do not sum to ``execution_loss``,
   usually a truncated fill row or a double-counted allocation; ``closed`` becomes ``false``;
 - ``node_rows_mismatch``: the node rows no longer sum to the root per factor or for the specific
@@ -546,8 +544,6 @@ The values of ``caveats`` (fixed order):
 - ``target_over_leverage``: the target book's gross notional (``Σ|q| × p``) exceeds ``Vpre``,
   usually a leverage or unit error on the target side; the execution loss is still reported, but
   the target path cannot be called executable;
-- ``data_version_missing``: the header records no dataset version, so the reproducibility triple is
-  incomplete;
 - ``multi_sys_unaggregated``: the run holds several systems but has no usable node table (an older
   run, or a truncated one), so the loss is their plain sum, not net of the parent/child relation;
   mode C is exactly additive and never carries this flag;
@@ -968,8 +964,8 @@ Eight blocks:
   is unrelated to strategy parameters.
 - **Three things to know**: selection is not execution attribution, factor contribution is the
   return of common characteristics, and the report only covers "target → fill".
-- **Verify it yourself**: open the run's ``params.json`` and check ``params_hash`` /
-  ``data_version`` / the hikyuu version; re-running with the same parameters must reproduce
+- **Verify it yourself**: open the run's ``params.json`` and check ``params_hash`` / the hikyuu
+  version; re-running with the same parameters must reproduce
   ``trade_list`` fill by fill; drill down by date and instrument to see every cut; numbers with
   ``E/S`` are estimates or assumptions and stay out of the headline by default.
 

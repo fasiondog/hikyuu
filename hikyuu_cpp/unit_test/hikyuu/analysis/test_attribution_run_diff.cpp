@@ -77,9 +77,7 @@ nlohmann::json diff_make_graph(const std::string& max_loss, const std::string& s
 void diff_write_params(const std::filesystem::path& dir, const std::string& hash,
                        const std::string& max_loss, const std::string& st_name, bool with_graph) {
     nlohmann::json params = {
-      {"hash", hash},
-      {"data_version", "v1"},
-      {"params", "sys:max_delay_count=3|mm:max_loss=" + max_loss + "|nest_mode:A"}};
+      {"hash", hash}, {"params", "sys:max_delay_count=3|mm:max_loss=" + max_loss + "|nest_mode:A"}};
     if (with_graph) {
         params["graph"] = diff_make_graph(max_loss, st_name);
     }
@@ -94,7 +92,7 @@ void diff_write_trades(const std::filesystem::path& dir, const std::string& rows
 // An older run only carries the snapshot text, without the structured graph
 void diff_write_legacy_params(const std::filesystem::path& dir, const std::string& hash,
                               const std::string& text) {
-    nlohmann::json params = {{"hash", hash}, {"data_version", "v1"}, {"params", text}};
+    nlohmann::json params = {{"hash", hash}, {"params", text}};
     diff_write_text(dir / "params.json", params.dump() + "\n");
 }
 
@@ -558,7 +556,6 @@ TEST_CASE("test_run_diff_malformed_graph_degrades_to_text") {
     diff_write_text(
       a / "params.json",
       nlohmann::json({{"hash", "aaaa"},
-                      {"data_version", "v1"},
                       {"params", "sys:max_delay_count=3|mm:max_loss=0.02|nest_mode:A"},
                       {"graph", graph}})
         .dump());

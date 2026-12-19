@@ -42,11 +42,9 @@ struct HKU_API AttributionOptions {
     // the leaf targets are intents, not a portfolio target, so the factor segment is refused unless
     // the caller explicitly accepts the intent caliber (weight_basis=intent, q=E)
     bool allow_intent_weight{false};
-    // Optional external expectations: a params hash / dataset version copied from the intended run.
-    // They catch "same run directory, wrong data" which the internal header/params self-check
-    // cannot
+    // Optional external expectation: a params hash copied from the intended run. It catches
+    // "same run directory, wrong parameters" which the internal header/params self-check cannot
     std::string expect_params_hash;
-    std::string expect_data_version;
     // E6: shadow holding period in trading days for path-type (ST/TP/PG) counterfactual
     int path_hold_days{10};
     // E6: max path exits to compute (by |qty*price| descending); 0 = all

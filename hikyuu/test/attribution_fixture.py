@@ -67,7 +67,7 @@ def write_run(path, records, targets, trades, prices, nav, run_id="fixture-run",
     all_dates = [int(row[0]) for row in records] + [int(item[0]) for item in nav]
     header = bytearray(HEADER_SIZE)
     struct.pack_into(HEADER_FMT, header, 0, HEADER_MAGIC, 2, b"fixture-hikyuu",
-                     run_id.encode(), params_hash.encode(), b"fixture-data",
+                     run_id.encode(), params_hash.encode(), b"",
                      min(all_dates), max(all_dates), 0, 1, node_offset, len(node_table), len(nodes),
                      stock_offset, len(stock_table), len(stock_ids), len(records), 1)
     with open(os.path.join(path, "decision_ledger.header"), "wb") as f:

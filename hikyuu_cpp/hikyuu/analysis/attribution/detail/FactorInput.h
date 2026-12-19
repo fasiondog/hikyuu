@@ -84,7 +84,6 @@ struct HKU_API FactorInputRaw {
 struct HKU_API AttributionRunBasis {
     std::string run_id;
     std::string params_hash;
-    std::string data_version;
     uint32_t writer_count{0};
     // DL_NEST_MODE_A/B/C; a standalone system records as A
     uint8_t nest_mode{0};

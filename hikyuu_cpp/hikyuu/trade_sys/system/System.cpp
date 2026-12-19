@@ -202,8 +202,6 @@ void System::initParam() {
 
     setParam<string>("decision_ledger_dir", "");
     setParam<string>("decision_ledger_run_id", "");
-    setParam<string>("decision_ledger_data_version", "");
-    setParam<string>("decision_ledger_base_currency", "CNY");
     // A standalone system behaves as the parent of Mode A; nested modes become meaningful when
     // the parent/child systems share one run
     setParam<string>("decision_ledger_nest_mode", "A");

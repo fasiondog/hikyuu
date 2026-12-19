@@ -30,8 +30,9 @@ hikyuu 提供一套事件驱动的归因体系：回测运行时在决策发生�
 `run_dir` 内的原始事实产物：
 
 ``decision_ledger.header``
-    256B 文件头：版本、run_id、params_hash、数据版本、基础币种与汇率模式
-    （``base_currency`` / ``fx_mode``）、writer 数、节点表与共享 stock 表。单个 run 的
+    256B 文件头：版本、run_id、params_hash、基础币种与汇率模式
+    （``base_currency`` / ``fx_mode``，前者当前固定为 ``CNY``）、writer 数、节点表
+    与共享 stock 表。单个 run 的
     writer 共同维护同一张 stock 表与同一棵节点树，因此 ``stock_id`` 在整个 run 内唯一
 ``decision_ledger.w<n>.<seq>.chunk``
     56B 定长决策记录（按 writer 分片，含 CRC32）；一个 SYS 一个 writer
@@ -93,7 +94,7 @@ hikyuu 提供一套事件驱动的归因体系：回测运行时在决策发生�
 - ``params_hash`` 为参数快照的 XXH64（16 位十六进制），跨平台稳定，可用于跨版本对账。
   快照含 TM 标量参数（``margin_accounting`` / ``currency_rates`` / ``precision`` 等）与保证金
   模型 ``MG`` 的名称与参数（``|mg:name(params)``——MG 是挂 TM 的对象，不在 TM 标量参数里）；
-  市场注册属性（``dataLag`` 等）属数据集状态，随 ``data_version`` 声明、不进快照。
+  市场注册属性（``dataLag`` 等）属数据集状态，不进快照。
 
 说明：
 
@@ -422,8 +423,6 @@ canonical 输出目录固定八个文件：``summary.json``、``exec_rows.csv``�
   原因记录，但缺口此后已变化、无法沿用，属于窗口截断而不是埋点缺失；放宽窗口即可消除；
 - ``params_missing`` / ``params_hash_mismatch``：参数快照缺失或与 header 不符（含按快照文本重算
   哈希仍不一致，或调用方给出的 ``expect_params_hash`` 不符），结果不可声称可复现；
-- ``data_version_mismatch``：调用方给出的 ``expect_data_version`` 与 header 记录不一致，行情与
-  流水可能来自不同快照；
 - ``rows_mismatch``：``exec_rows`` 的费用/滑点之和与 ``execution_loss`` 不一致，通常意味着成交
   行被截断或同一成交被重复分摊，``closed`` 随之为 ``false``；
 - ``node_rows_mismatch``：节点行按因子或特质求和与根节点不一致——空仓期的基准腿没有节点承担，
@@ -433,7 +432,6 @@ canonical 输出目录固定八个文件：``summary.json``、``exec_rows.csv``�
   对回具体成交；它本身不是错误，只是提示读端不要拿"执行损耗必须为负"当判据；
 - ``target_over_leverage``：目标持仓按毛名义额（`Σ|q| × p`）超过 `Vpre`，多为目标生成侧的
   杠杆/单位错误；执行损耗仍照常输出，但不能据此声称目标路径可执行；
-- ``data_version_missing``：header 未记录数据集版本，复现三元组不完整；
 - ``multi_sys_unaggregated``：run 内有多个 sys 但**没有可用的节点表**（旧 run 或节点表残缺），
   损耗只能按 sys 并列相加，未能按父子层级归位；模式 C 的「父 = 子之和」是精确的，不标此项；
 - ``multi_sys_events_unscaled``：多 sys run 带数量变化账户事件，事件无 ``sys_sn`` 归属，
@@ -755,7 +753,7 @@ AI 层是**可选增强且默认关闭**：本仓不做任何自动调用，也�
 - **最该先看的一件事**：按 ``loss_tiers`` 绝对值最大的档给下一步建议——市场约束不可调、节点层
   查资金 / 配额、部件层查参数、门控查闸门、未归因先补数据、账户费用与策略无关。
 - **三件必须知道的事**：选股不属执行归因、因子贡献是共同特征收益、报告只覆盖「目标 → 成交」。
-- **想自己复核**：打开本次 run 的 ``params.json`` 核对 ``params_hash`` / ``data_version`` / hikyuu 版本，
+- **想自己复核**：打开本次 run 的 ``params.json`` 核对 ``params_hash`` / hikyuu 版本，
   同一组参数重跑 ``trade_list`` 应逐笔一致；想看某笔用 drill 按日期与标的下钻；带 ``E/S`` 的数字
   是估算或假设，本页默认不写进一句话。
 
