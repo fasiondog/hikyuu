@@ -34,14 +34,14 @@ inline bool attributionPluginAvailable() {
     }
 }
 
-/** Cases skipped for the missing plugin; the runner prints it so a green run cannot hide them. */
+/** Cases skipped for the missing plugin; silent per case like the extind ones, the runner prints
+ * the count once so a green run cannot hide them. */
 inline std::atomic<int> g_attributionSkipped{0};
 
 }  // namespace hku
 
-#define ATTRIBUTION_PLUGIN_GUARD()                                      \
-    if (!hku::attributionPluginAvailable()) {                           \
-        ++hku::g_attributionSkipped;                                    \
-        MESSAGE("attribution plugin unavailable or outdated: skipped"); \
-        return;                                                         \
+#define ATTRIBUTION_PLUGIN_GUARD()            \
+    if (!hku::attributionPluginAvailable()) { \
+        ++hku::g_attributionSkipped;          \
+        return;                               \
     }
