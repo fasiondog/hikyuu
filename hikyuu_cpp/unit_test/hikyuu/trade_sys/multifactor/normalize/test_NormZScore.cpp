@@ -7,10 +7,17 @@
 
 #include "doctest/doctest.h"
 #include <cmath>
+#include <limits>
 #include <hikyuu/DataType.h>
 #include <hikyuu/trade_sys/multifactor/buildin_norm.h>
 
 using namespace hku;
+
+/**
+ * @defgroup test_NormZScore test_NormZScore
+ * @ingroup test_hikyuu_trade_sys_suite
+ * @{
+ */
 
 /** @par Test points */
 TEST_CASE("test_NormZScore") {
@@ -84,3 +91,33 @@ TEST_CASE("test_NormZScore_zero_variance") {
     CHECK_UNARY(std::isnan(ret[1]));
     CHECK_UNARY(std::isnan(ret[2]));
 }
+
+/** @par Test points */
+TEST_CASE("test_NormZScore_inf_missing") {
+    /** @arg +/-inf is treated as missing instead of poisoning the whole z-score */
+    PriceList ret = NORM_Zscore()->normalize(
+      PriceList{1.0, 2.0, 3.0, 4.0, std::numeric_limits<double>::infinity()});
+    REQUIRE_EQ(ret.size(), 5);
+    CHECK_UNARY(std::isnan(ret[4]));
+    CHECK(ret[0] == doctest::Approx((1.0 - 2.5) / std::sqrt(5.0 / 3.0)));
+
+    /** @arg a single-element inf cross-section stays nan instead of the neutral 0 */
+    ret = NORM_Zscore()->normalize(PriceList{std::numeric_limits<double>::infinity()});
+    REQUIRE_EQ(ret.size(), 1);
+    CHECK_UNARY(std::isnan(ret[0]));
+
+    /** @arg a single valid value next to an inf keeps the neutral 0 for the valid one */
+    ret = NORM_Zscore()->normalize(PriceList{1.0, std::numeric_limits<double>::infinity()});
+    REQUIRE_EQ(ret.size(), 2);
+    CHECK(ret[0] == doctest::Approx(0.0));
+    CHECK_UNARY(std::isnan(ret[1]));
+
+    /** @arg -inf is treated as missing as well */
+    ret = NORM_Zscore()->normalize(
+      PriceList{1.0, 2.0, 3.0, 4.0, -std::numeric_limits<double>::infinity()});
+    REQUIRE_EQ(ret.size(), 5);
+    CHECK_UNARY(std::isnan(ret[4]));
+    CHECK(ret[0] == doctest::Approx((1.0 - 2.5) / std::sqrt(5.0 / 3.0)));
+}
+
+/** @} */

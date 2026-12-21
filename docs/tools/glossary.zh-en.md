@@ -117,6 +117,12 @@
 | 因子暴露 | factor exposure |
 | 因子中性化 | factor neutralization |
 | 行业中性 | industry neutral |
+| 因子标准化 | factor standardization |
+| 截面标准化 | cross-sectional standardization |
+| 去极值 / 缩尾 | winsorization |
+| 分位数去极值 | quantile winsorization |
+| 稳健标准化 | robust standardization |
+| 中位数绝对偏差 | median absolute deviation (MAD) |
 | 打分 / 评分 | score |
 | 排序 | ranking |
 | 权重 | weight |

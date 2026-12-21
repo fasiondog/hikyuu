@@ -89,8 +89,11 @@ print(scores.to_df())
 | 名称                  | 说明                 | 参数                                                                                                                                                |
 | --------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | NORM_MinMax           | 归一化               |                                                                                                                                                     |
-| NORM_Zscore           | 正态分布标准化       | **out_extreme**(false): 去除去除异常值<br />**nsigma**(3.0): 异常值判断界限(西格玛)<br />**recursive**(false): 是否递归去除异常值 |
+| NORM_Zscore           | 正态分布标准化       | **out_extreme**(false): 去除异常值<br />**nsigma**(3.0): 异常值判断界限(西格玛)<br />**recursive**(false): 是否递归去除异常值 |
 | NORM_Quantile         | 分位数标准化         | **quantile_min**(0.01): 最小分位数<br />**quantile_max**(0.99): 最大分位数                                                            |
 | NORM_Quantile_Uniform | 分位数均匀分布标准化 | **quantile_min**(0.01): 最小分位数<br />**quantile_max**(0.99): 最大分位数                                                            |
+| NORM_Mad              | 中位数绝对偏差去极值   | **n_mad**(3.0): MAD 倍数（截断到中位数 ± n_mad × 1.4826 × MAD）<br />**standardize**(false): 缩尾后是否再做截面 Z-score 标准化 |
+| NORM_Quantile_Clip    | 分位数去极值（保留原值） | **quantile_min**(0.01): 最小分位数<br />**quantile_max**(0.99): 最大分位数<br />**standardize**(false): 缩尾后是否再做截面 Z-score 标准化 |
+| NORM_RobustZscore     | 稳健标准化（中位数/MAD） | |
 
-> 说明：`quantile_min` / `quantile_max` 取值 `[0, 1]` 且 `quantile_min < quantile_max`；取 `(0, 1)` 时表示不做分位截断。
+> 说明：`quantile_min` / `quantile_max` 取值 `[0, 1]` 且 `quantile_min < quantile_max`；取 `quantile_min=0` 且 `quantile_max=1` 时不做分位截断。`NORM_Mad` 在 MAD 为 0 时不缩尾；`NORM_Quantile_Clip` 与 `NORM_Quantile` 的区别在于保留原值而非转为秩；`NORM_RobustZscore` 为 `(x - median) / (1.4826 × MAD)`，MAD 为 0 时有效位置取 0。以上新增算法将 `±Inf` 视为缺失值（不参与统计，输出保持 NaN）；`NORM_Zscore` 同样将 `±Inf` 视为缺失值，而 `NORM_MinMax` / `NORM_Quantile` / `NORM_Quantile_Uniform` 仍把 `±Inf` 视为有效值。

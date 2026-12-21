@@ -98,4 +98,22 @@ void export_Normalize(py::module& m) {
           
     :param quantile_min: the minimum quantile
     :param quantile_max: the maximum quantile)");
+
+    m.def("NORM_Mad", &NORM_Mad, py::arg("n_mad") = 3.0, py::arg("standardize") = false,
+          R"(The MAD winsorization operation: clip to median +/- n_mad * 1.4826 * MAD
+
+    :param n_mad: the MAD multiple, default 3.0
+    :param standardize: whether to apply a cross-sectional z-score after clipping)");
+
+    m.def(
+      "NORM_Quantile_Clip", &NORM_Quantile_Clip, py::arg("quantile_min") = 0.01,
+      py::arg("quantile_max") = 0.99, py::arg("standardize") = false,
+      R"(The quantile winsorization operation keeping the raw values: clip to the quantile range
+
+    :param quantile_min: the minimum quantile
+    :param quantile_max: the maximum quantile
+    :param standardize: whether to apply a cross-sectional z-score after clipping)");
+
+    m.def("NORM_RobustZscore", &NORM_RobustZscore,
+          R"(The robust standardization operation: (x - median) / (1.4826 * MAD))");
 }

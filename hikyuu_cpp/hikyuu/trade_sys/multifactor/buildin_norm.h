@@ -32,5 +32,16 @@ NormPtr HKU_API NORM_Quantile(double quantile_min = 0.01, double quantile_max = 
 /** Quantile uniform distribution standardization */
 NormPtr HKU_API NORM_Quantile_Uniform(double quantile_min = 0.01, double quantile_max = 0.99);
 
+/** MAD winsorization, optionally followed by a cross-sectional z-score */
+NormPtr HKU_API NORM_Mad(double nMad = 3.0, bool standardize = false);
+
+/** Quantile winsorization keeping the raw values, optionally followed by a cross-sectional z-score
+ */
+NormPtr HKU_API NORM_Quantile_Clip(double quantileMin = 0.01, double quantileMax = 0.99,
+                                   bool standardize = false);
+
+/** Robust standardization based on the median and MAD */
+NormPtr HKU_API NORM_RobustZscore();
+
 /* @} */
 }  // namespace hku

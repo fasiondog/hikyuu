@@ -371,6 +371,111 @@ class MultiFactorTest(unittest.TestCase):
         mf = crtMF(lambda all_stk_inds: [inds[0] for inds in all_stk_inds])
         self.assertEqual(mf.name, "crtMF")
 
+    def test_norm_mad(self):
+        # MAD winsorization clips the outlier and the optional z-score standardizes the result
+        norm = NORM_Mad()
+        self.assertEqual(norm.name, 'NORM_Mad')
+        self.assertAlmostEqual(norm.get_param('n_mad'), 3.0)
+        self.assertFalse(norm.get_param('standardize'))
+
+        values = norm.normalize([1.0, 2.0, 3.0, 4.0, 100.0])
+        self.assertEqual(len(values), 5)
+        self.assertAlmostEqual(values[0], 1.0)
+        self.assertAlmostEqual(values[4], 3.0 + 3.0 * 1.4826)
+
+        std_values = NORM_Mad(3.0, True).normalize([1.0, 2.0, 3.0, 4.0, 5.0])
+        self.assertAlmostEqual(sum(std_values), 0.0, places=6)
+        self.assertAlmostEqual(std_values[0], -2.0 / math.sqrt(2.5))
+
+        # a zero MAD skips clipping instead of collapsing the values to the median
+        zero_mad = norm.normalize([0.0, 0.0, 0.0, 0.0, 10.0])
+        self.assertAlmostEqual(zero_mad[4], 10.0)
+
+        # keyword arguments keep their pybind names
+        kwargs_norm = NORM_Mad(n_mad=2.0, standardize=True)
+        self.assertAlmostEqual(kwargs_norm.get_param('n_mad'), 2.0)
+        self.assertTrue(kwargs_norm.get_param('standardize'))
+
+        # invalid parameters are rejected and clone keeps the custom ones
+        with self.assertRaises(Exception):
+            NORM_Mad(0.0)
+        with self.assertRaises(Exception):
+            NORM_Mad(float('nan'))
+        self.assertAlmostEqual(kwargs_norm.clone().get_param('n_mad'), 2.0)
+
+    def test_norm_quantile_clip(self):
+        # Quantile winsorization keeps the raw inner values and clips only the tails
+        norm = NORM_Quantile_Clip(0.1, 0.9)
+        self.assertEqual(norm.name, 'NORM_Quantile_Clip')
+        self.assertAlmostEqual(norm.get_param('quantile_min'), 0.1)
+        self.assertAlmostEqual(norm.get_param('quantile_max'), 0.9)
+        self.assertFalse(norm.get_param('standardize'))
+
+        values = norm.normalize([float(i) for i in range(1, 11)])
+        self.assertEqual(len(values), 10)
+        self.assertAlmostEqual(values[8], 9.0)
+        self.assertAlmostEqual(values[9], 9.5)
+
+        std_values = NORM_Quantile_Clip(0.1, 0.9, True).normalize([float(i) for i in range(1, 11)])
+        self.assertAlmostEqual(sum(std_values), 0.0, places=6)
+
+        # keyword arguments keep their pybind names
+        kwargs_norm = NORM_Quantile_Clip(quantile_min=0.05, quantile_max=0.95, standardize=True)
+        self.assertAlmostEqual(kwargs_norm.get_param('quantile_min'), 0.05)
+        self.assertAlmostEqual(kwargs_norm.get_param('quantile_max'), 0.95)
+        self.assertTrue(kwargs_norm.get_param('standardize'))
+
+        # non-finite values are missing instead of polluting the quantile bounds
+        inf_values = norm.normalize([1.0, 2.0, 3.0, 4.0, float('inf')])
+        self.assertEqual(len(inf_values), 5)
+        self.assertAlmostEqual(inf_values[0], 1.0)
+        self.assertTrue(math.isnan(inf_values[4]))
+
+        # invalid boundaries are rejected and clone keeps the custom ones
+        with self.assertRaises(Exception):
+            NORM_Quantile_Clip(0.9, 0.1)
+        self.assertAlmostEqual(kwargs_norm.clone().get_param('quantile_max'), 0.95)
+
+    def test_norm_robust_zscore(self):
+        # Robust z-score centers by the median and scales by 1.4826 * MAD
+        norm = NORM_RobustZscore()
+        self.assertEqual(norm.name, 'NORM_RobustZscore')
+        values = norm.normalize([1.0, 2.0, 3.0, 4.0, 5.0])
+        self.assertAlmostEqual(values[2], 0.0)
+        self.assertAlmostEqual(values[4], 2.0 / 1.4826)
+        self.assertEqual(norm.normalize([4.0, 4.0, 4.0]), [0.0, 0.0, 0.0])
+
+        # non-finite values are missing instead of skewing the median and MAD
+        inf_values = norm.normalize([1.0, 2.0, 3.0, 4.0, float('inf')])
+        self.assertEqual(len(inf_values), 5)
+        self.assertAlmostEqual(inf_values[0], (1.0 - 2.5) / 1.4826)
+        self.assertTrue(math.isnan(inf_values[4]))
+        self.assertEqual(norm.clone().name, 'NORM_RobustZscore')
+
+    def test_builtin_norms_in_mf(self):
+        # The builtin normalizers must plug into MultiFactorBase without extra wiring: each
+        # normalized cross-section must match the normalizer applied to the un-normalized scores
+        mf, ref_stk, query = self._build_mf()
+        date = Datetime(201106010000)
+        mf.set_normalize(None)
+        raw_scores = mf.get_scores(date)
+        raw = [sc.value for sc in raw_scores]
+        self.assertGreater(sum(1 for v in raw if _finite(v)), 1)
+
+        norms = (NORM_Mad(3.0, True), NORM_Quantile_Clip(0.05, 0.95, True), NORM_RobustZscore())
+        for norm in norms:
+            mf.set_normalize(norm)
+            scores = mf.get_scores(date)
+            self.assertEqual([sc.stock.market_code for sc in scores],
+                             [sc.stock.market_code for sc in raw_scores])
+            expected = norm.normalize(raw)
+            for sc, exp in zip(scores, expected):
+                self.assertFalse(math.isinf(sc.value))
+                if math.isnan(exp):
+                    self.assertTrue(math.isnan(sc.value))
+                else:
+                    self.assertAlmostEqual(sc.value, exp)
+
 
 def suite():
     return unittest.TestLoader().loadTestsFromTestCase(MultiFactorTest)
