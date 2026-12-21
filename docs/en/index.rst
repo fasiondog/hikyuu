@@ -27,6 +27,7 @@ Welcome to Hikyuu's documentation!
    trade_sys/trade_sys
    trade_portfolio/trade_portfolio
    factor.md
+   factor_report.md
    trade_sys/walkforward
    strategy
    others

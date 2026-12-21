@@ -1094,6 +1094,37 @@ msgstr "系统名称"
 msgid "weight"
 msgstr "权重"
 
+#: hikyuu/draw/report/attribution_report.py:131
+#, python-brace-format
+msgid "AttributionReport requires the matplotlib draw engine, current: {}"
+msgstr "AttributionReport 需要 matplotlib 绘图引擎，当前为: {}"
+
+#: hikyuu/draw/report/attribution_report.py:138
+msgid "AttributionReport: the attribution result is empty, nothing to draw"
+msgstr "AttributionReport: 归因结果为空，无内容可绘制"
+
+#: hikyuu/draw/report/ic_report.py:95
+#, python-brace-format
+msgid "FactorICReport requires the matplotlib draw engine, current: {}"
+msgstr "FactorICReport 需要 matplotlib 绘图引擎，当前为: {}"
+
+#: hikyuu/draw/report/ic_report.py:100
+msgid "FactorICReport: the IC series is empty, nothing to draw"
+msgstr "FactorICReport: IC 序列为空，无内容可绘制"
+
+#: hikyuu/draw/report/ic_report.py:105
+msgid " (call set_param(\"save_all_factors\", True) to save the factors)"
+msgstr " (请调用 set_param(\"save_all_factors\", True) 保存截面因子)"
+
+#: hikyuu/draw/report/layer_report.py:259
+#, python-brace-format
+msgid "LayerReturnReport requires the matplotlib draw engine, current: {}"
+msgstr "LayerReturnReport 需要 matplotlib 绘图引擎，当前为: {}"
+
+#: hikyuu/draw/report/layer_report.py:263
+msgid "LayerReturnReport: the layer series are empty, nothing to draw"
+msgstr "LayerReturnReport: 分层序列为空，无内容可绘制"
+
 #~ msgid "Account Initial Capital"
 #~ msgstr "帐户初始金额"
 

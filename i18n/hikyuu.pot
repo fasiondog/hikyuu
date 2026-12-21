@@ -1206,3 +1206,34 @@ msgstr ""
 #: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1757
 msgid "floating_profit_ratio"
 msgstr ""
+
+#: hikyuu/draw/report/attribution_report.py:131
+#, python-brace-format
+msgid "AttributionReport requires the matplotlib draw engine, current: {}"
+msgstr ""
+
+#: hikyuu/draw/report/attribution_report.py:138
+msgid "AttributionReport: the attribution result is empty, nothing to draw"
+msgstr ""
+
+#: hikyuu/draw/report/ic_report.py:95
+#, python-brace-format
+msgid "FactorICReport requires the matplotlib draw engine, current: {}"
+msgstr ""
+
+#: hikyuu/draw/report/ic_report.py:100
+msgid "FactorICReport: the IC series is empty, nothing to draw"
+msgstr ""
+
+#: hikyuu/draw/report/ic_report.py:105
+msgid " (call set_param(\"save_all_factors\", True) to save the factors)"
+msgstr ""
+
+#: hikyuu/draw/report/layer_report.py:259
+#, python-brace-format
+msgid "LayerReturnReport requires the matplotlib draw engine, current: {}"
+msgstr ""
+
+#: hikyuu/draw/report/layer_report.py:263
+msgid "LayerReturnReport: the layer series are empty, nothing to draw"
+msgstr ""

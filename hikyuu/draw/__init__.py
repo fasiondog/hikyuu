@@ -46,10 +46,11 @@ from .drawplot import (RGB, DRAWNULL, STICKLINE, DRAWBAND, PLOYLINE, DRAWLINE,
 from . import volume as vl
 from . import elder as el
 from . import kaufman as kf
+from . import report
 
 
 __all__ = [
-    'vl', 'el', 'kf',
+    'vl', 'el', 'kf', 'report',
     'use_draw_engine',
     'get_current_draw_engine',
     'create_figure',

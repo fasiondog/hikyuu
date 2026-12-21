@@ -47,6 +47,7 @@ import ExtraKType
 import MultiMarketTime
 import Part
 import Attribution
+import Report
 import test_common_sql
 
 if __name__ == "__main__":
@@ -117,6 +118,7 @@ if __name__ == "__main__":
     suite.addTest(Misc.suite())
     suite.addTest(Part.suite())
     suite.addTest(Attribution.suite())
+    suite.addTest(Report.suite())
     suite.addTest(Margin.suite())
     suite.addTest(Block.suite())
     suite.addTest(PositionRecord.suite())
