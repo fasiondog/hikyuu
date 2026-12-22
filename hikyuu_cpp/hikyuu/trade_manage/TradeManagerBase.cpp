@@ -117,7 +117,8 @@ FundsList TradeManagerBase::getFundsList(const DatetimeList& dates, const KQuery
     auto last_funds = getFunds(dates.back(), ktype);
 
     result = global_parallel_for_index(
-      0, total - 1, [&, this](size_t i) -> FundsRecord { return getFunds(dates[i], ktype); });
+      0, total - 1, [&, this](size_t i) -> FundsRecord { return getFunds(dates[i], ktype); }, 2,
+      false);
 
     result.push_back(last_funds);
     return result;
@@ -318,6 +319,7 @@ price_t TradeManagerBase::getCollateralHaircut(const Datetime& datetime,
 
 void TradeManagerBase::replayTradeList_(const TradeRecordList& trades, const DatetimeList& dates,
                                         const std::vector<size_t>& replay_pos,
+                                        const std::vector<Datetime>& d_ends,
                                         std::vector<ReplaySnapshot>& snapshots) const {
     size_t num_replay = replay_pos.size();
 
@@ -344,12 +346,16 @@ void TradeManagerBase::replayTradeList_(const TradeRecordList& trades, const Dat
     // Remaining opening notional of the still-open holding; unrounded, like settle_basis above
     auto basis_of = [](const StockNumber& sn) -> price_t { return sn.settle_basis; };
     auto trade_iter = trades.begin();
+    size_t consumed = 0;
+    std::shared_ptr<const std::vector<ReplayHolding>> last_holdings, last_short_holdings;
+    size_t last_snapshot_consumed = 0;
 
     for (size_t r = 0; r < num_replay; ++r) {
         const Datetime& d = dates[replay_pos[r]];
-        Datetime d_end(d.year(), d.month(), d.day(), 23, 59);
+        const Datetime& d_end = d_ends[r];
 
         for (; trade_iter != trades.end() && trade_iter->datetime <= d_end; ++trade_iter) {
+            ++consumed;
             cash = trade_iter->cash;
             switch (trade_iter->business) {
                 case BUSINESS_INIT:
@@ -717,13 +723,28 @@ void TradeManagerBase::replayTradeList_(const TradeRecordList& trades, const Dat
         snap.checkout_stock = checkout_stock;
         snap.borrow_cash = borrow_cash;
         snap.borrow_asset = borrow_asset;
-        for (const auto& kv : stock_map) {
-            snap.holdings.push_back(ReplayHolding{kv.second.stock, kv.second.number,
+        // Reuse the previous snapshot vectors while no trade was consumed
+        if (!last_holdings || consumed != last_snapshot_consumed) {
+            auto holdings = std::make_shared<std::vector<ReplayHolding>>();
+            holdings->reserve(stock_map.size());
+            for (const auto& kv : stock_map) {
+                holdings->push_back(ReplayHolding{kv.second.stock, kv.second.number,
                                                   kv.second.margin, basis_of(kv.second)});
-        }
-        for (const auto& kv : short_stock_map) {
-            snap.short_holdings.push_back(ReplayHolding{kv.second.stock, kv.second.number,
+            }
+            auto short_holdings = std::make_shared<std::vector<ReplayHolding>>();
+            short_holdings->reserve(short_stock_map.size());
+            for (const auto& kv : short_stock_map) {
+                short_holdings->push_back(ReplayHolding{kv.second.stock, kv.second.number,
                                                         kv.second.margin, basis_of(kv.second)});
+            }
+            snap.holdings = std::move(holdings);
+            snap.short_holdings = std::move(short_holdings);
+            last_holdings = snap.holdings;
+            last_short_holdings = snap.short_holdings;
+            last_snapshot_consumed = consumed;
+        } else {
+            snap.holdings = last_holdings;
+            snap.short_holdings = last_short_holdings;
         }
     }
 }
@@ -781,18 +802,23 @@ DateSnapshotList TradeManagerBase::getPositionSnapshots(const DatetimeList& date
     HKU_IF_RETURN(replay_pos.empty(), result);
 
     std::vector<ReplaySnapshot> snapshots(replay_pos.size());
-    replayTradeList_(getRefTradeList(), dates, replay_pos, snapshots);
+    std::vector<Datetime> d_ends(replay_pos.size());
+    for (size_t r = 0; r < replay_pos.size(); ++r) {
+        const Datetime& d = dates[replay_pos[r]];
+        d_ends[r] = Datetime(d.year(), d.month(), d.day(), 23, 59);
+    }
+    replayTradeList_(getRefTradeList(), dates, replay_pos, d_ends, snapshots);
     for (size_t r = 0; r < replay_pos.size(); ++r) {
         const ReplaySnapshot& snap = snapshots[r];
         DateSnapshot& out = result[replay_pos[r]];
         out.date = dates[replay_pos[r]];
         out.cash = snap.cash;
-        for (const auto& h : snap.holdings) {
+        for (const auto& h : *snap.holdings) {
             if (h.number != 0.0) {
                 out.holdings.push_back(PositionHolding{h.stock, h.number, h.margin, h.basis});
             }
         }
-        for (const auto& h : snap.short_holdings) {
+        for (const auto& h : *snap.short_holdings) {
             if (h.number != 0.0) {
                 out.short_holdings.push_back(PositionHolding{h.stock, h.number, h.margin, h.basis});
             }

@@ -1346,9 +1346,9 @@ TradeRecord TradeManager::sellShort(const Datetime& datetime, const Stock& stock
       borrow_num > 0.0 ? getBorrowStockCost(datetime, stock, realPrice, borrow_num).total : 0.0;
 
     // A margin short locks only the margin; sale proceeds never enter cash (else opening a short
-    // creates buying power from nothing). As in buy, cover the shortfall (margin + sell fee + borrow
-    // fee) with debt when allowed, else from cash; simulate post-borrow cash before creating debt so
-    // a rejected order leaves no residue
+    // creates buying power from nothing). As in buy, cover the shortfall (margin + sell fee +
+    // borrow fee) with debt when allowed, else from cash; simulate post-borrow cash before creating
+    // debt so a rejected order leaves no residue
     bool margin_acct = isMarginAccounted(stock) && realPrice > 0.0;
     price_t need = margin_acct ? toAccount(stock, getOpenMarginToLock(datetime, stock, realPrice,
                                                                       sell_num, MarginSide::SHORT))
@@ -2218,60 +2218,152 @@ FundsList TradeManager::getFundsList(const DatetimeList& dates, const KQuery::KT
 
     const size_t num_replay = replay_pos.size();
     const int precision = getParam<int>("precision");
-    std::vector<ReplaySnapshot> snapshots(num_replay);
-    replayTradeList_(m_trade_list, dates, replay_pos, snapshots);
-
-    // The market value of each date is independent; calculate them in parallel, mirroring the
-    // per-date market value computation of the getFunds replay branch
-    global_parallel_for_index_void(0, num_replay, [&](size_t r) {
-        const ReplaySnapshot& snap = snapshots[r];
+    // Measured crossover between aligned table lookup and per-date getMarketValue
+    constexpr size_t ALIGNED_PRICE_THRESHOLD = 64;
+    std::vector<Datetime> d_ends(num_replay);
+    for (size_t r = 0; r < num_replay; ++r) {
         const Datetime& d = dates[replay_pos[r]];
-        Datetime d_end(d.year(), d.month(), d.day(), 23, 59);
+        d_ends[r] = Datetime(d.year(), d.month(), d.day(), 23, 59);
+    }
+    std::vector<ReplaySnapshot> snapshots(num_replay);
+    replayTradeList_(m_trade_list, dates, replay_pos, d_ends, snapshots);
+
+    // As-of close per holding stock and replay date, mirroring Stock::getMarketValue; stocks
+    // without a buffer fall back to it
+    struct AlignedPrices {
+        bool ok;
+        price_t rate;
+        std::vector<price_t> closes;  // indexed by the replay date order
+    };
+    unordered_map<uint64_t, AlignedPrices> price_table;
+    if (num_replay >= ALIGNED_PRICE_THRESHOLD) {
+        string upper_ktype(ktype);
+        to_upper(upper_ktype);
+        auto build_aligned = [&, this](const Stock& stock, size_t r0) -> AlignedPrices {
+            AlignedPrices asp;
+            asp.ok = false;
+            HKU_IF_RETURN(stock.isNull() || !KQuery::isBaseKType(upper_ktype), asp);
+            if (!stock.isBuffer(upper_ktype)) {
+                // getMarketValue loads a preloaded ktype into the buffer on demand
+                HKU_IF_RETURN(!stock.isPreload(upper_ktype), asp);
+                stock.loadKDataToBuffer(upper_ktype);
+                HKU_IF_RETURN(!stock.isBuffer(upper_ktype), asp);
+            }
+
+            asp.ok = true;
+            asp.rate = _currencyRate(stock);
+            asp.closes.assign(num_replay, 0.0);
+            const bool expired_check = !stock.valid();
+            const Datetime stock_last = stock.lastDatetime();
+            const Datetime& d_start = d_ends[r0];
+            if (expired_check && d_start > stock_last) {
+                return asp;  // all zeros, mirrors getMarketValue
+            }
+
+            const KRecordList records =
+              stock.getKRecordList(KQueryByDate(d_start, Null<Datetime>(), upper_ktype));
+            const size_t total = records.size();
+            price_t lead_close = 0.0;
+            if (total == 0 || records.front().datetime > d_start) {
+                // Dates before the next bar share the close as of d_start
+                lead_close = stock.getMarketValue(d_start, upper_ktype);
+            }
+            size_t k = 0;
+            for (size_t r = r0; r < num_replay; ++r) {
+                const Datetime& d_end = d_ends[r];
+                if (expired_check && d_end > stock_last) {
+                    continue;  // stays 0.0, mirrors getMarketValue
+                }
+                while (k < total && records[k].datetime <= d_end) {
+                    ++k;
+                }
+                asp.closes[r] = k > 0 ? records[k - 1].closePrice : lead_close;
+            }
+            return asp;
+        };
+
+        for (size_t rs = 0; rs < num_replay; ++rs) {
+            const auto& snap = snapshots[rs];
+            auto ensure = [&](const Stock& stock) {
+                if (price_table.find(stock.id()) == price_table.end()) {
+                    price_table.emplace(stock.id(), build_aligned(stock, rs));
+                }
+            };
+            for (const auto& holding : *snap.holdings) {
+                if (holding.number != 0.0) {
+                    ensure(holding.stock);
+                }
+            }
+            for (const auto& holding : *snap.short_holdings) {
+                if (holding.number != 0.0) {
+                    ensure(holding.stock);
+                }
+            }
+        }
+    }
+
+    auto value_dates = [&](size_t r) {
+        const ReplaySnapshot& snap = snapshots[r];
+        const Datetime& d_end = d_ends[r];
+        const auto& table = price_table;
 
         FundsRecord funds;
         price_t market_value = 0.0;
         price_t occupied = 0.0;
-        for (const auto& holding : snap.holdings) {
+        for (const auto& holding : *snap.holdings) {
             if (holding.number == 0) {
                 continue;
             }
-            price_t price = holding.stock.getMarketValue(d_end, ktype);
+            price_t price;
+            price_t rate;
+            auto ap = table.find(holding.stock.id());
+            if (ap != table.end() && ap->second.ok) {
+                price = ap->second.closes[r];
+                rate = ap->second.rate;
+            } else {
+                price = holding.stock.getMarketValue(d_end, ktype);
+                rate = _currencyRate(holding.stock);
+            }
             if (holding.margin > 0.0) {
                 // A margin holding contributes its locked margin plus unrealized profit, as in
                 // the getFunds replay
                 market_value =
                   roundEx(market_value + holding.margin +
-                            (price * holding.number * holding.stock.unit() - holding.basis) *
-                              _currencyRate(holding.stock),
+                            (price * holding.number * holding.stock.unit() - holding.basis) * rate,
                           precision);
                 occupied = roundEx(occupied + holding.margin, precision);
             } else {
-                market_value =
-                  roundEx(market_value + price * holding.number * holding.stock.unit() *
-                                           _currencyRate(holding.stock),
-                          precision);
+                market_value = roundEx(
+                  market_value + price * holding.number * holding.stock.unit() * rate, precision);
             }
         }
 
         price_t short_market_value = 0.0;
-        for (const auto& holding : snap.short_holdings) {
+        for (const auto& holding : *snap.short_holdings) {
             if (holding.number == 0) {
                 continue;
             }
-            price_t price = holding.stock.getMarketValue(d_end, ktype);
+            price_t price;
+            price_t rate;
+            auto ap = table.find(holding.stock.id());
+            if (ap != table.end() && ap->second.ok) {
+                price = ap->second.closes[r];
+                rate = ap->second.rate;
+            } else {
+                price = holding.stock.getMarketValue(d_end, ktype);
+                rate = _currencyRate(holding.stock);
+            }
             if (holding.margin > 0.0) {
                 // A short's locked margin is an asset too; its unrealized profit carries the sign,
                 // so it goes into market_value, never the liability side
                 market_value =
                   roundEx(market_value + holding.margin -
-                            (price * holding.number * holding.stock.unit() - holding.basis) *
-                              _currencyRate(holding.stock),
+                            (price * holding.number * holding.stock.unit() - holding.basis) * rate,
                           precision);
                 occupied = roundEx(occupied + holding.margin, precision);
             } else {
                 short_market_value =
-                  roundEx(short_market_value + price * holding.number * holding.stock.unit() *
-                                                 _currencyRate(holding.stock),
+                  roundEx(short_market_value + price * holding.number * holding.stock.unit() * rate,
                           precision);
             }
         }
@@ -2285,7 +2377,9 @@ FundsList TradeManager::getFundsList(const DatetimeList& dates, const KQuery::KT
         funds.borrow_asset = snap.borrow_asset;
         funds.occupied_margin = occupied;
         result[replay_pos[r]] = funds;
-    });
+    };
+
+    global_parallel_for_index_void(0, num_replay, value_dates, 2, false);
 
     return result;
 }

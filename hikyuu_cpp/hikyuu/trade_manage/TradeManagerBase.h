@@ -1069,13 +1069,16 @@ protected:
         price_t checkout_stock;
         price_t borrow_cash;
         price_t borrow_asset;
-        std::vector<ReplayHolding> holdings;        // ascending by the stock id
-        std::vector<ReplayHolding> short_holdings;  // ascending by the stock id
+        // Shared across snapshots while no trade is consumed; ascending by stock id
+        std::shared_ptr<const std::vector<ReplayHolding>> holdings;
+        std::shared_ptr<const std::vector<ReplayHolding>> short_holdings;
     };
 
-    /** One-pass replay of the trade list, snapshotting the books at each replay date */
+    /** One-pass replay of the trade list, snapshotting the books at each replay date; d_ends:
+     *  precomputed day-end valuation moment of each replay date */
     void replayTradeList_(const TradeRecordList& trades, const DatetimeList& dates,
                           const std::vector<size_t>& replay_pos,
+                          const std::vector<Datetime>& d_ends,
                           std::vector<ReplaySnapshot>& snapshots) const;
 
     /** Live-books snapshot for the current-state branch of getPositionSnapshots */

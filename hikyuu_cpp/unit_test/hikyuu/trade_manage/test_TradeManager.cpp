@@ -991,6 +991,31 @@ TEST_CASE("test_getRefTradeList") {
     CHECK_EQ(ref_list.back(), tm->getTradeList().back());
 }
 
+static void checkFundsListPerDate(const TradeManagerPtr& tm, const DatetimeList& dates,
+                                  const KQuery::KType& ktype) {
+    FundsList funds_list = tm->getFundsList(dates, ktype);
+    REQUIRE_EQ(funds_list.size(), dates.size());
+    for (size_t i = 0; i < dates.size(); ++i) {
+        CAPTURE(i);
+        FundsRecord expect = tm->getFunds(dates[i], ktype);
+        const FundsRecord& got = funds_list[i];
+        /** @arg Cash matches per-date getFunds */
+        CHECK_EQ(got.cash, expect.cash);
+        /** @arg Market value matches per-date getFunds */
+        CHECK_EQ(got.market_value, expect.market_value);
+        /** @arg Short market value matches per-date getFunds */
+        CHECK_EQ(got.short_market_value, expect.short_market_value);
+        /** @arg Base cash matches per-date getFunds */
+        CHECK_EQ(got.base_cash, expect.base_cash);
+        /** @arg Base asset matches per-date getFunds */
+        CHECK_EQ(got.base_asset, expect.base_asset);
+        /** @arg Borrow cash matches per-date getFunds */
+        CHECK_EQ(got.borrow_cash, expect.borrow_cash);
+        /** @arg Borrow asset matches per-date getFunds */
+        CHECK_EQ(got.borrow_asset, expect.borrow_asset);
+    }
+}
+
 /** @par Test point: getFundsList must match the per-date getFunds exactly (the merge replay uses
  *  the same accumulators and the same order), including unsorted input, duplicates, the date
  *  equal to the last trade date, and dates after the last trade date */
@@ -1028,6 +1053,117 @@ TEST_CASE("test_getFundsList_equivalence") {
     CHECK_EQ(funds_list[0], tm->getFunds(Datetime(199301050000)));
     CHECK_EQ(funds_list[1], tm->getFunds(Datetime(199012150000)));
     CHECK_EQ(funds_list[2], tm->getFunds(Datetime(199407110000)));
+}
+
+/** @par Test point: a replay longer than the aligned-price threshold values every date exactly as
+ *  the per-date getFunds */
+TEST_CASE("test_getFundsList_long_replay_equivalence") {
+    StockManager& sm = StockManager::instance();
+    Stock stk = sm.getStock("sz000001");
+    REQUIRE_UNARY(!stk.isNull());
+
+    TradeManagerPtr tm = crtTM(Datetime(199012010000), 100000);
+    tm->buy(Datetime(199101020000), stk, 60.0, 100);
+    tm->buy(Datetime(199206150000), stk, 60.0, 100);
+    tm->sell(Datetime(199301050000), stk, 70.0, 100);
+    tm->checkin(Datetime(199301050000), 20000);
+    tm->buy(Datetime(199407110000), stk, 8.55, 200);
+
+    DatetimeList dates =
+      sm.getTradingCalendar(KQueryByDate(Datetime(199101020000), Datetime(199407110000)));
+    REQUIRE_GT(dates.size(), 64);
+
+    /** @arg A long replay matches per-date getFunds on every funds field */
+    checkFundsListPerDate(tm, dates, KQuery::DAY);
+    /** @arg The replay holds a non-zero position */
+    CHECK_GT(tm->getFunds(Datetime(199407110000)).market_value, 0.0);
+}
+
+/** @par Test point: replay sizes at and next to the aligned-price threshold (63/64/65) value every
+ *  date exactly as the per-date getFunds */
+TEST_CASE("test_getFundsList_aligned_threshold_boundary") {
+    StockManager& sm = StockManager::instance();
+    Stock stk = sm.getStock("sz000001");
+    REQUIRE_UNARY(!stk.isNull());
+
+    TradeManagerPtr tm = crtTM(Datetime(199012010000), 100000);
+    tm->buy(Datetime(199101020000), stk, 60.0, 100);
+
+    DatetimeList dates =
+      sm.getTradingCalendar(KQueryByDate(Datetime(199101020000), Datetime(199104150000)));
+    REQUIRE_GE(dates.size(), 65);
+
+    /** @arg Replay sizes 63 (no table), 64 and 65 (with table) match per-date getFunds */
+    for (size_t n : {63, 64, 65}) {
+        CAPTURE(n);
+        DatetimeList sub(dates.begin(), dates.begin() + n);
+        checkFundsListPerDate(tm, sub, KQuery::DAY);
+        CHECK_GT(tm->getFunds(sub.back()).market_value, 0.0);
+    }
+}
+
+/** @par Test point: the aligned price table branch selection and fallbacks value every date
+ *  exactly as the per-date getFunds */
+TEST_CASE("test_getFundsList_aligned_branches") {
+    StockManager& sm = StockManager::instance();
+    Stock stk = sm.getStock("sz000001");
+    REQUIRE_UNARY(!stk.isNull());
+
+    TradeManagerPtr tm = crtTM(Datetime(199012010000), 100000);
+    tm->buy(Datetime(199101020000), stk, 60.0, 100);
+
+    DatetimeList dates =
+      sm.getTradingCalendar(KQueryByDate(Datetime(199101020000), Datetime(199104150000)));
+    REQUIRE_GE(dates.size(), 70);
+    DatetimeList sub70(dates.begin(), dates.begin() + 70);
+
+    TradeManagerPtr day3_tm = crtTM(Datetime(199012010000), 100000);
+    day3_tm->buy(Datetime(199101020000), stk, 60.0, 100);
+    /** @arg Non-base ktype is not cached in the aligned table and falls back to getMarketValue */
+    checkFundsListPerDate(day3_tm, sub70, "DAY3");
+    CHECK_GT(day3_tm->getFunds(sub70[10], "DAY3").market_value, 0.0);
+
+    /** @arg Preload ktype missing from the buffer is loaded into the aligned table on demand */
+    stk.releaseKDataBuffer(KQuery::DAY);
+    REQUIRE(!stk.isBuffer(KQuery::DAY));
+    checkFundsListPerDate(tm, sub70, KQuery::DAY);
+    CHECK_UNARY(stk.isBuffer(KQuery::DAY));
+
+    /** @arg Non-preload ktype outside the buffer falls back to per-date getMarketValue */
+    stk.releaseKDataBuffer(KQuery::WEEK);
+    REQUIRE(!stk.isBuffer(KQuery::WEEK));
+    REQUIRE(!stk.isPreload(KQuery::WEEK));
+    checkFundsListPerDate(tm, sub70, KQuery::WEEK);
+    CHECK_UNARY(!stk.isBuffer(KQuery::WEEK));
+    CHECK_GT(tm->getFunds(sub70[10], KQuery::WEEK).market_value, 0.0);
+
+    /** @arg Suspended dates in the calendar carry the last close (1991-03-13..22 suspension) */
+    CHECK_GT(tm->getFunds(Datetime(199103130000), KQuery::DAY).market_value, 0.0);
+
+    Stock expired = sm.getStock("sh600772");
+    REQUIRE_UNARY(!expired.isNull());
+    REQUIRE(!expired.valid());
+
+    TradeManagerPtr exp_tm = crtTM(Datetime(199012010000), 1000000);
+    exp_tm->buy(Datetime(199701020000), expired, 10.0, 100);
+
+    DatetimeList before_cal =
+      sm.getTradingCalendar(KQueryByDate(Datetime(200606010000), Datetime(200608300000)));
+    DatetimeList after_cal =
+      sm.getTradingCalendar(KQueryByDate(Datetime(200609010000), Datetime(200610310000)));
+    REQUIRE_GE(before_cal.size(), 40);
+    REQUIRE_GE(after_cal.size(), 30);
+    DatetimeList span_dates(before_cal.end() - 40, before_cal.end());
+    span_dates.insert(span_dates.end(), after_cal.begin(), after_cal.begin() + 30);
+    /** @arg Invalid stock valued across its lastDatetime keeps valuation before and zeros after */
+    checkFundsListPerDate(exp_tm, span_dates, KQuery::DAY);
+
+    DatetimeList after_only_cal =
+      sm.getTradingCalendar(KQueryByDate(Datetime(200609050000), Datetime(200701050000)));
+    REQUIRE_GE(after_only_cal.size(), 70);
+    DatetimeList after_only(after_only_cal.begin(), after_only_cal.begin() + 70);
+    /** @arg Invalid stock whose first held snapshot is past lastDatetime values all zero */
+    checkFundsListPerDate(exp_tm, after_only, KQuery::DAY);
 }
 
 TEST_CASE("test_getPositionSnapshots_equivalence") {
