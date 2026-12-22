@@ -17,9 +17,9 @@ implementation.
    (a missing plugin raises ``Can not find plugin attribution``); with an invalid license the
    licensed recorder creation, attribution computation and analysis-product APIs return an empty
    result or null pointer and log a warning, and recording requested during a backtest is
-   disabled while the backtest continues unaffected. The python entry
-   ``hikyuu.analysis.attribution`` keeps its original import path and forwards to
-   ``hikyuu_plugin.attribution``.
+   disabled while the backtest continues unaffected. The attribution python layer ships with the core
+   library as ``hikyuu.analysis.attribution``; its computation is resolved by ``hikyuu.core``
+   from the ``attribution`` plugin through ``StockManager`` at call time.
 
 Recording side: the decision ledger
 -----------------------------------
@@ -237,23 +237,23 @@ Attribution side: the engine
 
 .. code-block:: python
 
-    from hikyuu.analysis.attribution import (AttributionOptions, compute_attribution,
-                                             run_attribution)
+    from hikyuu.analysis.attribution import run_attribution
 
-    options = AttributionOptions(run_dir, market_data_dir, price_source="auto")
-    result = compute_attribution(options)                 # compute only, write nothing
-    result = run_attribution(options, "/path/to/out_dir")  # compute + the eight canonical files + report.txt
+    result = run_attribution(run_dir, market_data_dir,
+                             out_dir="/path/to/out_dir")  # compute + the eight canonical files + report.txt
 
     # Factor segment: pass a factor_input directory to compute it as well
-    factor_options = AttributionOptions(run_dir, market_data_dir,
-                                        factor_input_dir="/path/to/factor_input")
-    result = run_attribution(factor_options, "/path/to/out_dir",
-                             personal=True, evidence=True)
+    result = run_attribution(run_dir, market_data_dir,
+                             factor_input_dir="/path/to/factor_input",
+                             out_dir="/path/to/out_dir", personal=True, evidence=True)
 
 ``run_attribution`` is the usual entry: one call produces every deliverable (the eight canonical
 files and ``report.txt`` under ``out_dir``, plus ``report_personal.txt`` and ``evidence_pack.json``
-on request), while ``compute_attribution`` only returns the result. Both run the engine once:
-persisting the output never triggers a second computation.
+on request). The run is described with keyword arguments directly, no options assembly; an
+``AttributionOptions`` is also accepted, and ``compute_attribution`` computes without writing and
+stays as the advanced entry. The reports, the evidence pack and drill hang off ``AttributionResult``
+as methods (``result.render_report()`` and friends), so the usual caller imports nothing else.
+Both run the engine once: persisting the output never triggers a second computation.
 
 ``price_source`` is ``auto`` (use ``prices.csv`` when present, otherwise KData), ``csv`` (force
 the snapshot), or ``kdata`` (force hikyuu KData). Both sources are quantized to the ``×1e4`` fixed

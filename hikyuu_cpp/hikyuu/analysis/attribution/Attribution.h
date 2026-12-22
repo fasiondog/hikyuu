@@ -58,6 +58,8 @@ struct HKU_API AttributionOptions {
  */
 struct HKU_API AttributionResult {
     std::string run_id;
+    // The run directory the numbers came from; the bindings fill it for the evidence pack
+    std::string run_dir;
     // The effective window the numbers cover (yyyymmdd), after the option bounds are applied
     int period_start{0};
     int period_end{0};

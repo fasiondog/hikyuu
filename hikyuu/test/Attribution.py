@@ -11,6 +11,7 @@ import struct
 import tempfile
 import unittest
 
+from hikyuu.analysis.attribution import _engine_available
 from hikyuu.core import is_valid_license, run_stock_codes
 from hikyuu.test.attribution_fixture import (
     CHUNK_HEADER_FMT,
@@ -19,15 +20,10 @@ from hikyuu.test.attribution_fixture import (
     write_run,
 )
 
-try:
-    import hikyuu_plugin.attribution  # noqa: F401
-except ModuleNotFoundError as exc:
-    # Only a missing plugin package skips these tests; a broken one must fail loudly
-    if exc.name not in ("hikyuu_plugin", "hikyuu_plugin.attribution"):
-        raise
-    _ATTRIBUTION_AVAILABLE = False
-else:
-    _ATTRIBUTION_AVAILABLE = is_valid_license()
+# The python layer ships with hikyuu, but running it needs the engine plugin and a valid
+# license. The bindings resolve the plugin on call, so probe the engine: a licensed
+# install can predate the plugin dll.
+_ATTRIBUTION_AVAILABLE = is_valid_license() and _engine_available()
 
 if _ATTRIBUTION_AVAILABLE:
     from hikyuu.analysis.attribution import (
@@ -146,6 +142,16 @@ class AttributionTestCase(unittest.TestCase):
         for kwargs in ({"report": True}, {"personal": True}, {"evidence": True}):
             with self.assertRaises(ValueError):
                 run_attribution(options, **kwargs)
+
+    def test_run_attribution_keyword_entry(self):
+        """The run described by name: positional or keyword, no options object needed"""
+        market = os.path.join(FIXTURE, "market")
+        with tempfile.TemporaryDirectory() as out_dir:
+            positional = run_attribution(FIXTURE, market, out_dir=out_dir, personal=True)
+            self.assertTrue(os.path.exists(os.path.join(out_dir, "report_personal.txt")))
+        with tempfile.TemporaryDirectory() as out_dir:
+            keyword = run_attribution(run_dir=FIXTURE, market_data_dir=market, out_dir=out_dir)
+            self.assertEqual(render_report(positional), render_report(keyword))
 
     def test_kdata_price_source_without_prices_csv(self):
         from hikyuu import Datetime, Query
@@ -2082,7 +2088,6 @@ class AttributionDrillTestCase(unittest.TestCase):
 
     def test_drill_forwards_to_engine(self):
         """drill filters in C++; rows is the full count and detail is the capped sample"""
-        self.assertIsNotNone(self.result._core)
         r = drill(self.result, DrillFilter(segment="exec", max_rows=1))
         self.assertEqual(r.rows, len(self.result.exec_rows))
         self.assertEqual(len(r.detail), 1)
@@ -2092,17 +2097,23 @@ class AttributionDrillTestCase(unittest.TestCase):
             drill(AttributionResult(run_id="manual"), DrillFilter(segment="exec"))
 
     def test_result_pickle_and_deepcopy(self):
-        """serialization drops the engine handle; drill refuses on the restored copy"""
+        """pickle round-trips the result rows; drill keeps working on the restored copy"""
         restored = pickle.loads(pickle.dumps(self.result))
-        self.assertEqual(restored.exec_rows, self.result.exec_rows)
-        self.assertIsNone(restored._core)
-        with self.assertRaises(ValueError):
-            drill(restored, DrillFilter(segment="exec"))
+        self.assertEqual(restored.summary_json, self.result.summary_json)
+        self.assertEqual(restored.run_dir, self.result.run_dir)
+        self.assertEqual(len(restored.exec_rows), len(self.result.exec_rows))
+        if self.result.exec_rows:
+            first = self.result.exec_rows[0]
+            back = restored.exec_rows[0]
+            self.assertEqual((back.stock_id, back.market_code, back.sys_sn, back.loss),
+                             (first.stock_id, first.market_code, first.sys_sn, first.loss))
+        self.assertEqual(drill(restored, DrillFilter(segment="exec")).rows,
+                         len(self.result.exec_rows))
 
         cloned = copy.deepcopy(self.result)
-        self.assertEqual(cloned.exec_rows, self.result.exec_rows)
-        with self.assertRaises(ValueError):
-            drill(cloned, DrillFilter(segment="exec"))
+        self.assertEqual(len(cloned.exec_rows), len(self.result.exec_rows))
+        self.assertEqual(drill(cloned, DrillFilter(segment="exec")).rows,
+                         len(self.result.exec_rows))
 
 
 @unittest.skipUnless(_ATTRIBUTION_AVAILABLE,

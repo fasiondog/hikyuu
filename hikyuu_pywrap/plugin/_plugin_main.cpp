@@ -19,6 +19,7 @@ void export_hkuextra(py::module& m);
 void export_plugin_checkdata(py::module& m);
 void export_plugin_KDataToClickHouseImporter(py::module& m);
 void export_plugin_KDataToMySQLImporter(py::module& m);
+void export_plugin_attribution(py::module& m);
 
 void export_plugin(py::module& m) {
     export_plugin_device(m);
@@ -31,4 +32,5 @@ void export_plugin(py::module& m) {
     export_extend_Indicator(m);
     export_hkuextra(m);
     export_plugin_checkdata(m);
+    export_plugin_attribution(m);
 }
