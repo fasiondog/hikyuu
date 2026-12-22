@@ -12,8 +12,8 @@ hikyuu 提供一套事件驱动的归因体系：回测运行时在决策发生�
    钩子接口与一层门面转发，不包含决策流水的格式、写入与参数快照实现。未安装插件或接口
    版本不匹配时无法使用归因 API（插件缺失时抛出 ``Can not find plugin attribution``）；
    授权无效时，需要许可的记录创建、归因计算与分析产物接口返回空结果/空指针并打印
-   warning，回测中开启记录时则关闭记录，回测与交易结果不受影响。Python 入口
-   ``hikyuu.analysis.attribution`` 保留原导入路径，内部转发到 ``hikyuu_plugin.attribution``。
+   warning，回测中开启记录时则关闭记录，回测与交易结果不受影响。归因的 Python 实现随核心库
+   提供于 ``hikyuu.analysis.attribution``，其底层计算由 ``hikyuu.core`` 在调用时经 ``StockManager`` 从 ``attribution`` 插件解析。
 
 记录侧：决策流水
 ----------------
@@ -180,22 +180,21 @@ MM 行为空是正常现象，不产生 caveat；单系统该位恒 0。父层�
 
 .. code-block:: python
 
-    from hikyuu.analysis.attribution import (AttributionOptions, compute_attribution,
-                                             run_attribution)
+    from hikyuu.analysis.attribution import run_attribution
 
-    options = AttributionOptions(run_dir, market_data_dir, price_source="auto")
-    result = compute_attribution(options)                 # 只算，不落盘
-    result = run_attribution(options, "/path/to/out_dir")  # 算 + canonical 八件 + report.txt
+    result = run_attribution(run_dir, market_data_dir,
+                             out_dir="/path/to/out_dir")  # 算 + canonical 八件 + report.txt
 
     # 因子段：给出 factor_input 目录后一并计算，缺省只出执行段
-    factor_options = AttributionOptions(run_dir, market_data_dir,
-                                        factor_input_dir="/path/to/factor_input")
-    result = run_attribution(factor_options, "/path/to/out_dir",
-                             personal=True, evidence=True)
+    result = run_attribution(run_dir, market_data_dir,
+                             factor_input_dir="/path/to/factor_input",
+                             out_dir="/path/to/out_dir", personal=True, evidence=True)
 
 ``run_attribution`` 是常规入口：一次算出全部交付物（``out_dir`` 下的 canonical 八件、``report.txt``，
-按需再加 ``report_personal.txt`` 与 ``evidence_pack.json``），``compute_attribution`` 只返回结果。
-两者都只跑一遍引擎，落盘不再触发第二次计算。
+按需再加 ``report_personal.txt`` 与 ``evidence_pack.json``）。参数按关键字直接传入，无需拼装
+options；也可传入 ``AttributionOptions``，``compute_attribution`` 只算不落盘，作为高级入口保留。
+报表、证据包与 drill 以 ``AttributionResult`` 方法提供（``result.render_report()`` 等），常规使用
+无需导入散装函数。两者都只跑一遍引擎，落盘不再触发第二次计算。
 
 ``price_source`` 取 ``auto``（有 ``prices.csv`` 用快照，否则 KData）、``csv``（强制快照）或
 ``kdata``（强制 hikyuu KData）。两种价格源都在读取端按 ``×1e4`` 定点；``prices.csv`` 覆盖 run
