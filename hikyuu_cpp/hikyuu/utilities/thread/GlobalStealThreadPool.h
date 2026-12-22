@@ -158,6 +158,16 @@ public:
         return local_work_queue() != nullptr;
     }
 
+    /** Drop the per-thread pool state inherited by a forked child: it belongs to parent workers
+     * that fork no longer keeps, and a leftover stop flag would make the child's first submit throw
+     */
+    static void reset_thread_local_state() {
+        local_work_queue() = nullptr;
+        thread_index() = -1;
+        thread_id() = std::thread::id();
+        thread_need_stop() = InterruptFlag();
+    }
+
     /** The type of the corresponding future returned after submitting a task to the thread pool */
     template <typename ResultType>
     using task_handle = std::future<ResultType>;

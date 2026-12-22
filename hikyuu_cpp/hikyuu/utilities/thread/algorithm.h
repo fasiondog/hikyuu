@@ -187,19 +187,11 @@ auto parallel_for_index_single(size_t start, size_t end, FunctionType f, size_t 
 // note: it is global within the program, initializing it once is enough and a repeated
 // initialization is ignored
 //----------------------------------------------------------------
-extern HKU_UTILS_API std::unique_ptr<GlobalStealThreadPool> global_steal_thread_pool;
-
-void HKU_UTILS_API init_global_task_group(size_t work_num = 0);
-
-void HKU_UTILS_API release_global_task_group();
-
-inline GlobalStealThreadPool* get_global_task_group() {
-    return global_steal_thread_pool.get();
-}
-
-size_t HKU_UTILS_API get_global_task_group_work_num();
 
 namespace detail {
+/** Rebuild the pool discarded by fork; null if it was never initialized */
+HKU_UTILS_API GlobalStealThreadPool* create_global_task_group();
+
 /** Remaining usable stack of the current thread in bytes, 0 when it cannot be determined */
 size_t HKU_UTILS_API remaining_stack_size(size_t* total_size = nullptr);
 
@@ -232,6 +224,24 @@ struct HelpReentryGuard {
     }
 };
 }  // namespace detail
+
+extern HKU_UTILS_API std::unique_ptr<GlobalStealThreadPool> global_steal_thread_pool;
+
+/** Initialize the global thread pool with work_num workers (0 uses the hardware concurrency); a
+ *  repeated call is ignored */
+void HKU_UTILS_API init_global_task_group(size_t work_num = 0);
+
+void HKU_UTILS_API release_global_task_group();
+
+size_t HKU_UTILS_API get_global_task_group_work_num();
+
+/** Access the global pool: a plain read of the pointer. Only a forked child pays for a rebuild, and
+ *  a pool that was never initialized stays missing (null) */
+inline GlobalStealThreadPool* get_global_task_group() {
+    auto* pool = global_steal_thread_pool.get();
+    HKU_IF_RETURN(pool != nullptr, pool);
+    return detail::create_global_task_group();
+}
 
 template <typename FutureContainer>
 void wait_for_all_non_blocking(GlobalStealThreadPool& pool, FutureContainer& futures) {
@@ -354,7 +364,8 @@ auto global_parallel_for_index_void(size_t start, size_t end, FunctionType&& f,
 
     // If the number of the tasks is less than the threshold, or the current thread is a worker
     // thread and the nesting is forbidden, it is executed directly
-    if ((end - start) < threshold || (!enable_nested && GlobalStealThreadPool::is_work_thread())) {
+    if ((end - start) < threshold || (!enable_nested && (GlobalStealThreadPool::is_work_thread() ||
+                                                         detail::help_reentry_depth() > 0))) {
         for (size_t i = start; i < end; i++) {
             f(i);
         }
@@ -398,7 +409,8 @@ auto global_parallel_for_index(size_t start, size_t end, FunctionType&& f, size_
 
     // Check whether the current thread is already executing a task; if so it degrades to the serial
     // execution
-    if ((end - start) < threshold || (!enable_nested && GlobalStealThreadPool::is_work_thread())) {
+    if ((end - start) < threshold || (!enable_nested && (GlobalStealThreadPool::is_work_thread() ||
+                                                         detail::help_reentry_depth() > 0))) {
         for (size_t i = start; i < end; i++) {
             ret.emplace_back(f(i));
         }
@@ -446,7 +458,8 @@ void global_parallel_for_index_void_single(size_t start, size_t end, FunctionTyp
 
     // Check whether the current thread is already executing a task; if so it degrades to the serial
     // execution
-    if ((end - start) < threshold || (!enable_nested && GlobalStealThreadPool::is_work_thread())) {
+    if ((end - start) < threshold || (!enable_nested && (GlobalStealThreadPool::is_work_thread() ||
+                                                         detail::help_reentry_depth() > 0))) {
         for (size_t i = start; i < end; i++) {
             f(i);
         }
@@ -480,7 +493,8 @@ auto global_parallel_for_index_single(size_t start, size_t end, FunctionType&& f
 
     // Check whether the current thread is already executing a task; if so it degrades to the serial
     // execution
-    if ((end - start) < threshold || (!enable_nested && GlobalStealThreadPool::is_work_thread())) {
+    if ((end - start) < threshold || (!enable_nested && (GlobalStealThreadPool::is_work_thread() ||
+                                                         detail::help_reentry_depth() > 0))) {
         for (size_t i = start; i < end; i++) {
             ret.push_back(f(i));
         }
