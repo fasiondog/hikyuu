@@ -177,6 +177,15 @@ Miscellaneous Functions
     :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
     :param bool reset_all: forcibly reset all the parts
 
+.. py:function:: parallel_only_run_sys(sys_list, query[, reset=False, reset_all=False]) -> None
+
+    Run multiple systems in parallel only, without building output (funds series, etc.); read each system's results afterwards from its own TradeManager (trade records, funds, performance, etc.)
+
+    :param sys_list: the system list
+    :param query: the query condition
+    :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
+    :param bool reset_all: forcibly reset all the parts
+
 .. py:function:: parallel_run_pf(pf_list, query[, force=False]) -> List[FundsList]
 
     Execute multiple portfolio strategies in parallel, and return a list of FundsList, the assets of each account (within the query time range)

@@ -135,18 +135,11 @@ static py::dict analysis_sys_list(const py::object& pystk_list, const KQuery& qu
                                   SystemPtr sys_proto) {
     HKU_CHECK(sys_proto, "sys_proto is null!");
 
-    auto sys_copy = sys_proto->clone();
-    sys_copy->forceResetAll();
-    SystemList sys_list;
     StockList stk_list = get_stock_list_from_python(pystk_list);
-    for (size_t i = 0, total = stk_list.size(); i < total; i++) {
-        sys_list.emplace_back(sys_copy->clone());
-    }
-
     vector<AnalysisSystemOutput> records;
     {
-        ScopeGilRelease gil(!sys_list_has_python_part(sys_list));
-        records = analysisSystemList(sys_list, stk_list, query);
+        ScopeGilRelease gil(!sys_proto->hasPythonPart());
+        records = analysisSystemList(sys_proto, stk_list, query);
     }
 
     Performance per;

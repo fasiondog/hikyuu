@@ -60,6 +60,20 @@ vector<AnalysisSystemOutput> HKU_API analysisSystemList(const SystemList& sys_li
                                                         const KQuery& query);
 
 /**
+ * Run a cloned prototype on each security and collect the statistics.
+ * The prototype is reset in place via forceResetAll() once before dispatch, and each clone runs
+ * with reset=false. Prototypes with Python parts run serially; pure C++ ones run in parallel.
+ * Unlike the system list overload, the caller does not need to pre-clone one system per stock.
+ * @param sys_proto system prototype (reset in place before running)
+ * @param stk_list security list
+ * @param query query condition
+ * @return vector<AnalysisSystemOutput>
+ */
+vector<AnalysisSystemOutput> HKU_API analysisSystemList(const SystemPtr& sys_proto,
+                                                        const StockList& stk_list,
+                                                        const KQuery& query);
+
+/**
  * Run all the system strategies on the given stock and collect the statistics
  * @param sys_list system strategy list, every one of them should be a separate instance
  * @param stk the given security

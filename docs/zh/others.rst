@@ -177,6 +177,15 @@
     :param bool reset: 执行前是否依据系统部件共享属性复位
     :param bool reset_all: 强制复位所有部件
 
+.. py:function:: parallel_only_run_sys(sys_list, query[, reset=False, reset_all=False]) -> None
+
+    仅并行运行多个系统，不构建资产序列等输出；各系统结果事后从各自的 TradeManager（交易记录、资金、绩效等）读取
+
+    :param sys_list: 系统列表
+    :param query: 查询条件
+    :param bool reset: 执行前是否依据系统部件共享属性复位
+    :param bool reset_all: 强制复位所有部件
+
 .. py:function:: parallel_run_pf(pf_list, query[, force=False]) -> List[FundsList]
 
     并行执行多个投资组合策略, 并返回 list FundsList, 各账户对应资产（按query时间段）

@@ -37,6 +37,29 @@ void export_misc(py::module& m) {
   The GIL is released during execution.)");
 
     m.def(
+      "parallel_only_run_sys",
+      [](const SystemList& sys_list, const KQuery& query, bool reset, bool reset_all) {
+          bool pure_cpp = !sys_list_has_python_part(sys_list);
+          {
+              ScopeGilRelease gil(pure_cpp);
+              parallel_only_run_sys(sys_list, query, reset, reset_all);
+          }
+      },
+      py::arg("sys_list"), py::arg("query"), py::arg("reset") = false, py::arg("reset_all") = false,
+      R"(parallel_only_run_sys(sys_list, query[, reset=False, reset_all=False])
+
+  Run multiple systems in parallel only, without building any output (funds, performance, ...);
+  the call is bounded by the backtests themselves. Read the results afterwards from each
+  system's trade manager (trade records, funds, performance, ...) as needed.
+
+  :param sys_list: the system list
+  :param query: the query condition
+  :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
+  :param bool reset_all: forcibly reset all the parts
+
+  The GIL is released during execution.)");
+
+    m.def(
       "get_funds_list",
       [](const vector<TMPtr>& tm_list, const DatetimeList& ref_dates) {
           vector<FundsList> result;

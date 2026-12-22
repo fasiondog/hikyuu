@@ -29,7 +29,14 @@ vector<FundsList> HKU_API parallel_run_sys(const SystemList& system_list, const 
     });
 }
 
-
+void HKU_API parallel_only_run_sys(const SystemList& system_list, const KQuery& query, bool reset,
+                                   bool resetAll) {
+    global_parallel_for_index_void_single(0, system_list.size(), [&](size_t i) {
+        if (system_list[i]) {
+            system_list[i]->run(query, reset, resetAll);
+        }
+    });
+}
 
 vector<FundsList> HKU_API getFundsList(const vector<TMPtr>& tm_list,
                                        const DatetimeList& ref_dates) {

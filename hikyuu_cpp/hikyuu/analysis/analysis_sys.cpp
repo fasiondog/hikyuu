@@ -174,6 +174,52 @@ vector<AnalysisSystemOutput> HKU_API analysisSystemList(const SystemList& sys_li
     return result;
 }
 
+vector<AnalysisSystemOutput> HKU_API analysisSystemList(const SystemPtr& sys_proto,
+                                                        const StockList& stk_list,
+                                                        const KQuery& query) {
+    HKU_CHECK(sys_proto, "sys_proto is null!");
+    vector<AnalysisSystemOutput> result;
+    size_t total = stk_list.size();
+    HKU_IF_RETURN(0 == total, result);
+
+    auto date_list = getAnalysisCalendar(stk_list, query);
+    HKU_IF_RETURN(date_list.empty(), result);
+    Datetime last_datetime = date_list.back();
+
+    // Reset prototype once so clones inherit clean parts and run with reset=false
+    sys_proto->forceResetAll();
+    
+    // Python parts run serially via a threshold above total
+    const size_t threshold = sys_proto->hasPythonPart() ? total + 1 : 2;
+    result = global_parallel_for_index(
+      0, total,
+      [&](size_t i) {
+          const auto& stk = stk_list[i];
+          AnalysisSystemOutput ret;
+          if (stk.isNull()) {
+              return ret;
+          }
+          try {
+              auto sys = sys_proto->clone();
+              auto ledger =
+                makeLedgerScope(sys.get(), sys->getParam<string>("decision_ledger_dir"), i);
+              sys->run(stk, query, false);
+              Performance per;
+              per.statistics(sys->getTM(), last_datetime);
+              ret.market_code = stk.market_code();
+              ret.name = stk.name();
+              ret.values = per.values();
+          } catch (const std::exception& e) {
+              HKU_ERROR(e.what());
+          } catch (...) {
+              HKU_ERROR("Unknown error!");
+          }
+          return ret;
+      },
+      threshold);
+    return result;
+}
+
 vector<AnalysisSystemOutput> HKU_API analysisSystemList(const SystemList& sys_list,
                                                         const Stock& stk, const KQuery& query) {
     vector<AnalysisSystemOutput> result;
