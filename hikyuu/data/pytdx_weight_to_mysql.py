@@ -22,13 +22,12 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-from pytdx.hq import TDXParams
 import mysql.connector
-from hikyuu.util import *
-from .common_pytdx import to_pytdx_market
+
+from hikyuu.data._pytdx_xdxr import get_xdxr_info
+from hikyuu.data.common_pytdx import to_pytdx_market
 
 
-@hku_catch(trace=True)
 def pytdx_import_weight_to_mysql(pytdx_api, connect, market):
     """从 pytdx 导入权息数据"""
     cur = connect.cursor()
@@ -66,9 +65,7 @@ def pytdx_import_weight_to_mysql(pytdx_api, connect, market):
             db_last_date, last_total_count, last_free_count = (0, 0, 0)
         cur.close()
 
-        xdxr_list = pytdx_api.get_xdxr_info(pytdx_market, code)
-        if xdxr_list is None:
-            continue
+        xdxr_list = get_xdxr_info(pytdx_api, pytdx_market, code)
         update_last_db_weight = False
         new_last_db_weight = last_db_weight
         records = {}

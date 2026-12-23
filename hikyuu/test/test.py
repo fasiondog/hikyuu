@@ -49,6 +49,7 @@ import Part
 import Attribution
 import Report
 import test_common_sql
+import test_pytdx_weight
 
 if __name__ == "__main__":
 
@@ -124,6 +125,7 @@ if __name__ == "__main__":
     suite.addTest(PositionRecord.suite())
     suite.addTest(TradeManagerSnapshot.suite())
     suite.addTest(test_common_sql.suite())
+    suite.addTest(test_pytdx_weight.suite())
 
     unittest.TextTestRunner(verbosity=2).run(suite)
     # unittest.main()
