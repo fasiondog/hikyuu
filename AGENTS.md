@@ -157,7 +157,7 @@ TEST_CASE("test_IniParser_hasSection") {
 | Lua      | `.lua-format`                              | format the build scripts                                                                                                         |
 
 - Format the changed files with `clang-format` / `autopep8` before committing, to avoid deviating from the existing style. For Python: `autopep8 --in-place --max-line-length=120 <file>` (autopep8 only fixes PEP8 issues; it does NOT reflow multi-line imports or normalize string quotes, which matches the repo's de-facto style). Do NOT run it on the generated files listed in rule 11 below.
-- Adding a new public API requires maintaining the `.pyi` stubs (`hikyuu/__init__.pyi`, `core.pyi`, `extend.pyi` and `hikyuu/cpp/core3xx.pyi`) and the documentation (`docs/zh/` and `docs/en/`; the two trees must be updated in pairs with a consistent structure) synchronously.
+- Adding a new public API requires updating the documentation (`docs/zh/` and `docs/en/`; the two trees must be updated in pairs with a consistent structure) synchronously.
 - Keep code comments concise and free of filler: state the intent in as few words as possible, and do not restate what the code already expresses or over-explain its background. One short line is preferred over a paragraph.
 
 ### Naming Conventions (C++)
@@ -226,8 +226,8 @@ pip install pybind11-stubgen
 pybind11-stubgen -o . hikyuu
 ```
 
-- Do not generate the stubs by hand; only generate them when releasing or when requested manually.
-- After modifying the bindings under `hikyuu_pywrap/` (adding/changing the classes, the functions and the parameters), the corresponding stubs should be regenerated and synchronized.
+- **Only the maintainer runs pybind11-stubgen, manually (typically at release time).** AI agents must not hand-edit the stubs and must not run pybind11-stubgen on their own.
+- After modifying the bindings under `hikyuu_pywrap/`, the stubs will be out of sync until the maintainer regenerates them. This lag is expected: **do not report stale/un-synchronized `.pyi` stubs (in particular `hikyuu/cpp/core3xx.pyi`) as a review finding or a missing task.**
 
 ## 6. Architecture and Key Components
 
@@ -285,7 +285,7 @@ Every built-in factory is registered into the `PartRegistry` (`hikyuu_cpp/hikyuu
    ```
 
    The Python package entry `hikyuu/__init__.py` loads `core.so` and the dependency libraries from `hikyuu/cpp/` (mac/linux sets the `LD_LIBRARY_PATH`).
-3. **When only changing the Python layer, there is no need to recompile the C++**, but note that the `.pyi` stubs must stay in sync with the implementations, and `hikyuu/core.py`/`extend.py` carry the core object exports.
+3. **When only changing the Python layer, there is no need to recompile the C++**; note that `hikyuu/core.py`/`extend.py` carry the core object exports. The `.pyi` stubs are synced manually by the maintainer (see "Generating the .pyi Stubs" above) — leave them alone.
 4. **Do not commit the compiled artifacts**: `*.so`, `*.pyd`, `*.dll`, `build/` are all in `.gitignore`; the `core3xx.so`, etc. under `hikyuu/cpp/` are the local build artifacts.
 5. **Adding new dependencies**: the C++ dependencies go into `xmake.lua` with `add_requires` (note the platform differences and the versions, e.g. hdf5 is 1.13.3 on Windows, and mysql varies by platform); the Python dependencies go into `requirements.txt`.
 6. **Tests first**: when the change involves the C++ core, run at least `xmake r unit-test` + `python3 hikyuu/test/test.py`; when a specific module is involved, run its corresponding test file.
