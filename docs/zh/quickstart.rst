@@ -198,9 +198,9 @@ PyCharm 等 IDE 无法正常提示帮助信息
 -----------------------------------
 
 1. 安装 pybind11-stubgen，使用命令 pip install pybind11-stubgen
-2. 运行 pybind11-stubgen hikyuu 命令，即可正常提示帮助信息。
+2. 运行 pybind11-stubgen -o . hikyuu.cpp.core313（按当前 Python 版本替换 core313），即可为 C++ 扩展模块生成 .pyi 提示文件。
 
 .. note::
 
-    2.3.1 版本开始，hikyuu 打包时已经默认生成 pyi 文件
+    .pyi 仅用于 C++ 扩展模块（hikyuu/cpp/core*.pyi），纯 Python 模块不需要；stub 由维护者在发版时手动生成。
         

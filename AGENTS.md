@@ -38,7 +38,7 @@ hikyuu/
 ├── hikyuu/                   # The Python interface package
 │   ├── __init__.py           # The package entry: loading the compiled core.so and the dependency libraries
 │   ├── core.py / extend.py   # The core object imports and extensions
-│   ├── indicator/            # The Python-side indicator extensions (the .pyi stubs and the implementations)
+│   ├── indicator/            # The Python-side indicator extensions (the implementations)
 │   ├── trade_sys/ trade_manage/ analysis/ data/ draw/ util/
 │   ├── fetcher/ gui/ strategy/ interactive.py / hub.py
 │   ├── plugin/               # The runtime plugins (the data import, the market data, etc.)
@@ -215,17 +215,18 @@ The conventions below are distilled from the existing code of the `hikyuu/` pack
 
 ### Generating the .pyi Stubs (pybind11-stubgen)
 
-The `.pyi` stubs of the C++ binding layer (`core.so` / `core.pyd`) are generated with **pybind11-stubgen**:
+Only the compiled C++ extension has `.pyi` stubs: `hikyuu/cpp/core*.pyi` for `core.so` / `core.pyd`. Pure-Python modules (including `hikyuu/__init__.py`, `core.py`, `extend.py` and all subpackages) must not have `.pyi` files; `sub_setup.py` only packages the whitelisted ones. They are generated with **pybind11-stubgen**:
 
 ```bash
 # 1. Install pybind11-stubgen (if it is not installed)
 pip install pybind11-stubgen
 
-# 2. Generate the stubs (run it in the repository root, outputting to the current directory; make sure the project directory
-#    is in the PYTHONPATH, and the compiled artifacts are under hikyuu/cpp/ so that import hikyuu works)
-pybind11-stubgen -o . hikyuu
+# 2. Generate the stub for the compiled extension (replace core313 with the active core3xx;
+#    run in the repository root with PYTHONPATH=. and the compiled artifacts under hikyuu/cpp/)
+pybind11-stubgen -o . hikyuu.cpp.core313
 ```
 
+- Do not run on the top-level package (`pybind11-stubgen -o . hikyuu`): it recursively generates `.pyi` for every imported pure-Python module. If that has already been done, delete all `.pyi` files except `hikyuu/cpp/core*.pyi`.
 - **Only the maintainer runs pybind11-stubgen, manually (typically at release time).** AI agents must not hand-edit the stubs and must not run pybind11-stubgen on their own.
 - After modifying the bindings under `hikyuu_pywrap/`, the stubs will be out of sync until the maintainer regenerates them. This lag is expected: **do not report stale/un-synchronized `.pyi` stubs (in particular `hikyuu/cpp/core3xx.pyi`) as a review finding or a missing task.**
 

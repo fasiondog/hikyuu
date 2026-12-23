@@ -86,6 +86,7 @@ setup(
             'LICENSE.txt', '*.dll', '*.exe', '*.ico', '*.so', '*.dylib', '*.h', '*.lib', '*.mo',
             '*.so.*', '*.qm', 'libboost_serialization*', 'libboost_python{}*'.format(py_version),
         ],
+        'hikyuu/cpp': ['core*.pyi'],
     },
     data_files=hku_data_files,
     classifiers=[
