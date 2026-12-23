@@ -1,112 +1,112 @@
-# Hikyuu / VectorBT / Backtrader 回测性能对比报告 — 逐股回测
+# Hikyuu / VectorBT / Backtrader Backtest Performance Comparison Report — Per-stock backtest
 
-> 生成时间：2026-12-23 18:48:49　|　自动生成脚本：`benchmark/ema_backtest/run_benchmark.py`
+> Generated at: 2026-12-23 19:59:14 | Generator script: `benchmark/ema_backtest/run_benchmark.py`
 
-本报告对应：一、逐股回测（hikyuu 逐股 / vectorbt 逐股 / backtrader），测试规模 N = 1, 10。全部输出场景（返回资产曲线 / 回测+期末绩效统计）合并为一张横向对比表；分红送转统一采用 hikyuu 默认处理口径。
+This report covers: Part 1: Per-stock backtest (hikyuu per-stock / vectorbt per-stock / backtrader), test sizes N = 1, 10. All output scenarios (return asset curves / backtest + final performance) are merged into a single side-by-side comparison table; dividends and splits follow hikyuu's default handling convention in all engines.
 
-## 测试环境
+## Environment
 
-| 项目 | 值 |
+| Item | Value |
 | --- | --- |
-| 操作系统 | macOS-27.3-arm64-arm-64bit-Mach-O |
-| CPU | Apple M4（10 线程） |
-| 内存 | 16.0 GB |
+| OS | macOS-27.3-arm64-arm-64bit-Mach-O |
+| CPU | Apple M4 (10 threads) |
+| Memory | 16.0 GB |
 | Python | 3.13.12 |
 | hikyuu | 3.0.3 |
 | vectorbt | 1.2.2 |
 | backtrader | 1.9.78.123 |
 | numpy / pandas | 2.5.5 / 3.0.5 |
 
-## 数据集与统一口径
+## Dataset and unified conventions
 
-- 数据源：系统配置 `/Users/fasiondog/.hikyuu/hikyuu.ini`，统一通过 `hikyuu.interactive` （`load_hikyuu()`）加载，并调用 `sm.wait_data_ready()` 等待预加载完成（导入 10.63s，预加载等待 11.92s）；各引擎统一使用同一份系统预加载的日线数据。
-- 引擎规模限制：无。
-- 测试分组：一、逐股回测（hikyuu 逐股 / vectorbt 逐股 / backtrader），规模 N=1, 10。
-- 回测区间：`2015-01-05 ~ 2024-12-30`（约 10 年，日历 2430 根）。**覆盖口径放宽**：不要求所有股票完整覆盖窗口，每只股票使用其自身在窗口内的实际日线（窗口内上市的股票历史较短，窗口内退市的股票仅在其退市日前有效）；实际每只股票日线数 998 ~ 998 根。
-- 股票池：股票类型限定为 A 股/创业板/科创板/北交所，按 `(market, code)` 排序后在各市场间轮询交错排列；测试规模为其嵌套前缀：N=1（998 根）、N=10（16,404 根）。
-- 股票池样例（N=1）：`BJ920000`（完整数据见 `results/results.json` 与 `.runtime/universe_*.json`）。
-- 策略与统一 T+1 口径：EMA(12) 上穿 EMA(26) 买入，下穿卖出；T 日收盘产生信号，**T+1 交易日开盘价成交**；**全仓（all-in）交易**：每次买入使用账户全部可用现金，按板块最小交易单位（主板/创业板/北交所 100 股、科创板（688/689）200 股）向下取整，且单笔买入数量不超过 `stock.maxTradeNumber`（100 万股，各引擎统一应用），卖出全部持仓；含成本时买入数量按 `可用现金 ÷ (1 + 手续费率)` 预扣手续费后取整；每只股票独立账户，初始资金 1,000,000 元。所有引擎统一按 T+1 规则执行：hikyuu 显式设置 `buy_delay=True` / `sell_delay=True`，backtrader 使用下一交易日开盘成交的市价单，vectorbt 将入场/出场信号 `shift(1)` 到下一交易日；同一执行日不允许买入当日卖出（vectorbt 额外屏蔽同执行 bar 退出；hikyuu 系引擎关闭一字板延迟 `can_trade_when_high_eq_low=True`，不再叠加额外涨跌停延迟规则）。
-- 分红送转口径：hikyuu `TradeManager` 默认处理除权除息事件（送股/转增/派息），无单独开关；各引擎统一按该口径复现（backtrader 在 `next_open()` 撮合前应用已发生事件，vectorbt 按持仓段构造等效价 `G × 原始价 + D` 并折算卖出 bar 手续费率），使持仓、现金与期末权益口径一致。
-- vectorbt 面板采用**位置对齐**：每列为个股自身的 bar 序列（左对齐，不做日历对齐），使信号产生与 T+1 执行的时序和 hikyuu 个股序列语义完全一致（若按日历对齐，停牌日为 NaN，信号后一天恰逢停牌时订单将不成交，与 hikyuu/backtrader 按个股交易日序列执行的语义不一致，已实测会造成成交数差异）。
-- 手续费与滑点口径（zero / cost 两个成本情景在所有场景下分别测试）：**zero（无成本）** 手续费 0、滑点 0；**cost（含成本）** 手续费双边按成交额 0.03%，滑点双边按比例 0.02%（买入成交价 = 计划开盘价 × (1 + 0.0002)，卖出成交价 = 计划开盘价 × (1 - 0.0002)）。各引擎统一使用线性比例口径：hikyuu 系 `TC_Fixed(commission=…, lowest_commission=0, stamptax=0, per_lot=0, others=0)` + `SP_FixedPercent(…)`；backtrader `setcommission(commission=…)` + `set_slippage_perc(…, slip_open=True, slip_limit=True, slip_match=True, slip_out=True)`（Broker 执行层再按 0.01 取整/限幅）；vectorbt 使用 `fees=…`，并在计时内显式计算含滑点、0.01 取整与高低价限幅的执行价矩阵（关闭其原生 `slippage`）；不设最低佣金，不另计印花税/过户费。
-- 统一使用 EMA（递归指数移动平均，无法像 MA 那样用前缀和/滚动窗口取巧），各引擎采用同一数学口径：以首根收盘价播种、`alpha = 2 / (n + 1)` 递归递推（hikyuu `EMA` / backtrader 自定义 `bt.Indicator` / vectorbt 侧 `pandas ewm(adjust=False)`），交叉判定统一为严格上穿/下穿（前一根 `fast < slow` 且当前 `fast > slow` 买入，反之卖出）。
-- A 股取整与交易单位：下单数量按 A 股 1 手 = 100 股取整；最小交易单位按板块真实规则，主板/创业板/北交所 100 股、科创板（688/689）200 股（hikyuu 由 `Stock.min_trade_number` 自动校验并取整，backtrader 以同一数值计算全仓股数，vectorbt 通过同形 `size_granularity` 面板设置每股最小交易单位）；所有引擎统一将成交价四舍五入到 0.01 元最小价位；含成本时先按滑点比例得到买卖价（买入 ×(1+滑点)、卖出 ×(1-滑点)），再取整到 0.01 元，并将价格限制在当日 `[low, high]` 区间内，与 hikyuu `fixupSlippagePrice` 一致（backtrader 在 Broker 执行层取整/限幅，vectorbt 通过显式执行价矩阵实现，关闭其原生 slippage）。手续费按成交额比例计算，不设最低佣金、不另计印花税/过户费。
+- Data source: system config `/Users/fasiondog/.hikyuu/hikyuu.ini`, loaded uniformly through `hikyuu.interactive` (`load_hikyuu()`) with `sm.wait_data_ready()` waiting for preload completion (import 7.91s, preload wait 11.73s); all engines use the same preloaded daily data.
+- Engine size limits: none.
+- Benchmark group: Part 1: Per-stock backtest (hikyuu per-stock / vectorbt per-stock / backtrader), sizes N=1, 10.
+- Backtest range: `2015-01-05 ~ 2024-12-30` (~10 years, 2430 calendar bars). **Coverage is relaxed**: not every stock is required to cover the full window; each stock uses its own actual daily bars within the window (stocks listed mid-window have shorter history, stocks delisted mid-window are only valid before their delisting date); the actual bars per stock are 998 ~ 998.
+- Universe: stock types are limited to A-share/ChiNext/STAR Market/Beijing Stock Exchange, sorted by `(market, code)` and interleaved round-robin across markets; test sizes are nested prefixes of it: N=1 (998 bars), N=10 (16,404 bars).
+- Universe sample (N=1): `BJ920000` (full data in `results/results.json` and `.runtime/universe_*.json`).
+- Strategy and unified T+1 convention: buy when EMA(12) crosses above EMA(26), sell when it crosses below; signals are generated at the close of day T and **executed at the open of day T+1**; **all-in trading**: each buy uses all available cash, rounded down to the market's minimum trading unit (main board/ChiNext/BSE 100 shares, STAR Market (688/689) 200 shares), and the single buy quantity does not exceed `stock.maxTradeNumber` (1,000,000 shares, applied uniformly across engines), while sells close the entire position; when costs are enabled, the buy quantity is rounded down after pre-deducting commission from `available cash / (1 + commission rate)`; each stock has an independent account with initial capital 1,000,000. All engines execute under the same T+1 rule: hikyuu explicitly sets `buy_delay=True` / `sell_delay=True`, backtrader uses market orders executed at next-day open, and vectorbt shifts entry/exit signals by `shift(1)` to the next trading day; buying and selling on the same execution day is not allowed (vectorbt additionally masks same-execution-bar exits; hikyuu engines disable the limit-locked delay `can_trade_when_high_eq_low=True` and add no further price-limit delay rules).
+- Dividends and splits convention: hikyuu's `TradeManager` handles ex-rights/ex-dividend events (stock dividends/capitalization/ cash dividends) by default with no separate switch; all engines reproduce this convention (backtrader applies occurred events before matching in `next_open()`; vectorbt builds the equivalent price `G x raw price + D` per holding segment and adjusts the sell-bar commission rate) so that positions, cash, and final equity align.
+- vectorbt panel uses **positional alignment**: each column is the stock's own bar series (left-aligned, no calendar alignment), so signal generation and T+1 execution timing match hikyuu's per-stock series semantics (calendar alignment would leave NaN on suspended days, so an order on the day after a signal falling on a suspension would not fill, inconsistent with hikyuu/backtrader per-stock trading-day semantics; measured to cause fill count differences).
+- Commission and slippage convention (the zero / cost cost scenarios are tested separately for all scenarios): **zero (no cost)** commission 0, slippage 0; **cost** commission 0.03% of turnover on both sides, slippage 0.02% proportionally on both sides (buy fill price = planned open x (1 + 0.0002), sell fill price = planned open x (1 - 0.0002)). All engines use a linear proportional convention: hikyuu `TC_Fixed(commission=..., lowest_commission=0, stamptax=0, per_lot=0, others=0)` + `SP_FixedPercent(...)`; backtrader `setcommission(commission=...)` + `set_slippage_perc(..., slip_open=True, slip_limit=True, slip_match=True, slip_out=True)` (Broker execution layer then rounds/clamps to 0.01); vectorbt uses `fees=...` and explicitly computes the execution price matrix including slippage, 0.01 rounding, and high/low clamping inside the timed region (native `slippage` disabled); no minimum commission, no separate stamp duty/transfer fee.
+- All engines use EMA (recursive exponential moving average, which cannot use prefix sums/rolling windows like MA) with the same mathematical convention: seeded with the first close, recursively computed with `alpha = 2 / (n + 1)` (hikyuu `EMA` / backtrader custom `bt.Indicator` / vectorbt `pandas ewm(adjust=False)`), and crossovers are strictly above/below (previous bar `fast < slow` and current `fast > slow` buys, otherwise sells).
+- A-share rounding and trading units: order quantity is rounded to A-share 1 lot = 100 shares; minimum trading units follow actual market rules: main board/ChiNext/BSE 100 shares, STAR Market (688/689) 200 shares (hikyuu validates and rounds automatically via `Stock.min_trade_number`, backtrader computes all-in shares with the same value, vectorbt sets each stock's minimum trading unit via an isomorphic `size_granularity` panel); all engines round fill prices to the 0.01 CNY minimum tick; with costs, buy/sell prices are first derived from the slippage ratio (buy x (1 + slippage), sell x (1 - slippage)), then rounded to 0.01 and clamped to the day's `[low, high]` range, consistent with hikyuu's `fixupSlippagePrice` (backtrader rounds/clamps in the Broker execution layer, vectorbt via the explicit execution price matrix with native slippage disabled). Commission is proportional to turnover, with no minimum commission and no separate stamp duty/transfer fee.
 
-## 一、逐股回测（hikyuu 逐股 / vectorbt 逐股 / backtrader）
+## Part 1: Per-stock backtest (hikyuu per-stock / vectorbt per-stock / backtrader)
 
-测试规模：N = 1、10。全部输出场景合并为一张表横向对比；表中为各场景回测的中位耗时（s），`zero` 为无手续费/滑点，`cost` 为含手续费 0.03% + 滑点 0.02%；空白表示该引擎不参与对应场景/规模。
+Test sizes: N = 1, 10. All output scenarios are merged into a single side-by-side table; the table shows the median backtest time (s) per scenario, `zero` = no commission/slippage, `cost` = commission 0.03% + slippage 0.02%; a blank cell means the engine does not participate in that scenario/size.
 
-### 耗时对比
+### Elapsed time
 
-![逐股回测 zero 回测耗时对比](results/figures/overview_speed_per_stock.png)
+![Per-stock backtest zero elapsed time](results/figures/overview_speed_per_stock.png)
 
-> 图：逐股回测各输出场景中位耗时对比（zero 情景，对数轴）。
+> Figure: median elapsed time per output scenario (Per-stock backtest, zero cost, log scale).
 
-![逐股回测 cost 回测耗时对比](results/figures/overview_cost_speed_per_stock.png)
+![Per-stock backtest cost elapsed time](results/figures/overview_cost_speed_per_stock.png)
 
-> 图：逐股回测各输出场景中位耗时对比（cost 情景，对数轴）。
+> Figure: median elapsed time per output scenario (Per-stock backtest, cost, log scale).
 
-| 规模 N | 引擎 | 返回资产曲线 zero (s) | 返回资产曲线 cost (s) | 回测 + 期末绩效统计 zero (s) | 回测 + 期末绩效统计 cost (s) |
+| Size N | Engine | Curves zero (s) | Curves cost (s) | Perf zero (s) | Perf cost (s) |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | hikyuu（逐股票 System.run） | 0.00141 | 0.00086 | 0.00053 | 0.00041 |
-| 1 | vectorbt_loop（逐股票循环） | 0.00320 | 0.00402 | 0.0199 | 0.0203 |
-| 1 | backtrader | 0.0464 | 0.0481 | 0.0488 | 0.0475 |
-| 10 | hikyuu（逐股票 System.run） | 0.00994 | 0.0104 | 0.00450 | 0.00470 |
-| 10 | vectorbt_loop（逐股票循环） | 0.0274 | 0.0364 | 0.1930 | 0.2024 |
-| 10 | backtrader | 0.7573 | 0.7651 | 0.7856 | 0.7871 |
+| 1 | hikyuu (per-stock System.run) | 0.00090 | 0.00135 | 0.00049 | 0.00044 |
+| 1 | vectorbt_loop (per-stock loop) | 0.00321 | 0.00404 | 0.0196 | 0.0209 |
+| 1 | backtrader | 0.0455 | 0.0472 | 0.0491 | 0.0484 |
+| 10 | hikyuu (per-stock System.run) | 0.0104 | 0.0116 | 0.00471 | 0.00536 |
+| 10 | vectorbt_loop (per-stock loop) | 0.0276 | 0.0362 | 0.1930 | 0.1998 |
+| 10 | backtrader | 0.7578 | 0.7770 | 0.7954 | 0.7917 |
 
-### 吞吐量对比
+### Throughput
 
-吞吐量 = 回测区间内总 K 线根数 ÷ 中位耗时，单位为万根/秒；同一规模下与耗时互为倒数。
+Throughput = total bars in the backtest range / median elapsed time, in units of 10k bars/s; within one size it is the reciprocal of elapsed time.
 
-![逐股回测 zero 回测吞吐量对比](results/figures/overview_throughput_per_stock.png)
+![Per-stock backtest zero throughput](results/figures/overview_throughput_per_stock.png)
 
-> 图：逐股回测各输出场景吞吐量对比（zero 情景，对数轴）。
+> Figure: throughput per output scenario (Per-stock backtest, zero cost, log scale).
 
-![逐股回测 cost 回测吞吐量对比](results/figures/overview_cost_throughput_per_stock.png)
+![Per-stock backtest cost throughput](results/figures/overview_cost_throughput_per_stock.png)
 
-> 图：逐股回测各输出场景吞吐量对比（cost 情景，对数轴）。
+> Figure: throughput per output scenario (Per-stock backtest, cost, log scale).
 
-| 规模 N | 引擎 | 返回资产曲线 zero (万根/秒) | 返回资产曲线 cost (万根/秒) | 回测 + 期末绩效统计 zero (万根/秒) | 回测 + 期末绩效统计 cost (万根/秒) |
+| Size N | Engine | Curves zero (10k bars/s) | Curves cost (10k bars/s) | Perf zero (10k bars/s) | Perf cost (10k bars/s) |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | hikyuu（逐股票 System.run） | 70.6 | 115.7 | 189.1 | 241.0 |
-| 1 | vectorbt_loop（逐股票循环） | 31.2 | 24.8 | 5.0 | 4.9 |
+| 1 | hikyuu (per-stock System.run) | 111.2 | 73.8 | 205.6 | 226.1 |
+| 1 | vectorbt_loop (per-stock loop) | 31.1 | 24.7 | 5.1 | 4.8 |
 | 1 | backtrader | 2.2 | 2.1 | 2.0 | 2.1 |
-| 10 | hikyuu（逐股票 System.run） | 165.0 | 157.1 | 364.8 | 349.1 |
-| 10 | vectorbt_loop（逐股票循环） | 59.9 | 45.0 | 8.5 | 8.1 |
+| 10 | hikyuu (per-stock System.run) | 157.4 | 141.3 | 348.5 | 305.8 |
+| 10 | vectorbt_loop (per-stock loop) | 59.4 | 45.3 | 8.5 | 8.2 |
 | 10 | backtrader | 2.2 | 2.1 | 2.1 | 2.1 |
 
-### 一致性校验
+### Consistency check
 
-- N=1：成交笔数完全一致，已平仓回合完全一致，期末权益最大相对差异（相对 hikyuu（逐股票 System.run）） 0.0000%。
-- N=10：成交笔数完全一致，已平仓回合完全一致，期末权益最大相对差异（相对 hikyuu（逐股票 System.run）） 0.0000%。
+- N=1: fills identical, closed round trips identical, max relative difference in final equity (vs hikyuu (per-stock System.run)) 0.0000%.
+- N=10: fills identical, closed round trips identical, max relative difference in final equity (vs hikyuu (per-stock System.run)) 0.0000%.
 
-### 内存占用（zero 情景）
+### Memory usage (zero cost)
 
-在独立子进程中测量：数据准备/转换完成并预热后记录基线 RSS，回测执行期间以 1 ms 间隔采样当前进程 RSS 得到峰值；各引擎内存表示不同且测量子进程继承预加载状态，**总 RSS 不可直接横向比较**，主要参考回测增量（峰值 − 基线）。
+Measured in a separate child process: baseline RSS is recorded after data preparation/conversion and warmup, then the process RSS is sampled every 1 ms during the backtest to obtain the peak; engines use different memory representations and the measuring child inherits the preload state, so **total RSS is not directly comparable across engines**; refer mainly to the backtest delta (peak - baseline).
 
-![逐股回测内存增量对比](results/figures/overview_memory_delta_per_stock.png)
+![Per-stock backtest memory delta](results/figures/overview_memory_delta_per_stock.png)
 
-> 图：逐股回测各输出场景回测阶段峰值相对基线的内存增量（MB，对数轴）。
+> Figure: backtest-phase peak RSS delta versus baseline per output scenario (Per-stock backtest, MB, log scale).
 
-| 规模 N | 引擎 | 返回资产曲线 峰值 RSS (MB) | 返回资产曲线 增量 (MB) | 回测 + 期末绩效统计 峰值 RSS (MB) | 回测 + 期末绩效统计 增量 (MB) |
+| Size N | Engine | Curves peak RSS (MB) | Curves delta (MB) | Perf peak RSS (MB) | Perf delta (MB) |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | hikyuu（逐股票 System.run） | 258.4 | 0.03 | 257.8 | 0.03 |
-| 1 | vectorbt_loop（逐股票循环） | 577.2 | 0.03 | 612.3 | 14.11 |
-| 1 | backtrader | 297.9 | 2.19 | 285.9 | 0.92 |
-| 10 | hikyuu（逐股票 System.run） | 275.4 | 15.41 | 259.2 | 0.36 |
-| 10 | vectorbt_loop（逐股票循环） | 586.0 | 0.06 | 599.4 | 21.27 |
-| 10 | backtrader | 309.1 | 11.12 | 297.6 | 10.11 |
+| 1 | hikyuu (per-stock System.run) | 257.8 | 0.16 | 258.0 | 0.03 |
+| 1 | vectorbt_loop (per-stock loop) | 570.7 | 0.03 | 587.7 | 12.91 |
+| 1 | backtrader | 296.2 | 0.62 | 287.7 | 1.23 |
+| 10 | hikyuu (per-stock System.run) | 269.0 | 3.38 | 267.0 | 7.02 |
+| 10 | vectorbt_loop (per-stock loop) | 570.8 | 0.06 | 596.5 | 22.16 |
+| 10 | backtrader | 304.0 | 9.33 | 308.5 | 9.12 |
 
-## 复现方式
+## Reproduction
 
 ```bash
-python3 -m pip install backtrader vectorbt   # 若尚未安装
+python3 -m pip install backtrader vectorbt   # if not installed yet
 python3 benchmark/ema_backtest/run_benchmark.py --per-stock-sizes 1,10 --batch-sizes 1000,3000,6000 --repeats 3 --output-scenarios curve,performance
-# 可用 --output-scenarios curve,performance 与 --cost-scenarios zero,cost 控制场景
-# 默认按规模累积合并已有 results.json（可用 --reset-results 丢弃旧结果）
-# 逐股与批量/并行分别生成报告：REPORT_per_stock.md / REPORT_batch.md
+# Use --output-scenarios curve,performance and --cost-scenarios zero,cost to control scenarios
+# By default results accumulate and merge into the existing results.json (use --reset-results to discard old results)
+# Separate reports are generated for per-stock and batch/parallel: REPORT_per_stock.md / REPORT_batch.md
 ```
 
-- 输出：`benchmark/ema_backtest/results/results.json`（完整数据）与报告 `REPORT_per_stock.md`、`REPORT_batch.md`。
-- 数据：直接使用系统配置 `~/.hikyuu/hikyuu.ini` 下的 `hikyuu.interactive`，并等待 `sm.wait_data_ready()` 预加载完成后开始测量；脚本不再生成隔离配置或单独加载本地数据。
+- Output: `benchmark/ema_backtest/results/results.json` (full data) and reports `REPORT_per_stock.md`, `REPORT_batch.md`.
+- Data: uses the system config `~/.hikyuu/hikyuu.ini` via `hikyuu.interactive` directly, and waits for `sm.wait_data_ready()` preload completion before measuring; the script no longer generates isolated configs or loads local data separately.

@@ -32,12 +32,12 @@ OUTPUT_SCENARIOS = (
     "performance",
 )
 SCENARIO_TITLES = {
-    "curve": "场景：返回资产曲线",
-    "performance": "场景：回测 + 期末绩效统计",
+    "curve": "Scenario: return asset curves",
+    "performance": "Scenario: backtest + final performance",
 }
 SCENARIO_SHORT_TITLES = {
-    "curve": "返回资产曲线",
-    "performance": "回测 + 期末绩效统计",
+    "curve": "Curves",
+    "performance": "Perf",
 }
 
 # The benchmark is split into two independent parts, each with its own engine group and sizes:
@@ -49,18 +49,18 @@ SCENARIO_SHORT_TITLES = {
 BENCHMARK_PARTS = (
     {
         "key": "per_stock",
-        "title": "一、逐股回测（hikyuu 逐股 / vectorbt 逐股 / backtrader）",
+        "title": "Part 1: Per-stock backtest (hikyuu per-stock / vectorbt per-stock / backtrader)",
         "engines": ("hikyuu", "vectorbt_loop", "backtrader"),
     },
     {
         "key": "batch",
-        "title": "二、批量/并行回测（hikyuu_parallel / hikyuu_multi / vectorbt 面板）",
+        "title": "Part 2: Batch/parallel backtest (hikyuu_parallel / hikyuu_multi / vectorbt panel)",
         "engines": ("hikyuu_parallel", "hikyuu_multi", "vectorbt"),
     },
 )
 PART_CHART_TITLES = {
-    "per_stock": "逐股回测",
-    "batch": "批量/并行回测",
+    "per_stock": "Per-stock backtest",
+    "batch": "Batch/parallel backtest",
 }
 REPORT_FILES = {
     "per_stock": "REPORT_per_stock.md",
@@ -87,20 +87,20 @@ def _scenario_engines(scenario):
 
 
 ENGINE_LABELS = {
-    "hikyuu": "hikyuu（逐股票 System.run）",
-    "hikyuu_multi": "hikyuu_multi（analysis_sys_list_multi）",
-    "hikyuu_parallel": "hikyuu_parallel（批量并行）",
+    "hikyuu": "hikyuu (per-stock System.run)",
+    "hikyuu_multi": "hikyuu_multi (analysis_sys_list_multi)",
+    "hikyuu_parallel": "hikyuu_parallel (batch parallel)",
     "backtrader": "backtrader",
-    "vectorbt": "vectorbt（整面板向量化）",
-    "vectorbt_loop": "vectorbt_loop（逐股票循环）",
+    "vectorbt": "vectorbt (panel vectorized)",
+    "vectorbt_loop": "vectorbt_loop (per-stock loop)",
 }
 CHART_LABELS = {
     "hikyuu": "hikyuu",
     "hikyuu_multi": "hikyuu_multi",
     "hikyuu_parallel": "hikyuu_parallel",
     "backtrader": "backtrader",
-    "vectorbt": "vectorbt (面板)",
-    "vectorbt_loop": "vectorbt_loop (逐股)",
+    "vectorbt": "vectorbt (panel)",
+    "vectorbt_loop": "vectorbt_loop (per-stock)",
 }
 CHART_COLORS = {
     "hikyuu": "#d62728",
@@ -463,7 +463,7 @@ def _render_part(results, part, sizes):
     part_engines = list(part["engines"])
     if not scenarios or not sizes:
         return []
-    sizes_text = "、".join(str(n) for n in sizes)
+    sizes_text = ", ".join(str(n) for n in sizes)
     key = part["key"]
     chart_title = PART_CHART_TITLES.get(key, key)
     has_memory = any(
@@ -478,26 +478,26 @@ def _render_part(results, part, sizes):
     lines = [
         f"## {part['title']}",
         "",
-        f"测试规模：N = {sizes_text}。全部输出场景合并为一张表横向对比；"
-        "表中为各场景回测的中位耗时（s），"
-        f"`zero` 为无手续费/滑点，`cost` 为含手续费 {commission:.2%} + 滑点 {slippage:.2%}；"
-        "空白表示该引擎不参与对应场景/规模。",
+        f"Test sizes: N = {sizes_text}. All output scenarios are merged into a single side-by-side table; "
+        "the table shows the median backtest time (s) per scenario, "
+        f"`zero` = no commission/slippage, `cost` = commission {commission:.2%} + slippage {slippage:.2%}; "
+        "a blank cell means the engine does not participate in that scenario/size.",
         "",
-        "### 耗时对比",
+        "### Elapsed time",
         "",
-        f"![{chart_title} zero 回测耗时对比](results/figures/overview_speed_{key}.png)",
+        f"![{chart_title} zero elapsed time](results/figures/overview_speed_{key}.png)",
         "",
-        f"> 图：{chart_title}各输出场景中位耗时对比（zero 情景，对数轴）。",
+        f"> Figure: median elapsed time per output scenario ({chart_title}, zero cost, log scale).",
     ]
     if has_cost:
         lines += [
             "",
-            f"![{chart_title} cost 回测耗时对比](results/figures/overview_cost_speed_{key}.png)",
+            f"![{chart_title} cost elapsed time](results/figures/overview_cost_speed_{key}.png)",
             "",
-            f"> 图：{chart_title}各输出场景中位耗时对比（cost 情景，对数轴）。",
+            f"> Figure: median elapsed time per output scenario ({chart_title}, cost, log scale).",
         ]
     lines.append("")
-    header = ["规模 N", "引擎"]
+    header = ["Size N", "Engine"]
     for sc in scenarios:
         title = SCENARIO_SHORT_TITLES[sc]
         header.extend([f"{title} zero (s)", f"{title} cost (s)"])
@@ -521,26 +521,29 @@ def _render_part(results, part, sizes):
 
     lines += [
         "",
-        "### 吞吐量对比",
+        "### Throughput",
         "",
-        "吞吐量 = 回测区间内总 K 线根数 ÷ 中位耗时，单位为万根/秒；同一规模下与耗时互为倒数。",
+        "Throughput = total bars in the backtest range / median elapsed time, in units of 10k bars/s; "
+        "within one size it is the reciprocal of elapsed time.",
         "",
-        f"![{chart_title} zero 回测吞吐量对比](results/figures/overview_throughput_{key}.png)",
+        f"![{chart_title} zero throughput](results/figures/overview_throughput_{key}.png)",
         "",
-        f"> 图：{chart_title}各输出场景吞吐量对比（zero 情景，对数轴）。",
+        f"> Figure: throughput per output scenario ({chart_title}, zero cost, log scale).",
     ]
     if has_cost:
         lines += [
             "",
-            f"![{chart_title} cost 回测吞吐量对比](results/figures/overview_cost_throughput_{key}.png)",
+            f"![{chart_title} cost throughput](results/figures/overview_cost_throughput_{key}.png)",
             "",
-            f"> 图：{chart_title}各输出场景吞吐量对比（cost 情景，对数轴）。",
+            f"> Figure: throughput per output scenario ({chart_title}, cost, log scale).",
         ]
     lines.append("")
-    header = ["规模 N", "引擎"]
+    header = ["Size N", "Engine"]
     for sc in scenarios:
         title = SCENARIO_SHORT_TITLES[sc]
-        header.extend([f"{title} zero (万根/秒)", f"{title} cost (万根/秒)"])
+        header.extend(
+            [f"{title} zero (10k bars/s)", f"{title} cost (10k bars/s)"]
+        )
     lines.append("| " + " | ".join(header) + " |")
     lines.append("| ---: | --- |" + " ---: |" * (len(header) - 2))
     for n in sizes:
@@ -563,7 +566,7 @@ def _render_part(results, part, sizes):
                 )
             lines.append("| " + " | ".join(row) + " |")
 
-    lines += ["", "### 一致性校验", ""]
+    lines += ["", "### Consistency check", ""]
     for n in sizes:
         sn = str(n)
         fills_values, rts, eqs = set(), set(), []
@@ -590,30 +593,32 @@ def _render_part(results, part, sizes):
             else 0.0
         )
         lines.append(
-            f"- N={n}：成交笔数{'完全一致' if len(fills_values) <= 1 else '存在差异'}"
-            f"，已平仓回合{'完全一致' if len(rts) <= 1 else '存在差异'}"
-            f"，期末权益最大相对差异（相对 {ENGINE_LABELS.get(base_label, base_label)}）"
-            f" {max_rel:.4%}。"
+            f"- N={n}: fills {'identical' if len(fills_values) <= 1 else 'differ'}"
+            f", closed round trips {'identical' if len(rts) <= 1 else 'differ'}"
+            f", max relative difference in final equity (vs {ENGINE_LABELS.get(base_label, base_label)})"
+            f" {max_rel:.4%}."
         )
 
     if has_memory:
         lines += [
             "",
-            "### 内存占用（zero 情景）",
+            "### Memory usage (zero cost)",
             "",
-            "在独立子进程中测量：数据准备/转换完成并预热后记录基线 RSS，"
-            "回测执行期间以 1 ms 间隔采样当前进程 RSS 得到峰值；各引擎内存表示不同且测量子进程"
-            "继承预加载状态，**总 RSS 不可直接横向比较**，主要参考回测增量（峰值 − 基线）。",
+            "Measured in a separate child process: baseline RSS is recorded after data preparation/conversion "
+            "and warmup, then the process RSS is sampled every 1 ms during the backtest to obtain the peak; "
+            "engines use different memory representations and the measuring child inherits the preload state, "
+            "so **total RSS is not directly comparable across engines**; refer mainly to the backtest delta "
+            "(peak - baseline).",
             "",
-            f"![{chart_title}内存增量对比](results/figures/overview_memory_delta_{key}.png)",
+            f"![{chart_title} memory delta](results/figures/overview_memory_delta_{key}.png)",
             "",
-            f"> 图：{chart_title}各输出场景回测阶段峰值相对基线的内存增量（MB，对数轴）。",
+            f"> Figure: backtest-phase peak RSS delta versus baseline per output scenario ({chart_title}, MB, log scale).",
             "",
         ]
-        mem_header = ["规模 N", "引擎"]
+        mem_header = ["Size N", "Engine"]
         for sc in scenarios:
             title = SCENARIO_SHORT_TITLES[sc]
-            mem_header.extend([f"{title} 峰值 RSS (MB)", f"{title} 增量 (MB)"])
+            mem_header.extend([f"{title} peak RSS (MB)", f"{title} delta (MB)"])
         lines.append("| " + " | ".join(mem_header) + " |")
         lines.append("| ---: | --- |" + " ---: |" * (len(mem_header) - 2))
         for n in sizes:
@@ -642,139 +647,152 @@ def _render_report_header(results, part=None, sizes=None):
     hikyuu_version = env.get("hikyuu", "unknown")
     limits = cfg.get("engine_size_limits") or {}
     limits_text = (
-        "、".join(f"{ENGINE_LABELS.get(e, e)} 仅测试 N≤{n}" for e, n in limits.items())
+        ", ".join(f"{ENGINE_LABELS.get(e, e)} tested for N<={n}" for e, n in limits.items())
         if limits
-        else "无"
+        else "none"
     )
     if part is not None:
         part_title = PART_CHART_TITLES.get(part["key"], part["key"])
-        report_title = f"# Hikyuu / VectorBT / Backtrader 回测性能对比报告 — {part_title}"
+        report_title = (
+            f"# Hikyuu / VectorBT / Backtrader Backtest Performance Comparison Report — {part_title}"
+        )
         intro = (
-            f"本报告对应：{part['title']}，"
-            f"测试规模 N = {', '.join(str(n) for n in sizes)}。"
-            "全部输出场景（返回资产曲线 / 回测+期末绩效统计）"
-            "合并为一张横向对比表；分红送转统一采用 hikyuu 默认处理口径。"
+            f"This report covers: {part['title']}, "
+            f"test sizes N = {', '.join(str(n) for n in sizes)}. "
+            "All output scenarios (return asset curves / backtest + final performance) "
+            "are merged into a single side-by-side comparison table; "
+            "dividends and splits follow hikyuu's default handling convention in all engines."
         )
         grouping_line = (
-            f"- 测试分组：{part['title']}，规模 N="
-            f"{', '.join(str(n) for n in sizes)}。"
+            f"- Benchmark group: {part['title']}, sizes N="
+            f"{', '.join(str(n) for n in sizes)}."
         )
     else:
-        parts_text = "；".join(
+        parts_text = ", ".join(
             f"{PART_CHART_TITLES[p['key']]} N="
             f"{', '.join(str(n) for n in cfg.get(f'{p['key']}_sizes', []))}"
             for p in BENCHMARK_PARTS
         )
-        report_title = "# Hikyuu / VectorBT / Backtrader 回测性能对比报告"
+        report_title = "# Hikyuu / VectorBT / Backtrader Backtest Performance Comparison Report"
         intro = (
-            "本报告分为两部分：" + parts_text + "。"
-            "每部分内部将全部输出场景（返回资产曲线 / 回测+期末绩效统计）"
-            "合并为一张横向对比表；分红送转统一采用 hikyuu 默认处理口径。"
+            "This report consists of two parts: " + parts_text + ". "
+            "Within each part, all output scenarios (return asset curves / backtest + final performance) "
+            "are merged into a single side-by-side comparison table; "
+            "dividends and splits follow hikyuu's default handling convention in all engines."
         )
         grouping_line = (
-            "- 测试分组："
-            + "；".join(
-                f"{p['title']}，规模 N="
+            "- Benchmark groups: "
+            + "; ".join(
+                f"{p['title']}, sizes N="
                 + ", ".join(str(n) for n in cfg.get(f"{p['key']}_sizes", []))
                 for p in BENCHMARK_PARTS
             )
-            + "。"
+            + "."
         )
 
     return [
         report_title,
         "",
-        f"> 生成时间：{results['generated_at']}　|　自动生成脚本：`benchmark/ema_backtest/run_benchmark.py`",
+        f"> Generated at: {results['generated_at']} | Generator script: `benchmark/ema_backtest/run_benchmark.py`",
         "",
         intro,
         "",
-        "## 测试环境",
+        "## Environment",
         "",
-        "| 项目 | 值 |",
+        "| Item | Value |",
         "| --- | --- |",
-        f"| 操作系统 | {env['platform']} |",
-        f"| CPU | {env['cpu']}（{env['cpu_count']} 线程） |",
-        f"| 内存 | {env['memory_gb']} GB |",
+        f"| OS | {env['platform']} |",
+        f"| CPU | {env['cpu']} ({env['cpu_count']} threads) |",
+        f"| Memory | {env['memory_gb']} GB |",
         f"| Python | {env['python']} |",
         f"| hikyuu | {hikyuu_version} |",
         f"| vectorbt | {env['vectorbt']} |",
         f"| backtrader | {env['backtrader']} |",
         f"| numpy / pandas | {env['numpy']} / {env['pandas']} |",
         "",
-        "## 数据集与统一口径",
+        "## Dataset and unified conventions",
         "",
-        f"- 数据源：系统配置 `{cfg['hikyuu_config']}`，统一通过 `hikyuu.interactive` "
-        f"（`load_hikyuu()`）加载，并调用 `sm.wait_data_ready()` 等待预加载完成"
-        f"（导入 {cfg['preload_import_sec']:.2f}s，预加载等待 {cfg['preload_wait_sec']:.2f}s）；"
-        "各引擎统一使用同一份系统预加载的日线数据。",
-        f"- 引擎规模限制：{limits_text}。",
+        f"- Data source: system config `{cfg['hikyuu_config']}`, loaded uniformly through `hikyuu.interactive` "
+        f"(`load_hikyuu()`) with `sm.wait_data_ready()` waiting for preload completion "
+        f"(import {cfg['preload_import_sec']:.2f}s, preload wait {cfg['preload_wait_sec']:.2f}s); "
+        "all engines use the same preloaded daily data.",
+        f"- Engine size limits: {limits_text}.",
         grouping_line,
-        f"- 回测区间：`{ds['first_date']} ~ {ds['last_date']}`（约 10 年，日历 "
-        f"{ds['calendar_bars']} 根）。**覆盖口径放宽**：不要求所有股票完整覆盖窗口，"
-        "每只股票使用其自身在窗口内的实际日线（窗口内上市的股票历史较短，"
-        f"窗口内退市的股票仅在其退市日前有效）；实际每只股票日线数 "
-        f"{ds['bars_min']} ~ {ds['bars_max']} 根。",
-        "- 股票池：股票类型限定为 A 股/创业板/科创板/北交所，按 `(market, code)` 排序后"
-        "在各市场间轮询交错排列；测试规模为其嵌套前缀："
-        + "、".join(
-            f"N={n}（{_fmt_int(ds['sizes'][str(n)]['total_bars'])} 根）" for n in sizes
+        f"- Backtest range: `{ds['first_date']} ~ {ds['last_date']}` (~10 years, "
+        f"{ds['calendar_bars']} calendar bars). **Coverage is relaxed**: not every stock is required to cover the full window; "
+        "each stock uses its own actual daily bars within the window (stocks listed mid-window have shorter history, "
+        f"stocks delisted mid-window are only valid before their delisting date); the actual bars per stock are "
+        f"{ds['bars_min']} ~ {ds['bars_max']}.",
+        "- Universe: stock types are limited to A-share/ChiNext/STAR Market/Beijing Stock Exchange, sorted by "
+        "`(market, code)` and interleaved round-robin across markets; test sizes are nested prefixes of it: "
+        + ", ".join(
+            f"N={n} ({_fmt_int(ds['sizes'][str(n)]['total_bars'])} bars)" for n in sizes
         )
-        + "。",
-        f"- 股票池样例（N={sizes[0]}）：`{', '.join(ds['sizes'][str(sizes[0])].get('sample_codes', []))}`"
-        "（完整数据见 `results/results.json` 与 `.runtime/universe_*.json`）。",
-        f"- 策略与统一 T+1 口径：EMA({cfg['fast']}) 上穿 EMA({cfg['slow']}) 买入，下穿卖出；"
-        "T 日收盘产生信号，**T+1 交易日开盘价成交**；"
-        "**全仓（all-in）交易**：每次买入使用账户全部可用现金，按板块最小交易单位"
-        f"（主板/创业板/北交所 {C.LOT_SIZE} 股、科创板（688/689）200 股）向下取整，"
-        "且单笔买入数量不超过 `stock.maxTradeNumber`（100 万股，各引擎统一应用），卖出全部持仓；"
-        "含成本时买入数量按 `可用现金 ÷ (1 + 手续费率)` 预扣手续费后取整；"
-        f"每只股票独立账户，初始资金 {_fmt_int(cfg['init_cash'])} 元。"
-        "所有引擎统一按 T+1 规则执行：hikyuu 显式设置 `buy_delay=True` / `sell_delay=True`，"
-        "backtrader 使用下一交易日开盘成交的市价单，vectorbt 将入场/出场信号 `shift(1)` 到下一交易日；"
-        "同一执行日不允许买入当日卖出（vectorbt 额外屏蔽同执行 bar 退出；hikyuu 系引擎"
-        "关闭一字板延迟 `can_trade_when_high_eq_low=True`，不再叠加额外涨跌停延迟规则）。",
-        "- 分红送转口径：hikyuu `TradeManager` 默认处理除权除息事件（送股/转增/派息），"
-        "无单独开关；各引擎统一按该口径复现（backtrader 在 `next_open()` 撮合前应用已发生事件，"
-        "vectorbt 按持仓段构造等效价 `G × 原始价 + D` 并折算卖出 bar 手续费率），"
-        "使持仓、现金与期末权益口径一致。",
+        + ".",
+        f"- Universe sample (N={sizes[0]}): `{', '.join(ds['sizes'][str(sizes[0])].get('sample_codes', []))}`"
+        " (full data in `results/results.json` and `.runtime/universe_*.json`).",
+        f"- Strategy and unified T+1 convention: buy when EMA({cfg['fast']}) crosses above EMA({cfg['slow']}), "
+        "sell when it crosses below; signals are generated at the close of day T and **executed at the open of day T+1**; "
+        "**all-in trading**: each buy uses all available cash, rounded down to the market's minimum trading unit "
+        f"(main board/ChiNext/BSE {C.LOT_SIZE} shares, STAR Market (688/689) 200 shares), "
+        "and the single buy quantity does not exceed `stock.maxTradeNumber` (1,000,000 shares, applied uniformly across engines), "
+        "while sells close the entire position; when costs are enabled, the buy quantity is rounded down after pre-deducting "
+        "commission from `available cash / (1 + commission rate)`; each stock has an independent account with "
+        f"initial capital {_fmt_int(cfg['init_cash'])}. "
+        "All engines execute under the same T+1 rule: hikyuu explicitly sets `buy_delay=True` / `sell_delay=True`, "
+        "backtrader uses market orders executed at next-day open, and vectorbt shifts entry/exit signals by `shift(1)` "
+        "to the next trading day; buying and selling on the same execution day is not allowed (vectorbt additionally "
+        "masks same-execution-bar exits; hikyuu engines disable the limit-locked delay `can_trade_when_high_eq_low=True` "
+        "and add no further price-limit delay rules).",
+        "- Dividends and splits convention: hikyuu's `TradeManager` handles ex-rights/ex-dividend events (stock dividends/"
+        "capitalization/ cash dividends) by default with no separate switch; all engines reproduce this convention "
+        "(backtrader applies occurred events before matching in `next_open()`; vectorbt builds the equivalent price "
+        "`G x raw price + D` per holding segment and adjusts the sell-bar commission rate) so that positions, cash, "
+        "and final equity align.",
         *(
             [
-                "- 资产曲线输出口径：`hikyuu_parallel` 使用 `parallel_run_sys_np` 直接返回每账户每日总资产曲线的 "
-                "结构化 `numpy.ndarray`（字段 `datetime`、`total_assets`），不构造逐条 `FundsRecord` Python 对象；"
-                "`vectorbt` 使用 `pf.value(group_by=False)` 返回数值矩阵。"
+                "- Asset curve output convention: `hikyuu_parallel` uses `parallel_run_sys_np` to directly return "
+                "a structured `numpy.ndarray` of each account's daily total assets curve (fields `datetime`, "
+                "`total_assets`), without constructing per-record `FundsRecord` Python objects; "
+                "`vectorbt` uses `pf.value(group_by=False)` to return a numeric matrix."
             ]
             if part is not None and part["key"] == "batch"
             else []
         ),
-        "- vectorbt 面板采用**位置对齐**：每列为个股自身的 bar 序列（左对齐，不做日历对齐），"
-        "使信号产生与 T+1 执行的时序和 hikyuu 个股序列语义完全一致"
-        "（若按日历对齐，停牌日为 NaN，信号后一天恰逢停牌时订单将不成交，"
-        "与 hikyuu/backtrader 按个股交易日序列执行的语义不一致，已实测会造成成交数差异）。",
-        f"- 手续费与滑点口径（zero / cost 两个成本情景在所有场景下分别测试）：**zero（无成本）** 手续费 0、滑点 0；"
-        f"**cost（含成本）** 手续费双边按成交额 {cfg['commission_rate']:.2%}，"
-        f"滑点双边按比例 {cfg['slippage_rate']:.2%}"
-        f"（买入成交价 = 计划开盘价 × (1 + {cfg['slippage_rate']})，"
-        f"卖出成交价 = 计划开盘价 × (1 - {cfg['slippage_rate']})）。"
-        "各引擎统一使用线性比例口径："
-        "hikyuu 系 `TC_Fixed(commission=…, lowest_commission=0, stamptax=0, per_lot=0, others=0)` + "
-        "`SP_FixedPercent(…)`；backtrader `setcommission(commission=…)` + "
-        "`set_slippage_perc(…, slip_open=True, slip_limit=True, slip_match=True, slip_out=True)`"
-        "（Broker 执行层再按 0.01 取整/限幅）；"
-        "vectorbt 使用 `fees=…`，并在计时内显式计算含滑点、0.01 取整与高低价限幅的执行价矩阵"
-        "（关闭其原生 `slippage`）；不设最低佣金，不另计印花税/过户费。",
-        "- 统一使用 EMA（递归指数移动平均，无法像 MA 那样用前缀和/滚动窗口取巧），"
-        "各引擎采用同一数学口径：以首根收盘价播种、`alpha = 2 / (n + 1)` 递归递推"
-        "（hikyuu `EMA` / backtrader 自定义 `bt.Indicator` / vectorbt 侧 `pandas ewm(adjust=False)`），"
-        "交叉判定统一为严格上穿/下穿（前一根 `fast < slow` 且当前 `fast > slow` 买入，反之卖出）。",
-        f"- A 股取整与交易单位：下单数量按 A 股 1 手 = {C.LOT_SIZE} 股取整；最小交易单位按板块真实规则，"
-        f"主板/创业板/北交所 {C.LOT_SIZE} 股、科创板（688/689）200 股"
-        "（hikyuu 由 `Stock.min_trade_number` 自动校验并取整，backtrader 以同一数值计算全仓股数，"
-        "vectorbt 通过同形 `size_granularity` 面板设置每股最小交易单位）；"
-        "所有引擎统一将成交价四舍五入到 0.01 元最小价位；"
-        "含成本时先按滑点比例得到买卖价（买入 ×(1+滑点)、卖出 ×(1-滑点)），再取整到 0.01 元，"
-        "并将价格限制在当日 `[low, high]` 区间内，与 hikyuu `fixupSlippagePrice` 一致"
-        "（backtrader 在 Broker 执行层取整/限幅，vectorbt 通过显式执行价矩阵实现，关闭其原生 slippage）。"
-        "手续费按成交额比例计算，不设最低佣金、不另计印花税/过户费。",
+        "- vectorbt panel uses **positional alignment**: each column is the stock's own bar series (left-aligned, "
+        "no calendar alignment), so signal generation and T+1 execution timing match hikyuu's per-stock series semantics "
+        "(calendar alignment would leave NaN on suspended days, so an order on the day after a signal falling on a "
+        "suspension would not fill, inconsistent with hikyuu/backtrader per-stock trading-day semantics; measured to "
+        "cause fill count differences).",
+        f"- Commission and slippage convention (the zero / cost cost scenarios are tested separately for all scenarios): "
+        "**zero (no cost)** commission 0, slippage 0; "
+        f"**cost** commission {cfg['commission_rate']:.2%} of turnover on both sides, "
+        f"slippage {cfg['slippage_rate']:.2%} proportionally on both sides "
+        f"(buy fill price = planned open x (1 + {cfg['slippage_rate']}), "
+        f"sell fill price = planned open x (1 - {cfg['slippage_rate']})). "
+        "All engines use a linear proportional convention: "
+        "hikyuu `TC_Fixed(commission=..., lowest_commission=0, stamptax=0, per_lot=0, others=0)` + "
+        "`SP_FixedPercent(...)`; backtrader `setcommission(commission=...)` + "
+        "`set_slippage_perc(..., slip_open=True, slip_limit=True, slip_match=True, slip_out=True)` "
+        "(Broker execution layer then rounds/clamps to 0.01); "
+        "vectorbt uses `fees=...` and explicitly computes the execution price matrix including slippage, 0.01 rounding, "
+        "and high/low clamping inside the timed region (native `slippage` disabled); no minimum commission, "
+        "no separate stamp duty/transfer fee.",
+        "- All engines use EMA (recursive exponential moving average, which cannot use prefix sums/rolling windows like MA) "
+        "with the same mathematical convention: seeded with the first close, recursively computed with `alpha = 2 / (n + 1)` "
+        "(hikyuu `EMA` / backtrader custom `bt.Indicator` / vectorbt `pandas ewm(adjust=False)`), "
+        "and crossovers are strictly above/below (previous bar `fast < slow` and current `fast > slow` buys, otherwise sells).",
+        f"- A-share rounding and trading units: order quantity is rounded to A-share 1 lot = {C.LOT_SIZE} shares; "
+        "minimum trading units follow actual market rules: "
+        f"main board/ChiNext/BSE {C.LOT_SIZE} shares, STAR Market (688/689) 200 shares "
+        "(hikyuu validates and rounds automatically via `Stock.min_trade_number`, backtrader computes all-in shares "
+        "with the same value, vectorbt sets each stock's minimum trading unit via an isomorphic `size_granularity` panel); "
+        "all engines round fill prices to the 0.01 CNY minimum tick; "
+        "with costs, buy/sell prices are first derived from the slippage ratio (buy x (1 + slippage), sell x (1 - slippage)), "
+        "then rounded to 0.01 and clamped to the day's `[low, high]` range, consistent with hikyuu's `fixupSlippagePrice` "
+        "(backtrader rounds/clamps in the Broker execution layer, vectorbt via the explicit execution price matrix with "
+        "native slippage disabled). Commission is proportional to turnover, with no minimum commission and no separate "
+        "stamp duty/transfer fee.",
         "",
     ]
 
@@ -789,22 +807,23 @@ def _render_report_footer(results):
         sc for sc in OUTPUT_SCENARIOS if sc in results["scenarios"]
     )
     return [
-        "## 复现方式",
+        "## Reproduction",
         "",
         "```bash",
-        "python3 -m pip install backtrader vectorbt   # 若尚未安装",
+        "python3 -m pip install backtrader vectorbt   # if not installed yet",
         f"python3 benchmark/ema_backtest/run_benchmark.py --per-stock-sizes {per_stock_sizes} "
         f"--batch-sizes {batch_sizes} --repeats {cfg['repeats']} "
         f"--output-scenarios {scenarios_text}{limit_flags}",
-        "# 可用 --output-scenarios curve,performance 与 --cost-scenarios zero,cost 控制场景",
-        "# 默认按规模累积合并已有 results.json（可用 --reset-results 丢弃旧结果）",
-        "# 逐股与批量/并行分别生成报告：REPORT_per_stock.md / REPORT_batch.md",
+        "# Use --output-scenarios curve,performance and --cost-scenarios zero,cost to control scenarios",
+        "# By default results accumulate and merge into the existing results.json (use --reset-results to discard old results)",
+        "# Separate reports are generated for per-stock and batch/parallel: REPORT_per_stock.md / REPORT_batch.md",
         "```",
         "",
-        "- 输出：`benchmark/ema_backtest/results/results.json`（完整数据）与报告 "
-        "`REPORT_per_stock.md`、`REPORT_batch.md`。",
-        "- 数据：直接使用系统配置 `~/.hikyuu/hikyuu.ini` 下的 `hikyuu.interactive`，"
-        "并等待 `sm.wait_data_ready()` 预加载完成后开始测量；脚本不再生成隔离配置或单独加载本地数据。",
+        "- Output: `benchmark/ema_backtest/results/results.json` (full data) and reports "
+        "`REPORT_per_stock.md`, `REPORT_batch.md`.",
+        "- Data: uses the system config `~/.hikyuu/hikyuu.ini` via `hikyuu.interactive` directly, "
+        "and waits for `sm.wait_data_ready()` preload completion before measuring; the script no longer generates "
+        "isolated configs or loads local data separately.",
         "",
     ]
 
@@ -869,39 +888,39 @@ def _generate_overview_chart(results, outdir, plt, np, part):
     scenario_gap = 0.18
     group_gap = 0.75
     short_scenario = {
-        "curve": "返回资产曲线",
-        "performance": "回测+绩效",
+        "curve": "Curves",
+        "performance": "Perf",
     }
     for mode, stem, suptitle, ylabel in (
         (
             "speed",
             f"overview_speed_{key}",
-            f"{chart_title} · 各输出场景中位耗时对比（zero 情景）",
-            "中位耗时 (s，对数轴)",
+            f"{chart_title} - median elapsed time per scenario (zero cost)",
+            "Median elapsed time (s, log scale)",
         ),
         (
             "cost",
             f"overview_cost_speed_{key}",
-            f"{chart_title} · 各输出场景中位耗时对比（cost 情景）",
-            "中位耗时 (s，对数轴)",
+            f"{chart_title} - median elapsed time per scenario (cost)",
+            "Median elapsed time (s, log scale)",
         ),
         (
             "throughput",
             f"overview_throughput_{key}",
-            f"{chart_title} · 各输出场景吞吐量对比（zero 情景）",
-            "吞吐量 (万根/秒，对数轴)",
+            f"{chart_title} - throughput per scenario (zero cost)",
+            "Throughput (10k bars/s, log scale)",
         ),
         (
             "cost_throughput",
             f"overview_cost_throughput_{key}",
-            f"{chart_title} · 各输出场景吞吐量对比（cost 情景）",
-            "吞吐量 (万根/秒，对数轴)",
+            f"{chart_title} - throughput per scenario (cost)",
+            "Throughput (10k bars/s, log scale)",
         ),
         (
             "memory",
             f"overview_memory_delta_{key}",
-            f"{chart_title} · 各输出场景内存增量对比（zero 情景）",
-            "回测增量 RSS (MB，对数轴)",
+            f"{chart_title} - backtest memory delta per scenario (zero cost)",
+            "Backtest RSS delta (MB, log scale)",
         ),
     ):
         fig, ax = plt.subplots(figsize=(12.5, 5.4), dpi=150)
