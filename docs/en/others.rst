@@ -176,15 +176,27 @@ Miscellaneous Functions
     :param query: the query condition
     :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
     :param bool reset_all: forcibly reset all the parts
+    :note: Returning the full FundsList converts every daily record into a Python object, which is expensive for large batches. If you only need each account's daily total assets curve, prefer ``parallel_run_sys_np`` returning one structured numpy array or ``parallel_run_sys_df`` returning one DataFrame, which avoid per-record Python objects.
 
-.. py:function:: parallel_only_run_sys(sys_list, query[, reset=False, reset_all=False]) -> None
+.. py:function:: parallel_run_sys_np(sys_list, query[, reset=False, reset_all=False, wide=False]) -> numpy.ndarray
 
-    Run multiple systems in parallel only, without building output (funds series, etc.); read each system's results afterwards from its own TradeManager (trade records, funds, performance, etc.)
+    Run multiple systems in parallel, and return all accounts' daily total assets curves as one structured numpy array. When ``wide`` is False (default), return the long format with fields ``datetime``, ``total_assets`` and ``system_index``, ordered by the input system list and then date; when ``wide`` is True, return the wide format with one row per date and fields ``datetime`` and ``total_assets`` (shape ``(len(sys_list),)``, columns ordered by sys_list; missing dates are NaN)
 
     :param sys_list: the system list
     :param query: the query condition
     :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
     :param bool reset_all: forcibly reset all the parts
+    :param bool wide: whether to return the wide format instead of the long format
+
+.. py:function:: parallel_run_sys_df(sys_list, query[, reset=False, reset_all=False, wide=False]) -> pandas.DataFrame
+
+    Run multiple systems in parallel, and return all accounts' daily total assets curves as one pandas DataFrame. With ``wide=False`` (default), returns the long format with columns ``sys_name``, ``market_code``, ``stock_name``, ``datetime`` and ``total_assets``, ordered by the input system list and then date; ``sys_name``, ``market_code`` and ``stock_name`` are pandas Categorical columns, ``datetime`` is datetime64[ms] and ``total_assets`` is float64. With ``wide=True``, returns the wide format with a ``datetime`` index (sorted union of all dates), one column per system (labelled by ``market_code`` when available, otherwise ``sys_name`` or the system index), and ``total_assets`` values; missing dates are NaN
+
+    :param sys_list: the system list
+    :param query: the query condition
+    :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
+    :param bool reset_all: forcibly reset all the parts
+    :param bool wide: whether to return the wide format instead of the long format
 
 .. py:function:: parallel_run_pf(pf_list, query[, force=False]) -> List[FundsList]
 

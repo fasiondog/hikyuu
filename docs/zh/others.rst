@@ -176,15 +176,27 @@
     :param query: 查询条件
     :param bool reset: 执行前是否依据系统部件共享属性复位
     :param bool reset_all: 强制复位所有部件
+    :note: 返回完整 FundsList 会为每条记录构造 Python 对象，大批量时开销较大；若只需要各账户每日总资产曲线，建议使用 ``parallel_run_sys_np`` 返回单个结构化 numpy 数组，或 ``parallel_run_sys_df`` 返回单个 DataFrame，不构造逐条 Python 对象。
 
-.. py:function:: parallel_only_run_sys(sys_list, query[, reset=False, reset_all=False]) -> None
+.. py:function:: parallel_run_sys_np(sys_list, query[, reset=False, reset_all=False, wide=False]) -> numpy.ndarray
 
-    仅并行运行多个系统，不构建资产序列等输出；各系统结果事后从各自的 TradeManager（交易记录、资金、绩效等）读取
+    并行运行多个系统，并返回所有账户每日总资产曲线的单个结构化 numpy 数组。``wide=False``（默认）返回长表（字段：datetime、total_assets、system_index，按输入系统列表顺序及日期排列）；``wide=True`` 返回宽表（每个日期一行，字段：datetime、total_assets，其中 total_assets 形状为 (len(sys_list),)，列顺序与 sys_list 一致，缺失日期为 NaN）
 
     :param sys_list: 系统列表
     :param query: 查询条件
     :param bool reset: 执行前是否依据系统部件共享属性复位
     :param bool reset_all: 强制复位所有部件
+    :param bool wide: 是否返回宽表，默认返回长表
+
+.. py:function:: parallel_run_sys_df(sys_list, query[, reset=False, reset_all=False, wide=False]) -> pandas.DataFrame
+
+    并行运行多个系统，并返回所有账户每日总资产曲线的单个 DataFrame。``wide=False``（默认）返回长表（列：sys_name、market_code、stock_name、datetime、total_assets），按输入系统列表顺序及日期排列，其中 sys_name、market_code、stock_name 为 pandas Categorical 类型，datetime 为 datetime64[ms]，total_assets 为 float64；``wide=True`` 返回宽表（索引为排序后的日期并集，列优先使用 market_code，其次 sys_name 或系统下标，值为 total_assets，缺失日期为 NaN）
+
+    :param sys_list: 系统列表
+    :param query: 查询条件
+    :param bool reset: 执行前是否依据系统部件共享属性复位
+    :param bool reset_all: 强制复位所有部件
+    :param bool wide: 是否返回宽表，默认返回长表
 
 .. py:function:: parallel_run_pf(pf_list, query[, force=False]) -> List[FundsList]
 

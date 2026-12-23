@@ -28,19 +28,25 @@ vector<FundsList> HKU_API parallel_run_sys(const SystemList& system_list, const 
                                            bool reset = true, bool resetAll = false);
 
 /**
- * @brief Run the systems in parallel only, without building any output
- * @details Same execution as parallel_run_sys, but skips the per-account funds series: no
- *          output is constructed, so the call is bounded by the backtests themselves. Read the
- *          results afterwards from each system's trade manager (trade records, funds,
- *          performance ...) as needed.
+ * The dates and the daily total assets curve of one account
+ */
+struct HKU_API SystemCurve {
+    DatetimeList dates;
+    PriceList total_assets;
+};
+
+/**
+ * Run the systems in parallel and return the dates and the daily total assets curve of each
+ * account, keeping only the total assets instead of the full funds records
  * @param system_list system list
  * @param query query condition for running the systems
  * @param reset whether to reset according to the shared attribute of the system parts before
  *              execution
  * @param resetAll force resetting all the parts
  */
-void HKU_API parallel_only_run_sys(const SystemList& system_list, const KQuery& query,
-                                   bool reset = true, bool resetAll = false);
+vector<SystemCurve> HKU_API parallel_run_sys_curves(const SystemList& system_list,
+                                                    const KQuery& query, bool reset = true,
+                                                    bool resetAll = false);
 
 /**
  * Get the funds list of the account list at once
