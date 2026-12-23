@@ -219,6 +219,9 @@ HKU_API std::string buildEvidencePackFromCanonical(const std::string& run_dir,
 HKU_API std::string validateNarrative(const std::string& text, const std::string& pack_json,
                                       const std::string& lang = "auto");
 
+/** Assemble the narrative prompt from the pack JSON: rules first, gates and numbers last. */
+HKU_API std::string composeNarrativePrompt(const std::string& pack_json, const std::string& lang);
+
 /** Run a drill query against an already-computed attribution result. */
 HKU_API DrillResult drillAttribution(const AttributionResult& result, const DrillFilter& filter);
 

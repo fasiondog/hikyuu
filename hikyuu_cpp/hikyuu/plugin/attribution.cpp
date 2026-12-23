@@ -134,6 +134,10 @@ std::string validateNarrative(const std::string& text, const std::string& pack_j
     return attributionPluginInstance()->validateNarrative(text, pack_json, lang);
 }
 
+std::string composeNarrativePrompt(const std::string& pack_json, const std::string& lang) {
+    return attributionPluginInstance()->composeNarrativePrompt(pack_json, lang);
+}
+
 std::shared_ptr<AttributionRecorder> createSystemAttributionRecorder(System& sys,
                                                                      const KData& kdata) {
     HKU_IF_RETURN(sys.getParam<std::string>("decision_ledger_dir").empty(),

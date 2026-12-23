@@ -1075,6 +1075,15 @@ void export_plugin_attribution(py::module& m) {
       },
       py::arg("text"), py::arg("pack"), py::arg("lang") = "auto");
 
+    // The pack JSON is serialized on the python side (the same form as the evidence pack);
+    // the binding only forwards it to the plugin, which fills the template.
+    m.def(
+      "compose_narrative_prompt",
+      [](const std::string& pack_json, const std::string& lang) {
+          return composeNarrativePrompt(pack_json, lang);
+      },
+      py::arg("pack_json"), py::arg("lang"));
+
     m.def(
       "write_factor_input",
       [](const std::string& out_dir, const py::object& dates, const py::dict& stock_codes,

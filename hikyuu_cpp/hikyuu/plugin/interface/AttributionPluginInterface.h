@@ -30,7 +30,7 @@ public:
 
     /** Open the runtime decision recorder of a standalone system. */
     virtual std::shared_ptr<AttributionRecorder> createSystemRecorder(System& sys,
-                                                                     const KData& kdata) = 0;
+                                                                      const KData& kdata) = 0;
 
     /** Open the runtime decision recorder of an aggregate system. */
     virtual std::shared_ptr<AttributionAggregateSession> createAggregateRecorder(
@@ -90,6 +90,10 @@ public:
     /** Validate an AI narrative against its evidence pack. */
     virtual std::string validateNarrative(const std::string& text, const std::string& pack_json,
                                           const std::string& lang = "auto") = 0;
+
+    /** Assemble the narrative prompt from the pack JSON: rules first, gates and numbers last. */
+    virtual std::string composeNarrativePrompt(const std::string& pack_json,
+                                               const std::string& lang) = 0;
 };
 
 }  // namespace hku

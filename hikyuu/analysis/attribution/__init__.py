@@ -3,8 +3,9 @@
 The engine is the C++ ``attribution`` plugin, resolved by ``hikyuu.core`` through ``StockManager``
 on call; the pybind bindings under ``hikyuu_pywrap/plugin`` expose the whole API. This module
 re-exports that contract and keeps only what must stay python-side: the MultiFactor duck adapter,
-the ``hikyuu-factor-input`` CLI, and the narrative prompt with its publish gate. An absent plugin
-fails on first use, not on import.
+the ``hikyuu-factor-input`` CLI, and the narrative publish gate. The prompt template is assembled
+by the ``attribution`` plugin and only forwarded here. An absent plugin fails on first use, not
+on import.
 """
 
 
@@ -41,6 +42,7 @@ from hikyuu.core import (  # noqa: F401
     render_report,
     run_attribution,
     validate_narrative,
+    compose_narrative_prompt as _core_compose_narrative_prompt,
     write_evidence_pack,
     write_personal_report,
     write_report,
@@ -53,9 +55,20 @@ __all__ = [
     "AttributionResult",
     "DrillFilter",
     "run_attribution",
+    "compute_attribution",
     "drill",
     "diff_runs",
     "build_factor_input",
+    "render_report",
+    "render_personal_report",
+    "write_report",
+    "write_personal_report",
+    "build_evidence_pack",
+    "build_evidence_pack_from_canonical",
+    "write_evidence_pack",
+    "validate_narrative",
+    "compose_narrative_prompt",
+    "publish_narrative",
 ]
 
 
@@ -73,71 +86,13 @@ def _engine_available():
     return False
 
 
-# Narrative publishing: prompt assembly and the publish gate
-_PROMPT_ZH = """你是归因报告的讲解员，不是分析师。下面 <pack> 是唯一事实来源；读者是
-会看收益、知道买卖和仓位、但没学过归因的普通人。
-
-目标：读完正文，他能答出三件事——比基准多赚还是少赚、主要靠什么、
-交易拖了多少后腿且最该先查哪一件。
-
-规则：
-1. 只写六节，顺序固定：一句话结论 / 钱从哪来 / 交易拖后腿了吗 /
-   最值得先查 / 现在不能给的建议 / 证据附录。
-2. 正文说人话：不写 pp、因子、特质、暴露、缺口、闭合、闸门、MM、AF；
-   必须用时，第一次出现加一句括号解释。q 只写“估算 / 分摊 / 假设”，
-   不写 q=E/A/S。
-3. 正文最多 8 个不同数值，其余进证据附录；数字**首次引用**时所在句内加 [ref]
-   （同一数字重复引用不必再带；设计样例\"先看这 12 笔\"即按此口径），
-   一句多个数字按出现顺序写 [e1][e4]。附录每行必须带 q 和 ref。
-4. 只能引用 pack 原值；不得重算、外推、四舍五入。8.06 不能写成 8.1。
-5. q=E 必须写“估算”，q=A 写“分摊”，q=S 写“假设”，q=M 可不写。
-6. 建议必须引用 drill；没有 drill，不得从聚合数推出“去调资金/仓位/分配”。
-7. 如果 gates.verdict 不是 PASS，只写“为什么不能用”和“还能查什么”，
-   不写结论、排名、建议，不引用任何损益数字。
-8. 正文不超过 350 字（不含附录）；用“你”，不写“本报告 / 综上所述 /
-   建议关注”。
-
-<pack>
-{{PACK_JSON}}
-</pack>"""
-
-_PROMPT_EN = """You are the narrator of the attribution report, not an analyst. The <pack> below is
-the only source of truth; the reader understands returns, orders and positions, but has never
-studied attribution.
-
-Goal: after reading the body, the reader can answer three things — did we beat the benchmark,
-what carried it, how much trading dragged and what to check first.
-
-Rules:
-1. Write exactly six sections in a fixed order: one-sentence conclusion / where the money came
-   from / did trading drag / what to check first / suggestions we cannot give yet / evidence
-   appendix.
-2. Plain language in the body: no pp, factor, specific, exposure, gap, closure, gate, MM, AF;
-   when unavoidable, explain in a bracketed aside on first use. Write estimates / allocated /
-   assumed instead of q=E/A/S.
-3. At most 8 distinct numbers in the body, the rest go to the appendix; a number carries [ref]
-   in the sentence quoting it for the first time (repeats are exempt); several numbers in one
-   sentence are written in order, e.g. [e1][e4]. Every appendix row carries q and ref.
-4. Quote pack values only; no recomputing, extrapolating or rounding. 8.06 must not become 8.1.
-5. q=E must be phrased as an estimate, q=A as allocated, q=S as assumed, q=M may stay unwritten.
-6. Every suggestion must cite a drill; without one, do not derive fund/position/allocation
-   changes from aggregate numbers.
-7. If gates.verdict is not PASS, write only "why it is unusable" and "what can still be
-   checked"; no conclusions, rankings, suggestions, or any P&L number.
-8. The body is within 350 words (appendix excluded); address the reader as "you"; never write
-   "this report" or "in summary".
-
-<pack>
-{{PACK_JSON}}
-</pack>"""
-
-
+# Narrative publishing: the prompt template is assembled by the plugin, the publish gate stays here
 def compose_narrative_prompt(pack: Dict[str, Any], lang: str = "zh") -> str:
     """Build the narrative prompt: rules first, gates and numbers last."""
     if lang not in ("zh", "en"):
         raise ValueError("compose_narrative_prompt: lang must be zh or en")
-    template = _PROMPT_ZH if lang == "zh" else _PROMPT_EN
-    return template.replace("{{PACK_JSON}}", json.dumps(pack, ensure_ascii=False, indent=2))
+    pack_json = json.dumps(pack, ensure_ascii=False, indent=2)
+    return _core_compose_narrative_prompt(pack_json, lang)
 
 
 def publish_narrative(pack: Dict[str, Any],
