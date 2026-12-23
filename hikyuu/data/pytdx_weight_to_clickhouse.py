@@ -22,12 +22,10 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-from pytdx.hq import TDXParams
-from hikyuu.util import *
+from hikyuu.data._pytdx_xdxr import get_xdxr_info
 from hikyuu.data.common_pytdx import to_pytdx_market
 
 
-@hku_catch(trace=True)
 def pytdx_import_weight_to_clickhouse(pytdx_api, connect, market):
     """从 pytdx 导入权息数据"""
     pytdx_market = to_pytdx_market(market)
@@ -54,9 +52,7 @@ def pytdx_import_weight_to_clickhouse(pytdx_api, connect, market):
             last_db_weight = None
             db_last_date, last_total_count, last_free_count = (0, 0, 0)
 
-        xdxr_list = pytdx_api.get_xdxr_info(pytdx_market, code)
-        if xdxr_list is None:
-            continue
+        xdxr_list = get_xdxr_info(pytdx_api, pytdx_market, code)
         update_last_db_weight = False
         new_last_db_weight = last_db_weight
         records = {}
