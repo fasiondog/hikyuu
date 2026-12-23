@@ -277,34 +277,58 @@ def normalize_factor_set(factor_set, stocks=None, query=None):
     return {"name": None, "names": names, "stocks": None, "values": values}
 
 
+_ATTRIBUTION_FIELDS = (
+    "actual_excess", "factor_contribution", "specific_return", "execution_loss",
+    "residual", "closed", "weight_basis", "caveats", "factor_rows", "factor_diagnostics",
+    "exec_rows", "loss_tiers", "part_stability", "gates", "period_start", "period_end",
+    "rows_consistent", "run_dir",
+)
+
+_LOSS_TIER_FIELDS = (
+    "rule_given", "node_adjustable", "part_adjustable", "gate_reject", "unallocated",
+    "account_cost",
+)
+
+
+def _empty_attribution():
+    return {"actual_excess": None, "factor_contribution": None, "specific_return": None,
+            "execution_loss": None, "residual": None, "closed": None,
+            "weight_basis": None, "caveats": [], "factor_rows": [], "diagnostics": None,
+            "exec_rows": [], "loss_tiers": None, "part_stability": None, "gates": None,
+            "period_start": None, "period_end": None, "rows_consistent": None, "run_dir": None}
+
+
 def normalize_attribution(result):
     """Normalize an attribution result into a plain dict.
 
-    Accepted sources: a bound ``compute_attribution`` result (duck-typed through the
-    ``factor_rows`` attribute, the plugin is not imported here) or a plain dict carrying
-    the same field names. The normalized shape::
+    Accepted sources: a bound ``compute_attribution`` result (duck-typed through
+    ``factor_rows`` / ``exec_rows``, the plugin is not imported here) or a plain dict
+    carrying the same field names. The normalized shape::
 
         {"actual_excess", "factor_contribution", "specific_return", "execution_loss",
-         "residual", "closed", "weight_basis", "caveats",
+         "residual", "closed", "weight_basis", "caveats", "period_start", "period_end",
+         "rows_consistent", "run_dir",
          "factor_rows": [{"name", "exposure", "contribution", "static", "timing"}],
          "diagnostics": {"factor_names", "correlation", "vif_max", "collinear",
-                         "weighting"} | None}
+                         "weighting"} | None,
+         "exec_rows": [{"part", "event", "reason", "side", "stock_id", "market_code",
+                        "loss"}],
+         "loss_tiers": {"rule_given", "node_adjustable", "part_adjustable",
+                        "gate_reject", "unallocated", "account_cost"} | None,
+         "part_stability": {"rows": [{"part", "loss", "share"}], "sortable", "flipped",
+                            "gap"} | None,
+         "gates": {str: bool} | None}
 
     :param result: the attribution result source, None yields an empty structure
     :return: the plain attribution dict described above
     """
     if result is None:
-        return {"actual_excess": None, "factor_contribution": None, "specific_return": None,
-                "execution_loss": None, "residual": None, "closed": None,
-                "weight_basis": None, "caveats": [], "factor_rows": [], "diagnostics": None}
+        return _empty_attribution()
 
     if isinstance(result, dict):
         source = result
-    elif hasattr(result, "factor_rows"):
-        source = {k: getattr(result, k, None) for k in
-                  ("actual_excess", "factor_contribution", "specific_return", "execution_loss",
-                   "residual", "closed", "weight_basis", "caveats", "factor_rows",
-                   "factor_diagnostics")}
+    elif hasattr(result, "factor_rows") or hasattr(result, "exec_rows"):
+        source = {k: getattr(result, k, None) for k in _ATTRIBUTION_FIELDS}
     else:
         raise TypeError(f"unsupported attribution result type: {type(result).__name__}")
 
@@ -326,6 +350,44 @@ def normalize_attribution(result):
                        "collinear": _attr_row_get(raw_diag, "collinear"),
                        "weighting": _attr_row_get(raw_diag, "weighting")}
 
+    exec_rows = []
+    for raw in source.get("exec_rows") or []:
+        exec_rows.append({"part": _attr_row_get(raw, "part"),
+                          "event": _attr_row_get(raw, "event"),
+                          "reason": _attr_row_get(raw, "reason"),
+                          "side": _attr_row_get(raw, "side"),
+                          "stock_id": _attr_row_get(raw, "stock_id"),
+                          "market_code": _attr_row_get(raw, "market_code"),
+                          "loss": _attr_row_get(raw, "loss")})
+
+    raw_tiers = source.get("loss_tiers")
+    loss_tiers = None
+    if raw_tiers is not None:
+        loss_tiers = {name: _attr_row_get(raw_tiers, name) for name in _LOSS_TIER_FIELDS}
+
+    raw_stability = source.get("part_stability")
+    part_stability = None
+    if raw_stability is not None:
+        stability_rows = []
+        for raw in _attr_row_get(raw_stability, "rows") or []:
+            stability_rows.append({"part": _attr_row_get(raw, "part"),
+                                   "loss": _attr_row_get(raw, "loss"),
+                                   "share": _attr_row_get(raw, "share")})
+        part_stability = {"rows": stability_rows,
+                          "sortable": _attr_row_get(raw_stability, "sortable"),
+                          "flipped": _attr_row_get(raw_stability, "flipped"),
+                          "gap": _attr_row_get(raw_stability, "gap")}
+
+    raw_gates = source.get("gates")
+    gates = None
+    if raw_gates is not None:
+        gates = {}
+        for key, value in dict(raw_gates).items():
+            if isinstance(value, dict):
+                gates[str(key)] = bool(value.get("passed"))
+            else:
+                gates[str(key)] = bool(getattr(value, "passed", value))
+
     return {"actual_excess": source.get("actual_excess"),
             "factor_contribution": source.get("factor_contribution"),
             "specific_return": source.get("specific_return"),
@@ -335,7 +397,15 @@ def normalize_attribution(result):
             "weight_basis": source.get("weight_basis"),
             "caveats": list(source.get("caveats") or []),
             "factor_rows": rows,
-            "diagnostics": diagnostics}
+            "diagnostics": diagnostics,
+            "exec_rows": exec_rows,
+            "loss_tiers": loss_tiers,
+            "part_stability": part_stability,
+            "gates": gates,
+            "period_start": source.get("period_start"),
+            "period_end": source.get("period_end"),
+            "rows_consistent": source.get("rows_consistent"),
+            "run_dir": source.get("run_dir")}
 
 
 def _attr_row_get(row, key):

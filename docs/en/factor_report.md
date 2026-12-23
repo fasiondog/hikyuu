@@ -61,27 +61,35 @@ first and last layer by default), `names` (the layer names for a list/tuple inpu
 or "cn" for the A-share red-up/green-down one) and `name` (the sheet title). The `prepare()`
 result is reused by repeated `show()` / `render()` calls.
 
-## AttributionReport: the factor attribution report
+## AttributionReport: factor and part attribution reports
 
-It takes the result of the attribution system `compute_attribution` (or a plain dict with the same fields) and composes the attribution sheet: the contribution breakdown (the per-factor static/timing stacked bars plus Specific/Execution/Residual), the weighted exposure correlation heatmap, the optional cumulative pure-alpha curve and the identity summary text.
+It takes the result of `compute_attribution` / `run_attribution` (or a plain dict with the same fields) and composes the attribution sheet. `mode` accepts `"auto"` (default), `"factor"` and `"part"`:
+
+- **Factor view** (`mode="factor"`): the contribution breakdown (the per-factor static/timing stacked bars plus Specific/Execution/Residual), the weighted exposure correlation heatmap, the optional cumulative pure-alpha curve and the identity summary text.
+- **Part view** (`mode="part"`): the execution-segment contribution aggregated by system part (SG/MM/ST/TP/PG/SP, ...), with a dotted line for the execution total; the six loss tiers (`rule_given` is the irreducible bound); the part stability ranking and diagnostic summary. When a gate fails, the summary marks it "diagnostic only".
+- **`mode="auto"`**: picks the part view when there are no `factor_rows` but `exec_rows` or `loss_tiers` are present, otherwise the factor view.
 
 ```python
-from hikyuu.analysis.attribution import AttributionOptions, compute_attribution
+from hikyuu.analysis.attribution import AttributionOptions, compute_attribution, run_attribution
 
+# Factor segment (provide factor_input_dir)
 options = AttributionOptions(run_dir, market_data_dir, factor_input_dir=factor_input_dir)
 result = compute_attribution(options)
-
 rep = AttributionReport(result, name="demo",
                         alpha={"portfolio": tm_nav, "benchmark": benchmark_nav})  # alpha is optional
 figs = rep.show()
+
+# Execution / part segment
+exec_result = run_attribution(run_dir)
+figs = AttributionReport(exec_result, mode="part", updown_scheme="cn").show()
 ```
 
-The `alpha` accepts a `{"portfolio": ..., "benchmark": ...}` dict (NAV series,
+`alpha` applies to the factor view only and accepts a `{"portfolio": ..., "benchmark": ...}` dict (NAV series,
 `alpha_is_nav=True` by default; per-period returns with `alpha_is_nav=False`) or a series of
 the per-period excess returns; the summary panel also shows the `period_start`/`period_end`
 window of the result object and warns when `rows_consistent` is False.
 
-The attribution result is duck-typed, the report package does not import the plugin package; with the plugin absent, a plain dict carrying the same field names works as well.
+The attribution result is duck-typed, the report package does not import the plugin package; with the plugin absent, a plain dict carrying the same field names works as well. Complete runnable examples: `hikyuu/examples/notebook/en/012-AttributionPart.ipynb`, `013-AttributionFactor.ipynb` and `014-AttributionCombined.ipynb` (both views of one result).
 
 ## The color scheme
 

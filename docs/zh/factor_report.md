@@ -50,24 +50,32 @@ figs = rep.show()
 
 其余可选参数：`top` / `bottom`（多空层，层名或索引，默认首层与末层）、`names`（list/tuple 输入时的层名映射）、`turnover`（追加换手率面板）、`ann_days`（年化天数，默认 244）、`updown_scheme`（涨跌配色方案，默认 `"intl"` 国际惯例涨绿跌红，`"cn"` 为 A 股红涨绿跌）、`name`（sheet 标题）。`prepare()` 的结果可被 `show()` / `render()` 多次复用。
 
-## AttributionReport：因子归因报表
+## AttributionReport：归因报表（因子 / 部件）
 
-输入既有归因体系 `compute_attribution` 的结果（或同字段名的 dict），产出归因 Sheet：因子收益贡献分解（各因子 static/timing 堆叠横条 + Specific/Execution/Residual）、加权暴露相关性矩阵热力图、（可选）纯 alpha 累计曲线、恒等式摘要文本。
+输入既有归因体系 `compute_attribution` / `run_attribution` 的结果（或同字段名的 dict），产出归因 Sheet。`mode` 支持 `"auto"`（默认）、`"factor"`、`"part"`：
+
+- **因子视图**（`mode="factor"`）：因子收益贡献分解（各因子 static/timing 堆叠横条 + Specific/Execution/Residual）、加权暴露相关性矩阵热力图、（可选）纯 alpha 累计曲线、恒等式摘要文本。
+- **部件视图**（`mode="part"`）：执行段按系统部件汇总的贡献横条（SG/MM/ST/TP/PG/SP 等，虚线标执行段合计）、损耗六档（`rule_given` 为不可优化下限）、部件稳定性排序与诊断摘要。闸门未通过时摘要标注「diagnostic only」，只作诊断、不作为结论。
+- **`mode="auto"`**：无 `factor_rows` 但有 `exec_rows` 或 `loss_tiers` 时自动选部件视图，否则选因子视图。
 
 ```python
-from hikyuu.analysis.attribution import AttributionOptions, compute_attribution
+from hikyuu.analysis.attribution import AttributionOptions, compute_attribution, run_attribution
 
+# 因子段（提供 factor_input_dir）
 options = AttributionOptions(run_dir, market_data_dir, factor_input_dir=factor_input_dir)
 result = compute_attribution(options)
-
 rep = AttributionReport(result, name="demo",
                         alpha={"portfolio": tm_nav, "benchmark": benchmark_nav})  # alpha 可选
 figs = rep.show()
+
+# 部件段（只出执行段）
+exec_result = run_attribution(run_dir)
+figs = AttributionReport(exec_result, mode="part", updown_scheme="cn").show()
 ```
 
-`alpha` 支持 `{"portfolio": ..., "benchmark": ...}`（NAV 序列，默认 `alpha_is_nav=True`；逐期收益传 `alpha_is_nav=False`）或逐期超额收益序列；摘要面板同时显示结果对象的 `period_start`/`period_end` 窗口，`rows_consistent` 为 False 时给出不可信告警。
+`alpha` 仅用于因子视图，支持 `{"portfolio": ..., "benchmark": ...}`（NAV 序列，默认 `alpha_is_nav=True`；逐期收益传 `alpha_is_nav=False`）或逐期超额收益序列；摘要面板同时显示结果对象的 `period_start`/`period_end` 窗口，`rows_consistent` 为 False 时给出不可信告警。
 
-归因结果对象为鸭子类型读取，报表包不 import 插件包；插件未安装时可用同字段名的普通 dict 传入。
+归因结果对象为鸭子类型读取，报表包不 import 插件包；插件未安装时可用同字段名的普通 dict 传入。完整可运行示例见 `hikyuu/examples/notebook/zh/012-AttributionPart.ipynb`、`013-AttributionFactor.ipynb` 与 `014-AttributionCombined.ipynb`（同一结果的两段视图）。
 
 ## 配色方案
 

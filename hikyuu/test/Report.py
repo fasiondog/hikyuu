@@ -812,6 +812,107 @@ class ReportRenderTest(unittest.TestCase):
         self.assertIn("no long-short spread", texts)
         plt.close("all")
 
+    def test_attribution_report_part_view(self):
+        # an execution-only result selects the part view in auto mode
+        result = {
+            "execution_loss": -0.012, "closed": False,
+            "period_start": 20240102, "period_end": 20241231,
+            "gates": {"G1": True, "G2a": True, "G2b": False, "G3": False},
+            "caveats": ["factor_segment=unavailable"],
+            "exec_rows": [
+                {"part": 7, "loss": -0.02, "event": 5, "reason": 14},
+                {"part": 2, "loss": 0.008, "event": 4, "reason": 12},
+            ],
+            "loss_tiers": {"rule_given": 0.0, "node_adjustable": 0.0, "part_adjustable": -0.012,
+                           "gate_reject": 0.0, "unallocated": 0.0, "account_cost": 0.0},
+            "part_stability": {"rows": [{"part": 7, "loss": -0.02, "share": 1.0},
+                                        {"part": 2, "loss": 0.008, "share": -0.4}],
+                               "sortable": True, "flipped": False, "gap": 0.01},
+        }
+        rep = AttributionReport(result, updown_scheme="cn", name="part_demo")
+        self.assertEqual(rep.prepare().view, "part")
+        figs = rep.show()
+        self.assertEqual(len(figs), 1)
+        axes = figs[0].get_axes()
+        titles = [ax.get_title() for ax in axes]
+        self.assertEqual(titles, ["Part Contribution Breakdown",
+                                  "Loss Tiers (irreducible bound = rule_given)",
+                                  "Part Stability (sortable)", "Summary"])
+        self.assertEqual([t.get_text() for t in axes[0].get_yticklabels()], ["SP", "SG"])
+        bars = axes[0].patches
+        self.assertEqual(bars[0].get_facecolor(), to_rgba("darkgreen"))
+        self.assertEqual(bars[1].get_facecolor(), to_rgba("crimson"))
+        summary = axes[3].texts[0].get_text()
+        self.assertIn("Execution = -0.0120", summary)
+        self.assertIn("Gates failed (G2b, G3): diagnostic only", summary)
+        self.assertEqual(figs[0]._suptitle.get_text(), "Attribution Sheet (part_demo)")
+
+        # explicit mode overrides auto selection; invalid mode is rejected
+        rep2 = AttributionReport(result, mode="factor")
+        self.assertEqual(rep2.prepare().view, "factor")
+        with self.assertRaises(ValueError):
+            AttributionReport(result, mode="xxx")
+
+        # the alpha curve belongs to the factor view only: the part view ignores it
+        rep3 = AttributionReport(result, mode="part", alpha="not-a-series")
+        self.assertIsNone(rep3.prepare().alpha_series)
+        plt.close("all")
+
+    def test_attribution_report_part_view_bound_object(self):
+        # the bound result duck-types exec_rows / loss_tiers / part_stability / gates
+        class _Gate:
+            def __init__(self, passed):
+                self.passed = passed
+
+        class _ExecRow:
+            part = 5
+            loss = -0.003
+
+        class _Tier:
+            rule_given = 0.0
+            node_adjustable = 0.0
+            part_adjustable = -0.003
+            gate_reject = 0.0
+            unallocated = 0.0
+            account_cost = 0.0
+
+        class _StabilityRow:
+            part = 5
+            loss = -0.003
+            share = 1.0
+
+        class _Stability:
+            rows = [_StabilityRow()]
+            sortable = False
+            flipped = True
+            gap = 0.001
+
+        class _BoundResult:
+            factor_rows = []
+            factor_diagnostics = None
+            exec_rows = [_ExecRow()]
+            loss_tiers = _Tier()
+            part_stability = _Stability()
+            gates = {"G1": _Gate(True), "G2b": _Gate(False)}
+            execution_loss = -0.003
+            closed = False
+            caveats = []
+            period_start = None
+            period_end = None
+            rows_consistent = None
+            run_dir = None
+
+        data = normalize_attribution(_BoundResult())
+        self.assertEqual(data["exec_rows"][0]["part"], 5)
+        self.assertEqual(data["loss_tiers"]["part_adjustable"], -0.003)
+        self.assertEqual(data["gates"], {"G1": True, "G2b": False})
+        figs = AttributionReport(_BoundResult()).show()
+        titles = [ax.get_title() for ax in figs[0].get_axes() if ax.get_title()]
+        self.assertEqual(titles, ["Part Contribution Breakdown",
+                                  "Loss Tiers (irreducible bound = rule_given)",
+                                  "Part Stability (not sortable, flipped)", "Summary"])
+        plt.close("all")
+
 
 def suite():
     return unittest.TestSuite([
