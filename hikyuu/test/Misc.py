@@ -152,6 +152,191 @@ class MiscTest(unittest.TestCase):
         for funds in result:
             self.assertGreater(len(funds), 0)
 
+    def test_parallel_run_sys_np_result(self):
+        import numpy as np
+
+        sys_list = [_make_sys(self.stock, self.kdata) for _ in range(4)]
+        curves = parallel_run_sys_np(sys_list, Query(0, 10000), reset=True)
+        funds_list = parallel_run_sys(sys_list, Query(0, 10000), reset=True)
+        self.assertIsInstance(curves, np.ndarray)
+        self.assertEqual(curves.dtype.names, ("datetime", "total_assets", "system_index"))
+        self.assertEqual(curves.dtype["datetime"], np.dtype("datetime64[ms]"))
+        self.assertEqual(curves.dtype["total_assets"], np.dtype("float64"))
+        self.assertEqual(curves.dtype["system_index"], np.dtype("int32"))
+        self.assertEqual(len(curves), sum(len(funds) for funds in funds_list))
+        offset = 0
+        for sys_index, funds in enumerate(funds_list):
+            seg = curves[offset:offset + len(funds)]
+            if len(funds):
+                self.assertTrue(np.all(seg["system_index"] == sys_index))
+                expected = [f.total_assets for f in funds]
+                np.testing.assert_allclose(
+                    seg["total_assets"], expected, rtol=0, atol=1e-9
+                )
+                self.assertFalse(np.isnat(seg["datetime"][0]))
+                self.assertTrue(np.all(np.diff(seg["datetime"]) > np.timedelta64(0, "ms")))
+            offset += len(funds)
+
+    def test_parallel_run_sys_np_wide_result(self):
+        import numpy as np
+
+        sys_list = [_make_sys(self.stock, self.kdata) for _ in range(4)]
+        curves = parallel_run_sys_np(sys_list, Query(0, 10000), reset=True, wide=True)
+        long_curves = parallel_run_sys_np(sys_list, Query(0, 10000), reset=True)
+        self.assertIsInstance(curves, np.ndarray)
+        self.assertEqual(curves.dtype.names, ("datetime", "total_assets"))
+        self.assertEqual(curves.dtype["datetime"], np.dtype("datetime64[ms]"))
+        self.assertEqual(curves["total_assets"].dtype, np.dtype("float64"))
+        self.assertEqual(curves["total_assets"].shape[1], len(sys_list))
+        self.assertEqual(len(curves), len(np.unique(long_curves["datetime"])))
+        if len(curves):
+            self.assertTrue(np.all(np.diff(curves["datetime"]) > np.timedelta64(0, "ms")))
+        for i in range(len(sys_list)):
+            seg = long_curves[long_curves["system_index"] == i]
+            if len(seg):
+                pos = np.searchsorted(curves["datetime"], seg["datetime"])
+                np.testing.assert_allclose(
+                    curves["total_assets"][pos, i], seg["total_assets"], rtol=0, atol=1e-9
+                )
+
+    def test_parallel_run_sys_df_result(self):
+        import numpy as np
+        import pandas as pd
+
+        sys_list = [_make_sys(self.stock, self.kdata) for _ in range(4)]
+        df = parallel_run_sys_df(sys_list, Query(0, 10000), reset=True)
+        curves = parallel_run_sys_np(sys_list, Query(0, 10000), reset=True)
+        self.assertIsInstance(df, pd.DataFrame)
+        self.assertEqual(
+            list(df.columns),
+            ["sys_name", "market_code", "stock_name", "datetime", "total_assets"],
+        )
+        self.assertEqual(df["datetime"].dtype, np.dtype("datetime64[ms]"))
+        self.assertEqual(df["total_assets"].dtype, np.dtype("float64"))
+        for col in ("sys_name", "market_code", "stock_name"):
+            self.assertIsInstance(df[col].dtype, pd.CategoricalDtype)
+        self.assertEqual(len(df), len(curves))
+        if len(df):
+            self.assertEqual(str(df["market_code"].iloc[0]), str(self.stock.market_code))
+            self.assertEqual(str(df["stock_name"].iloc[0]), str(self.stock.name))
+            self.assertEqual(str(df["sys_name"].iloc[0]), str(sys_list[0].name))
+        offset = 0
+        for sys_index in range(len(sys_list)):
+            count = int(np.count_nonzero(curves["system_index"] == sys_index))
+            seg = df.iloc[offset:offset + count]
+            curve = curves[offset:offset + count]
+            if count:
+                np.testing.assert_array_equal(seg["datetime"].to_numpy(), curve["datetime"])
+                np.testing.assert_allclose(
+                    seg["total_assets"].to_numpy(),
+                    curve["total_assets"],
+                    rtol=0,
+                    atol=1e-9,
+                )
+            offset += count
+
+    def test_parallel_run_sys_df_wide_result(self):
+        import numpy as np
+        import pandas as pd
+
+        sys_list = [_make_sys(self.stock, self.kdata) for _ in range(4)]
+        df = parallel_run_sys_df(sys_list, Query(0, 10000), reset=True, wide=True)
+        curves = parallel_run_sys_np(sys_list, Query(0, 10000), reset=True)
+        self.assertIsInstance(df, pd.DataFrame)
+        self.assertEqual(df.index.name, "datetime")
+        self.assertEqual(df.index.dtype, np.dtype("datetime64[ms]"))
+        self.assertTrue(df.index.is_monotonic_increasing)
+        self.assertEqual(len(df.columns), len(sys_list))
+        for i in range(len(sys_list)):
+            self.assertEqual(str(df.columns[i]), str(self.stock.market_code))
+            curve = curves[curves["system_index"] == i]
+            if len(curve):
+                values = df.iloc[:, i].loc[curve["datetime"]].to_numpy()
+                np.testing.assert_allclose(
+                    values, curve["total_assets"], rtol=0, atol=1e-9
+                )
+
+    def test_parallel_run_sys_np_wide_diff_dates(self):
+        import numpy as np
+
+        other = sm['sh600000']
+        if other.is_null():
+            self.skipTest('sh600000 is not available')
+        query = Query(0, 10000)
+        sys_list = [
+            _make_sys(self.stock, self.kdata),
+            _make_sys(other, other.get_kdata(query)),
+        ]
+        long_curves = parallel_run_sys_np(sys_list, query, reset=True)
+        wide_curves = parallel_run_sys_np(sys_list, query, reset=True, wide=True)
+        df_wide = parallel_run_sys_df(sys_list, query, reset=True, wide=True)
+        self.assertEqual(len(wide_curves), len(np.unique(long_curves["datetime"])))
+        self.assertTrue(np.all(np.diff(wide_curves["datetime"]) > np.timedelta64(0, "ms")))
+        self.assertEqual(df_wide.shape, (len(wide_curves), len(sys_list)))
+        self.assertTrue(np.isnan(wide_curves["total_assets"]).any())
+        for i in range(len(sys_list)):
+            seg = long_curves[long_curves["system_index"] == i]
+            pos = np.searchsorted(wide_curves["datetime"], seg["datetime"])
+            np.testing.assert_allclose(
+                wide_curves["total_assets"][pos, i], seg["total_assets"], rtol=0, atol=1e-9
+            )
+            values = df_wide.iloc[:, i].to_numpy()
+            np.testing.assert_allclose(values[pos], seg["total_assets"], rtol=0, atol=1e-9)
+            missing = np.ones(len(wide_curves), dtype=bool)
+            missing[pos] = False
+            self.assertTrue(np.all(np.isnan(wide_curves["total_assets"][missing, i])))
+            self.assertTrue(np.all(np.isnan(values[missing])))
+
+    def test_parallel_run_sys_np_empty_and_none(self):
+        import numpy as np
+        import pandas as pd
+
+        query = Query(0, 10000)
+        empty_np = parallel_run_sys_np([], query, reset=True)
+        self.assertEqual(empty_np.dtype.names, ("datetime", "total_assets", "system_index"))
+        self.assertEqual(len(empty_np), 0)
+        empty_wide = parallel_run_sys_np([], query, reset=True, wide=True)
+        self.assertEqual(empty_wide.dtype.names, ("datetime", "total_assets"))
+        self.assertEqual(len(empty_wide), 0)
+        empty_df = parallel_run_sys_df([], query, reset=True)
+        self.assertEqual(
+            list(empty_df.columns),
+            ["sys_name", "market_code", "stock_name", "datetime", "total_assets"],
+        )
+        self.assertEqual(empty_df.shape, (0, 5))
+        empty_df_wide = parallel_run_sys_df([], query, reset=True, wide=True)
+        self.assertEqual(empty_df_wide.shape, (0, 0))
+        self.assertIsInstance(empty_df_wide, pd.DataFrame)
+
+        sys_list = [_make_sys(self.stock, self.kdata), None]
+        curves = parallel_run_sys_np(sys_list, query, reset=True)
+        wide_curves = parallel_run_sys_np(sys_list, query, reset=True, wide=True)
+        df_wide = parallel_run_sys_df(sys_list, query, reset=True, wide=True)
+        self.assertTrue(np.all(curves["system_index"] == 0))
+        self.assertEqual(len(curves), len(self.ref_dates))
+        self.assertEqual(wide_curves["total_assets"].shape, (len(self.ref_dates), 2))
+        self.assertTrue(np.isnan(wide_curves["total_assets"][:, 1]).all())
+        self.assertTrue(df_wide.iloc[:, 1].isna().all())
+
+    def test_parallel_run_sys_np_wide_large_batch(self):
+        import numpy as np
+
+        query = Query(Datetime(2003, 1, 1), Datetime(2011, 12, 6))
+        sys_list = [_make_sys(self.stock, self.kdata) for _ in range(64)]
+        long_curves = parallel_run_sys_np(sys_list, query, reset=True)
+        wide_curves = parallel_run_sys_np(sys_list, query, reset=True, wide=True)
+        self.assertEqual(wide_curves["total_assets"].shape[1], len(sys_list))
+        self.assertEqual(len(wide_curves), len(np.unique(long_curves["datetime"])))
+        # 64 系统的批量宽表输出：覆盖长表并行填充（64 > 100000/2166=46），宽表日期一致性
+        # 检查与块填充按阈值走串行（64 < 200000/2166=92，单块 1 < 2），属正确决策
+        self.assertGreaterEqual(len(sys_list) * len(wide_curves), 100000)
+        for i in range(len(sys_list)):
+            seg = long_curves[long_curves["system_index"] == i]
+            pos = np.searchsorted(wide_curves["datetime"], seg["datetime"])
+            np.testing.assert_allclose(
+                wide_curves["total_assets"][pos, i], seg["total_assets"], rtol=0, atol=1e-9
+            )
+
     def test_parallel_run_sys_releases_gil(self):
         sys_list = [_make_sys(self.stock, self.kdata) for _ in range(20)]
         def probe(): return parallel_run_sys(sys_list, Query(0, 10000), reset=True)

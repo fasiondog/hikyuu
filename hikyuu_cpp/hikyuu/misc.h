@@ -27,6 +27,26 @@ namespace hku {
 vector<FundsList> HKU_API parallel_run_sys(const SystemList& system_list, const KQuery& query,
                                            bool reset = true, bool resetAll = false);
 
+/**
+ * The dates and the daily total assets curve of one account
+ */
+struct HKU_API SystemCurve {
+    DatetimeList dates;
+    PriceList total_assets;
+};
+
+/**
+ * Run the systems in parallel and return the dates and the daily total assets curve of each
+ * account, keeping only the total assets instead of the full funds records
+ * @param system_list system list
+ * @param query query condition for running the systems
+ * @param reset whether to reset according to the shared attribute of the system parts before
+ *              execution
+ * @param resetAll force resetting all the parts
+ */
+vector<SystemCurve> HKU_API parallel_run_sys_curves(const SystemList& system_list,
+                                                    const KQuery& query, bool reset = true,
+                                                    bool resetAll = false);
 
 /**
  * Get the funds list of the account list at once

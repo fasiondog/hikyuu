@@ -11,25 +11,50 @@
 
 namespace hku {
 
+static FundsList run_sys_funds(const SystemPtr& sys, const KQuery& query, bool reset, bool resetAll,
+                               DatetimeList& dates) {
+    FundsList funds;
+    if (!sys) {
+        return funds;
+    }
+    sys->run(query, reset, resetAll);
+    auto tm = sys->getTM();
+    if (!tm) {
+        return funds;
+    }
+    dates = sys->getTO().getDatetimeList();
+    if (!dates.empty()) {
+        funds = tm->getFundsList(dates, query.kType());
+    }
+    return funds;
+}
+
 vector<FundsList> HKU_API parallel_run_sys(const SystemList& system_list, const KQuery& query,
                                            bool reset, bool resetAll) {
     return global_parallel_for_index_single(0, system_list.size(), [&](size_t i) {
-        FundsList funds;
-        if (system_list[i]) {
-            system_list[i]->run(query, reset, resetAll);
-            auto tm = system_list[i]->getTM();
-            if (tm) {
-                auto dates = system_list[i]->getTO().getDatetimeList();
-                if (!dates.empty()) {
-                    funds = tm->getFundsList(dates, query.kType());
-                }
-            }
-        }
-        return funds;
+        DatetimeList dates;
+        return run_sys_funds(system_list[i], query, reset, resetAll, dates);
     });
 }
 
-
+vector<SystemCurve> HKU_API parallel_run_sys_curves(const SystemList& system_list,
+                                                    const KQuery& query, bool reset,
+                                                    bool resetAll) {
+    vector<SystemCurve> result(system_list.size());
+    global_parallel_for_index_void_single(0, system_list.size(), [&](size_t i) {
+        DatetimeList dates;
+        FundsList funds = run_sys_funds(system_list[i], query, reset, resetAll, dates);
+        if (dates.empty()) {
+            return;
+        }
+        result[i].dates = std::move(dates);
+        result[i].total_assets.reserve(funds.size());
+        for (const auto& record : funds) {
+            result[i].total_assets.push_back(record.total_assets());
+        }
+    });
+    return result;
+}
 
 vector<FundsList> HKU_API getFundsList(const vector<TMPtr>& tm_list,
                                        const DatetimeList& ref_dates) {

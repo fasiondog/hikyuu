@@ -124,6 +124,55 @@ TEST_CASE("test_analysisSystemList_null_sys_stock") {
 }
 
 /** @par Test points */
+TEST_CASE("test_analysisSystemList_proto_overload") {
+    Stock stk = getStock("sh600000");
+    Stock stk2 = getStock("sz000001");
+    REQUIRE(!stk.isNull());
+    REQUIRE(!stk2.isNull());
+    KQuery query = analysis_sys_test_query();
+    StockList stk_list{stk, stk2};
+
+    /** @arg a null prototype is rejected */
+    CHECK_THROWS_AS(analysisSystemList(SystemPtr(), stk_list, query), hku::exception);
+
+    /** @arg an empty security list returns an empty result */
+    auto proto = analysis_sys_test_system(crtTM());
+    CHECK_UNARY(analysisSystemList(proto, StockList(), query).empty());
+
+    // Dirty the prototype so the pre-dispatch forceResetAll() is observable
+    proto->run(stk, query);
+    REQUIRE(!proto->getTO().empty());
+
+    SystemList ref_sys_list{analysis_sys_test_system(crtTM()), analysis_sys_test_system(crtTM())};
+    auto expected = analysisSystemList(ref_sys_list, stk_list, query);
+    auto result = analysisSystemList(proto, stk_list, query);
+
+    /** @arg the prototype is reset in place before dispatch and clones run cleanly */
+    CHECK_UNARY(proto->getTO().empty());
+
+    /** @arg each security gets one record matching a fresh per-stock system run */
+    REQUIRE(result.size() == stk_list.size());
+    REQUIRE(expected.size() == result.size());
+    size_t idx = analysis_sys_test_key_index("Current Total Assets");
+    REQUIRE(idx != Null<size_t>());
+    for (size_t i = 0; i < result.size(); ++i) {
+        CHECK_UNARY(result[i].market_code == stk_list[i].market_code());
+        CHECK_UNARY(result[i].name == stk_list[i].name());
+        CHECK_UNARY(result[i].values.size() == expected[i].values.size());
+        CHECK(result[i].values[idx] == doctest::Approx(expected[i].values[idx]).epsilon(1e-9));
+        CHECK_GT(result[i].values[idx], 0.0);
+    }
+
+    /** @arg a null security produces an empty record slot instead of failing the batch */
+    auto with_null =
+      analysisSystemList(analysis_sys_test_system(crtTM()), StockList{stk, Stock()}, query);
+    REQUIRE(with_null.size() == 2);
+    CHECK_UNARY(with_null[0].market_code == stk.market_code());
+    CHECK_UNARY(with_null[1].market_code.empty());
+    CHECK_UNARY(with_null[1].values.empty());
+}
+
+/** @par Test points */
 TEST_CASE("test_findOptimalSystem_sort_mode") {
     Stock stk = getStock("sh600000");
     REQUIRE(!stk.isNull());
