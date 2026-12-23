@@ -1,4 +1,4 @@
-"""Hikyuu parallel engine: parallel_only_run_sys batch benchmark (run-only, no output build)."""
+"""Hikyuu parallel engine: parallel_run_sys_np batch benchmark."""
 
 import gc
 import statistics
@@ -73,8 +73,7 @@ def prepare(max_stocks, cost=False, curve=False, perf=False):
 
 def run_once(prepared):
     hk = prepared["hk"]
-    runner = hk.parallel_run_sys if prepared.get("curve", False) else hk.parallel_only_run_sys
-    runner(
+    hk.parallel_run_sys_np(
         prepared["sys_list"],
         prepared["query"],
         reset=True,
@@ -113,7 +112,7 @@ def extract_metrics(prepared, sys_list):
 def warmup(prepared):
     if prepared["sys_list"]:
         hk = prepared["hk"]
-        hk.parallel_only_run_sys(
+        hk.parallel_run_sys_np(
             prepared["sys_list"][:1],
             prepared["query"],
             reset=True,
@@ -122,7 +121,7 @@ def warmup(prepared):
 
 
 def main():
-    args = C.parse_engine_args("Hikyuu parallel_only_run_sys EMA cross benchmark")
+    args = C.parse_engine_args("Hikyuu parallel_run_sys_np EMA cross benchmark")
     prepared, meta, load_sec, convert_sec = prepare(
         args.stocks,
         cost=args.cost,

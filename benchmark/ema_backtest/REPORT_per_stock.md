@@ -1,8 +1,8 @@
 # Hikyuu / VectorBT / Backtrader 回测性能对比报告 — 逐股回测
 
-> 生成时间：2026-12-23 04:26:40　|　自动生成脚本：`benchmark/ema_backtest/run_benchmark.py`
+> 生成时间：2026-12-23 18:48:49　|　自动生成脚本：`benchmark/ema_backtest/run_benchmark.py`
 
-本报告对应：一、逐股回测（hikyuu 逐股 / vectorbt 逐股 / backtrader），测试规模 N = 1, 10。全部输出场景（返回资产曲线 / 不返回资产曲线 / 回测+期末绩效统计）合并为一张横向对比表；分红送转统一采用 hikyuu 默认处理口径。
+本报告对应：一、逐股回测（hikyuu 逐股 / vectorbt 逐股 / backtrader），测试规模 N = 1, 10。全部输出场景（返回资产曲线 / 回测+期末绩效统计）合并为一张横向对比表；分红送转统一采用 hikyuu 默认处理口径。
 
 ## 测试环境
 
@@ -19,7 +19,7 @@
 
 ## 数据集与统一口径
 
-- 数据源：系统配置 `/Users/fasiondog/.hikyuu/hikyuu.ini`，统一通过 `hikyuu.interactive` （`load_hikyuu()`）加载，并调用 `sm.wait_data_ready()` 等待预加载完成（导入 8.73s，预加载等待 8.94s）；各引擎统一使用同一份系统预加载的日线数据。
+- 数据源：系统配置 `/Users/fasiondog/.hikyuu/hikyuu.ini`，统一通过 `hikyuu.interactive` （`load_hikyuu()`）加载，并调用 `sm.wait_data_ready()` 等待预加载完成（导入 10.63s，预加载等待 11.92s）；各引擎统一使用同一份系统预加载的日线数据。
 - 引擎规模限制：无。
 - 测试分组：一、逐股回测（hikyuu 逐股 / vectorbt 逐股 / backtrader），规模 N=1, 10。
 - 回测区间：`2015-01-05 ~ 2024-12-30`（约 10 年，日历 2430 根）。**覆盖口径放宽**：不要求所有股票完整覆盖窗口，每只股票使用其自身在窗口内的实际日线（窗口内上市的股票历史较短，窗口内退市的股票仅在其退市日前有效）；实际每只股票日线数 998 ~ 998 根。
@@ -46,14 +46,35 @@
 
 > 图：逐股回测各输出场景中位耗时对比（cost 情景，对数轴）。
 
-| 规模 N | 引擎 | 返回资产曲线 zero (s) | 返回资产曲线 cost (s) | 不返回资产曲线 zero (s) | 不返回资产曲线 cost (s) | 回测 + 期末绩效统计 zero (s) | 回测 + 期末绩效统计 cost (s) |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | hikyuu（逐股票 System.run） | 0.00131 | 0.00075 | 0.00025 | 0.00030 | 0.00048 | 0.00044 |
-| 1 | vectorbt_loop（逐股票循环） | 0.00329 | 0.00414 | 0.00273 | 0.00340 | 0.0219 | 0.0220 |
-| 1 | backtrader | 0.0483 | 0.0479 | 0.0481 | 0.0497 | 0.0494 | 0.0501 |
-| 10 | hikyuu（逐股票 System.run） | 0.0104 | 0.0122 | 0.00375 | 0.00395 | 0.00467 | 0.00563 |
-| 10 | vectorbt_loop（逐股票循环） | 0.0297 | 0.0388 | 0.0228 | 0.0323 | 0.2049 | 0.2161 |
-| 10 | backtrader | 0.7884 | 0.7852 | 0.7953 | 0.7930 | 0.8046 | 0.8113 |
+| 规模 N | 引擎 | 返回资产曲线 zero (s) | 返回资产曲线 cost (s) | 回测 + 期末绩效统计 zero (s) | 回测 + 期末绩效统计 cost (s) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | hikyuu（逐股票 System.run） | 0.00141 | 0.00086 | 0.00053 | 0.00041 |
+| 1 | vectorbt_loop（逐股票循环） | 0.00320 | 0.00402 | 0.0199 | 0.0203 |
+| 1 | backtrader | 0.0464 | 0.0481 | 0.0488 | 0.0475 |
+| 10 | hikyuu（逐股票 System.run） | 0.00994 | 0.0104 | 0.00450 | 0.00470 |
+| 10 | vectorbt_loop（逐股票循环） | 0.0274 | 0.0364 | 0.1930 | 0.2024 |
+| 10 | backtrader | 0.7573 | 0.7651 | 0.7856 | 0.7871 |
+
+### 吞吐量对比
+
+吞吐量 = 回测区间内总 K 线根数 ÷ 中位耗时，单位为万根/秒；同一规模下与耗时互为倒数。
+
+![逐股回测 zero 回测吞吐量对比](results/figures/overview_throughput_per_stock.png)
+
+> 图：逐股回测各输出场景吞吐量对比（zero 情景，对数轴）。
+
+![逐股回测 cost 回测吞吐量对比](results/figures/overview_cost_throughput_per_stock.png)
+
+> 图：逐股回测各输出场景吞吐量对比（cost 情景，对数轴）。
+
+| 规模 N | 引擎 | 返回资产曲线 zero (万根/秒) | 返回资产曲线 cost (万根/秒) | 回测 + 期末绩效统计 zero (万根/秒) | 回测 + 期末绩效统计 cost (万根/秒) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | hikyuu（逐股票 System.run） | 70.6 | 115.7 | 189.1 | 241.0 |
+| 1 | vectorbt_loop（逐股票循环） | 31.2 | 24.8 | 5.0 | 4.9 |
+| 1 | backtrader | 2.2 | 2.1 | 2.0 | 2.1 |
+| 10 | hikyuu（逐股票 System.run） | 165.0 | 157.1 | 364.8 | 349.1 |
+| 10 | vectorbt_loop（逐股票循环） | 59.9 | 45.0 | 8.5 | 8.1 |
+| 10 | backtrader | 2.2 | 2.1 | 2.1 | 2.1 |
 
 ### 一致性校验
 
@@ -68,21 +89,21 @@
 
 > 图：逐股回测各输出场景回测阶段峰值相对基线的内存增量（MB，对数轴）。
 
-| 规模 N | 引擎 | 返回资产曲线 峰值 RSS (MB) | 返回资产曲线 增量 (MB) | 不返回资产曲线 峰值 RSS (MB) | 不返回资产曲线 增量 (MB) | 回测 + 期末绩效统计 峰值 RSS (MB) | 回测 + 期末绩效统计 增量 (MB) |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | hikyuu（逐股票 System.run） | 263.2 | 0.06 | 262.8 | 0.05 | 262.0 | 0.05 |
-| 1 | vectorbt_loop（逐股票循环） | 593.9 | 0.06 | 587.8 | 0.03 | 607.6 | 15.98 |
-| 1 | backtrader | 290.1 | 2.03 | 289.8 | 0.95 | 289.4 | 1.25 |
-| 10 | hikyuu（逐股票 System.run） | 276.6 | 12.77 | 270.4 | 1.73 | 265.2 | 1.16 |
-| 10 | vectorbt_loop（逐股票循环） | 607.2 | 0.08 | 595.0 | 0.06 | 619.1 | 13.02 |
-| 10 | backtrader | 300.3 | 9.22 | 309.4 | 8.77 | 310.7 | 9.41 |
+| 规模 N | 引擎 | 返回资产曲线 峰值 RSS (MB) | 返回资产曲线 增量 (MB) | 回测 + 期末绩效统计 峰值 RSS (MB) | 回测 + 期末绩效统计 增量 (MB) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | hikyuu（逐股票 System.run） | 258.4 | 0.03 | 257.8 | 0.03 |
+| 1 | vectorbt_loop（逐股票循环） | 577.2 | 0.03 | 612.3 | 14.11 |
+| 1 | backtrader | 297.9 | 2.19 | 285.9 | 0.92 |
+| 10 | hikyuu（逐股票 System.run） | 275.4 | 15.41 | 259.2 | 0.36 |
+| 10 | vectorbt_loop（逐股票循环） | 586.0 | 0.06 | 599.4 | 21.27 |
+| 10 | backtrader | 309.1 | 11.12 | 297.6 | 10.11 |
 
 ## 复现方式
 
 ```bash
 python3 -m pip install backtrader vectorbt   # 若尚未安装
-python3 benchmark/ema_backtest/run_benchmark.py --per-stock-sizes 1,10 --batch-sizes 1000,3000,6000 --repeats 3 --output-scenarios curve,no_curve,performance
-# 可用 --output-scenarios curve,no_curve,performance 与 --cost-scenarios zero,cost 控制场景
+python3 benchmark/ema_backtest/run_benchmark.py --per-stock-sizes 1,10 --batch-sizes 1000,3000,6000 --repeats 3 --output-scenarios curve,performance
+# 可用 --output-scenarios curve,performance 与 --cost-scenarios zero,cost 控制场景
 # 默认按规模累积合并已有 results.json（可用 --reset-results 丢弃旧结果）
 # 逐股与批量/并行分别生成报告：REPORT_per_stock.md / REPORT_batch.md
 ```

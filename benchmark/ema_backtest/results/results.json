@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23 04:26:40",
+  "generated_at": "2026-12-23 18:48:49",
   "env": {
     "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
     "machine": "arm64",
@@ -16,8 +16,8 @@
   },
   "config": {
     "hikyuu_config": "/Users/fasiondog/.hikyuu/hikyuu.ini",
-    "preload_import_sec": 8.72677300000214,
-    "preload_wait_sec": 8.937010417001147,
+    "preload_import_sec": 10.63316954199945,
+    "preload_wait_sec": 11.915780166000332,
     "sizes": [
       1,
       10,
@@ -57,7 +57,6 @@
     ],
     "output_scenarios": [
       "curve",
-      "no_curve",
       "performance"
     ],
     "engine_size_limits": {}
@@ -161,7 +160,7 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.022822291997727007,
+            "load_sec": 0.017758291000063764,
             "convert_sec": 0.0,
             "engine": "hikyuu",
             "hikyuu_version": "3.0.3",
@@ -169,13 +168,13 @@
             "round_trips": 16,
             "final_equity": 2131452.0,
             "times": [
-              0.0013742500013904646,
-              0.0013079579985060263,
-              0.0008085000008577481
+              0.0014130839990684763,
+              0.0012412500000209548,
+              0.0018184999989898643
             ],
-            "median_sec": 0.0013079579985060263,
-            "min_sec": 0.0008085000008577481,
-            "max_sec": 0.0013742500013904646
+            "median_sec": 0.0014130839990684763,
+            "min_sec": 0.0012412500000209548,
+            "max_sec": 0.0018184999989898643
           },
           "vectorbt_loop": {
             "mode": "speed",
@@ -192,21 +191,21 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.018723416000284487,
-            "convert_sec": 0.027728665998438373,
+            "load_sec": 0.020170333000351093,
+            "convert_sec": 0.006049458001143648,
             "engine": "vectorbt_loop",
             "vectorbt_version": "1.2.2",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131451.9994477034,
             "times": [
-              0.0033131249983853195,
-              0.0032882500017876737,
-              0.0032646670006215572
+              0.0033250420001422754,
+              0.0030127080008242046,
+              0.003200167000613874
             ],
-            "median_sec": 0.0032882500017876737,
-            "min_sec": 0.0032646670006215572,
-            "max_sec": 0.0033131249983853195
+            "median_sec": 0.003200167000613874,
+            "min_sec": 0.0030127080008242046,
+            "max_sec": 0.0033250420001422754
           },
           "backtrader": {
             "mode": "speed",
@@ -223,21 +222,21 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.021858000000065658,
-            "convert_sec": 0.012998917001823429,
+            "load_sec": 0.016390374999900814,
+            "convert_sec": 0.00560554199910257,
             "engine": "backtrader",
             "backtrader_version": "1.9.78.123",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131452.0,
             "times": [
-              0.048615542000334244,
-              0.04825920900111669,
-              0.04770170800111373
+              0.04508574999999837,
+              0.0464054580006632,
+              0.04737858299995423
             ],
-            "median_sec": 0.04825920900111669,
-            "min_sec": 0.04770170800111373,
-            "max_sec": 0.048615542000334244
+            "median_sec": 0.0464054580006632,
+            "min_sec": 0.04508574999999837,
+            "max_sec": 0.04737858299995423
           }
         },
         "10": {
@@ -265,7 +264,7 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.019846291997964727,
+            "load_sec": 0.01618979200065951,
             "convert_sec": 0.0,
             "engine": "hikyuu",
             "hikyuu_version": "3.0.3",
@@ -273,13 +272,13 @@
             "round_trips": 260,
             "final_equity": 15221054.5,
             "times": [
-              0.013093708999804221,
-              0.01039808399946196,
-              0.009780249998584623
+              0.012491082999986247,
+              0.009941540998624987,
+              0.009834333999606315
             ],
-            "median_sec": 0.01039808399946196,
-            "min_sec": 0.009780249998584623,
-            "max_sec": 0.013093708999804221
+            "median_sec": 0.009941540998624987,
+            "min_sec": 0.009834333999606315,
+            "max_sec": 0.012491082999986247
           },
           "vectorbt_loop": {
             "mode": "speed",
@@ -305,21 +304,21 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.023247416997037362,
-            "convert_sec": 0.014743916999577777,
+            "load_sec": 0.0201325000016368,
+            "convert_sec": 0.013534333998904913,
             "engine": "vectorbt_loop",
             "vectorbt_version": "1.2.2",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.50022595,
             "times": [
-              0.030591750000894535,
-              0.02974375000121654,
-              0.028705666998575907
+              0.028250375000425265,
+              0.027374166000299738,
+              0.026806208999914816
             ],
-            "median_sec": 0.02974375000121654,
-            "min_sec": 0.028705666998575907,
-            "max_sec": 0.030591750000894535
+            "median_sec": 0.027374166000299738,
+            "min_sec": 0.026806208999914816,
+            "max_sec": 0.028250375000425265
           },
           "backtrader": {
             "mode": "speed",
@@ -345,21 +344,21 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.018901957999332808,
-            "convert_sec": 0.014154749998851912,
+            "load_sec": 0.0197390829998767,
+            "convert_sec": 0.012751334001222858,
             "engine": "backtrader",
             "backtrader_version": "1.9.78.123",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.499999998,
             "times": [
-              0.787368958001025,
-              0.7883723329978238,
-              0.794217042002856
+              0.7556373329989583,
+              0.7572724579986243,
+              0.7624118750009075
             ],
-            "median_sec": 0.7883723329978238,
-            "min_sec": 0.787368958001025,
-            "max_sec": 0.794217042002856
+            "median_sec": 0.7572724579986243,
+            "min_sec": 0.7556373329989583,
+            "max_sec": 0.7624118750009075
           }
         },
         "1000": {
@@ -387,7 +386,7 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.030141458999423776,
+            "load_sec": 0.028899708999233553,
             "convert_sec": 0.0,
             "engine": "hikyuu_parallel",
             "hikyuu_version": "3.0.3",
@@ -395,13 +394,13 @@
             "round_trips": 33427,
             "final_equity": 1524647154.2900014,
             "times": [
-              1.8869236659993476,
-              1.2008672090014443,
-              1.195719833001931
+              0.30806945800031826,
+              0.29355458400095813,
+              0.2944103339996218
             ],
-            "median_sec": 1.2008672090014443,
-            "min_sec": 1.195719833001931,
-            "max_sec": 1.8869236659993476
+            "median_sec": 0.2944103339996218,
+            "min_sec": 0.29355458400095813,
+            "max_sec": 0.30806945800031826
           },
           "vectorbt": {
             "mode": "speed",
@@ -427,21 +426,21 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.028216041999257868,
-            "convert_sec": 1.1004799160000402,
+            "load_sec": 0.029448665998643264,
+            "convert_sec": 1.0332777080002415,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 67116,
             "round_trips": 33427,
             "final_equity": 1524643635.2148647,
             "times": [
-              0.3341400839999551,
-              0.35941037500015227,
-              0.3321933750012249
+              0.32360616699952516,
+              0.3764352500002133,
+              0.32619912500013015
             ],
-            "median_sec": 0.3341400839999551,
-            "min_sec": 0.3321933750012249,
-            "max_sec": 0.35941037500015227
+            "median_sec": 0.32619912500013015,
+            "min_sec": 0.32360616699952516,
+            "max_sec": 0.3764352500002133
           }
         },
         "3000": {
@@ -469,7 +468,7 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.04508949999944889,
+            "load_sec": 0.04278404199976649,
             "convert_sec": 0.0,
             "engine": "hikyuu_parallel",
             "hikyuu_version": "3.0.3",
@@ -477,11 +476,11 @@
             "round_trips": 101914,
             "final_equity": 3632265296.0800033,
             "times": [
-              6.741802166001435
+              0.9354937500011147
             ],
-            "median_sec": 6.741802166001435,
-            "min_sec": 6.741802166001435,
-            "max_sec": 6.741802166001435
+            "median_sec": 0.9354937500011147,
+            "min_sec": 0.9354937500011147,
+            "max_sec": 0.9354937500011147
           },
           "vectorbt": {
             "mode": "speed",
@@ -507,19 +506,19 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.04891204199884669,
-            "convert_sec": 3.4413627499998256,
+            "load_sec": 0.04253574999893317,
+            "convert_sec": 3.214590458999737,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 204929,
             "round_trips": 101914,
             "final_equity": 3632259600.0945787,
             "times": [
-              1.1173209160006081
+              0.9891973339999822
             ],
-            "median_sec": 1.1173209160006081,
-            "min_sec": 1.1173209160006081,
-            "max_sec": 1.1173209160006081
+            "median_sec": 0.9891973339999822,
+            "min_sec": 0.9891973339999822,
+            "max_sec": 0.9891973339999822
           }
         },
         "6000": {
@@ -547,7 +546,7 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.06313170800058288,
+            "load_sec": 0.05586366599891335,
             "convert_sec": 0.0,
             "engine": "hikyuu_parallel",
             "hikyuu_version": "3.0.3",
@@ -555,11 +554,11 @@
             "round_trips": 152578,
             "final_equity": 5785272612.690006,
             "times": [
-              10.601089292002143
+              1.3807689169989317
             ],
-            "median_sec": 10.601089292002143,
-            "min_sec": 10.601089292002143,
-            "max_sec": 10.601089292002143
+            "median_sec": 1.3807689169989317,
+            "min_sec": 1.3807689169989317,
+            "max_sec": 1.3807689169989317
           },
           "vectorbt": {
             "mode": "speed",
@@ -585,19 +584,19 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.06010275000153342,
-            "convert_sec": 5.518255290997331,
+            "load_sec": 0.05607979200067348,
+            "convert_sec": 5.194535583001198,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 307079,
             "round_trips": 152578,
             "final_equity": 5785264504.406017,
             "times": [
-              2.22064975000103
+              2.0112184590016113
             ],
-            "median_sec": 2.22064975000103,
-            "min_sec": 2.22064975000103,
-            "max_sec": 2.22064975000103
+            "median_sec": 2.0112184590016113,
+            "min_sec": 2.0112184590016113,
+            "max_sec": 2.0112184590016113
           }
         }
       },
@@ -618,16 +617,16 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.021406374999060063,
+            "load_sec": 0.020229917001415743,
             "convert_sec": 0.0,
             "engine": "hikyuu",
             "hikyuu_version": "3.0.3",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131452.0,
-            "baseline_rss_mb": 263.09375,
-            "peak_rss_mb": 263.15625,
-            "delta_rss_mb": 0.0625
+            "baseline_rss_mb": 258.34375,
+            "peak_rss_mb": 258.375,
+            "delta_rss_mb": 0.03125
           },
           "vectorbt_loop": {
             "mode": "memory",
@@ -644,1346 +643,21 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.019067165998421842,
-            "convert_sec": 0.005305415998009266,
+            "load_sec": 0.02012483299949963,
+            "convert_sec": 0.0051498339998943266,
             "engine": "vectorbt_loop",
             "vectorbt_version": "1.2.2",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131451.9994477034,
-            "baseline_rss_mb": 593.8125,
-            "peak_rss_mb": 593.875,
-            "delta_rss_mb": 0.0625
-          },
-          "backtrader": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 1,
-            "calendar_bars": 2430,
-            "bars_min": 998,
-            "bars_max": 998,
-            "total_bars": 998,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000"
-            ],
-            "load_sec": 0.020408207998116268,
-            "convert_sec": 0.005656000001181383,
-            "engine": "backtrader",
-            "backtrader_version": "1.9.78.123",
-            "fills": 32,
-            "round_trips": 16,
-            "final_equity": 2131452.0,
-            "baseline_rss_mb": 288.09375,
-            "peak_rss_mb": 290.125,
-            "delta_rss_mb": 2.03125
-          }
-        },
-        "10": {
-          "hikyuu": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 10,
-            "calendar_bars": 2430,
-            "bars_min": 145,
-            "bars_max": 2430,
-            "total_bars": 16404,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.018881625001085922,
-            "convert_sec": 0.0,
-            "engine": "hikyuu",
-            "hikyuu_version": "3.0.3",
-            "fills": 525,
-            "round_trips": 260,
-            "final_equity": 15221054.5,
-            "baseline_rss_mb": 263.84375,
-            "peak_rss_mb": 276.609375,
-            "delta_rss_mb": 12.765625
-          },
-          "vectorbt_loop": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 10,
-            "calendar_bars": 2430,
-            "bars_min": 145,
-            "bars_max": 2430,
-            "total_bars": 16404,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.021449541000038153,
-            "convert_sec": 0.015446833000169136,
-            "engine": "vectorbt_loop",
-            "vectorbt_version": "1.2.2",
-            "fills": 525,
-            "round_trips": 260,
-            "final_equity": 15221054.50022595,
-            "baseline_rss_mb": 607.09375,
-            "peak_rss_mb": 607.171875,
-            "delta_rss_mb": 0.078125
-          },
-          "backtrader": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 10,
-            "calendar_bars": 2430,
-            "bars_min": 145,
-            "bars_max": 2430,
-            "total_bars": 16404,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.018459000002621906,
-            "convert_sec": 0.013944375001301523,
-            "engine": "backtrader",
-            "backtrader_version": "1.9.78.123",
-            "fills": 525,
-            "round_trips": 260,
-            "final_equity": 15221054.499999998,
-            "baseline_rss_mb": 291.125,
-            "peak_rss_mb": 300.34375,
-            "delta_rss_mb": 9.21875
-          }
-        },
-        "1000": {
-          "hikyuu_parallel": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 1000,
-            "calendar_bars": 2430,
-            "bars_min": 3,
-            "bars_max": 2430,
-            "total_bars": 1960449,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.031156834000285016,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 67116,
-            "round_trips": 33427,
-            "final_equity": 1524647154.2900014,
-            "baseline_rss_mb": 453.3125,
-            "peak_rss_mb": 1023.296875,
-            "delta_rss_mb": 569.984375
-          },
-          "vectorbt": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 1000,
-            "calendar_bars": 2430,
-            "bars_min": 3,
-            "bars_max": 2430,
-            "total_bars": 1960449,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.03260425000189571,
-            "convert_sec": 1.100675792000402,
-            "engine": "vectorbt",
-            "vectorbt_version": "1.2.2",
-            "fills": 67116,
-            "round_trips": 33427,
-            "final_equity": 1524643635.2148647,
-            "baseline_rss_mb": 1342.9375,
-            "peak_rss_mb": 1346.578125,
-            "delta_rss_mb": 3.640625
-          }
-        },
-        "3000": {
-          "hikyuu_parallel": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 3000,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 6008900,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.05359916599991266,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 204929,
-            "round_trips": 101914,
-            "final_equity": 3632265296.0800033,
-            "baseline_rss_mb": 808.3125,
-            "peak_rss_mb": 2376.703125,
-            "delta_rss_mb": 1568.390625
-          },
-          "vectorbt": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 3000,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 6008900,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.04859704200134729,
-            "convert_sec": 3.4669064590016205,
-            "engine": "vectorbt",
-            "vectorbt_version": "1.2.2",
-            "fills": 204929,
-            "round_trips": 101914,
-            "final_equity": 3632259600.0945787,
-            "baseline_rss_mb": 2714.21875,
-            "peak_rss_mb": 2775.1875,
-            "delta_rss_mb": 60.96875
-          }
-        },
-        "6000": {
-          "hikyuu_parallel": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 5325,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 9041391,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.06912691699835705,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 307079,
-            "round_trips": 152578,
-            "final_equity": 5785272612.690006,
-            "baseline_rss_mb": 1079.46875,
-            "peak_rss_mb": 3124.546875,
-            "delta_rss_mb": 2045.078125
-          },
-          "vectorbt": {
-            "mode": "memory",
-            "cost": false,
-            "curve": true,
-            "perf": false,
-            "stock_count": 5325,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 9041391,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.0838271659995371,
-            "convert_sec": 5.422956000002159,
-            "engine": "vectorbt",
-            "vectorbt_version": "1.2.2",
-            "fills": 307079,
-            "round_trips": 152578,
-            "final_equity": 5785264504.406017,
-            "baseline_rss_mb": 2789.28125,
-            "peak_rss_mb": 3601.640625,
-            "delta_rss_mb": 812.359375
-          }
-        }
-      },
-      "cost": {
-        "commission": 0.0003,
-        "slippage": 0.0002,
-        "speed": {
-          "1": {
-            "hikyuu": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 1,
-              "calendar_bars": 2430,
-              "bars_min": 998,
-              "bars_max": 998,
-              "total_bars": 998,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000"
-              ],
-              "load_sec": 0.02238108299934538,
-              "convert_sec": 0.0,
-              "engine": "hikyuu",
-              "hikyuu_version": "3.0.3",
-              "fills": 32,
-              "round_trips": 16,
-              "final_equity": 2112077.16,
-              "times": [
-                0.0014560409981640987,
-                0.0007487500006391201,
-                0.0007310410001082346
-              ],
-              "median_sec": 0.0007487500006391201,
-              "min_sec": 0.0007310410001082346,
-              "max_sec": 0.0014560409981640987
-            },
-            "vectorbt_loop": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 1,
-              "calendar_bars": 2430,
-              "bars_min": 998,
-              "bars_max": 998,
-              "total_bars": 998,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000"
-              ],
-              "load_sec": 0.02001383400056511,
-              "convert_sec": 0.006630208001297433,
-              "engine": "vectorbt_loop",
-              "vectorbt_version": "1.2.2",
-              "fills": 32,
-              "round_trips": 16,
-              "final_equity": 2112077.172047536,
-              "times": [
-                0.004273874998034444,
-                0.004005582999525359,
-                0.004140791999816429
-              ],
-              "median_sec": 0.004140791999816429,
-              "min_sec": 0.004005582999525359,
-              "max_sec": 0.004273874998034444
-            },
-            "backtrader": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 1,
-              "calendar_bars": 2430,
-              "bars_min": 998,
-              "bars_max": 998,
-              "total_bars": 998,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000"
-              ],
-              "load_sec": 0.018065833999571623,
-              "convert_sec": 0.005680042002495611,
-              "engine": "backtrader",
-              "backtrader_version": "1.9.78.123",
-              "fills": 32,
-              "round_trips": 16,
-              "final_equity": 2112077.1726,
-              "times": [
-                0.04794824999771663,
-                0.04752816700056428,
-                0.04905500000313623
-              ],
-              "median_sec": 0.04794824999771663,
-              "min_sec": 0.04752816700056428,
-              "max_sec": 0.04905500000313623
-            }
-          },
-          "10": {
-            "hikyuu": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 10,
-              "calendar_bars": 2430,
-              "bars_min": 145,
-              "bars_max": 2430,
-              "total_bars": 16404,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.017684333000943298,
-              "convert_sec": 0.0,
-              "engine": "hikyuu",
-              "hikyuu_version": "3.0.3",
-              "fills": 525,
-              "round_trips": 260,
-              "final_equity": 15010796.04,
-              "times": [
-                0.012863957999798004,
-                0.0122272080006951,
-                0.009957917001884198
-              ],
-              "median_sec": 0.0122272080006951,
-              "min_sec": 0.009957917001884198,
-              "max_sec": 0.012863957999798004
-            },
-            "vectorbt_loop": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 10,
-              "calendar_bars": 2430,
-              "bars_min": 145,
-              "bars_max": 2430,
-              "total_bars": 16404,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.020706999999674736,
-              "convert_sec": 0.015030040998681216,
-              "engine": "vectorbt_loop",
-              "vectorbt_version": "1.2.2",
-              "fills": 525,
-              "round_trips": 260,
-              "final_equity": 15010796.115381468,
-              "times": [
-                1.1551209169992944,
-                0.038820750000013504,
-                0.03844320799908019
-              ],
-              "median_sec": 0.038820750000013504,
-              "min_sec": 0.03844320799908019,
-              "max_sec": 1.1551209169992944
-            },
-            "backtrader": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 10,
-              "calendar_bars": 2430,
-              "bars_min": 145,
-              "bars_max": 2430,
-              "total_bars": 16404,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.02046379100283957,
-              "convert_sec": 0.014110000000073342,
-              "engine": "backtrader",
-              "backtrader_version": "1.9.78.123",
-              "fills": 525,
-              "round_trips": 260,
-              "final_equity": 15010796.119655002,
-              "times": [
-                0.7810497079990455,
-                0.8542790829997102,
-                0.7851558750007825
-              ],
-              "median_sec": 0.7851558750007825,
-              "min_sec": 0.7810497079990455,
-              "max_sec": 0.8542790829997102
-            }
-          },
-          "1000": {
-            "hikyuu_parallel": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 1000,
-              "calendar_bars": 2430,
-              "bars_min": 3,
-              "bars_max": 2430,
-              "total_bars": 1960449,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.03015508300086367,
-              "convert_sec": 0.0,
-              "engine": "hikyuu_parallel",
-              "hikyuu_version": "3.0.3",
-              "fills": 67116,
-              "round_trips": 33427,
-              "final_equity": 1498930246.4700017,
-              "times": [
-                2.0488939589995425,
-                1.2353961669978162,
-                1.2262057080006343
-              ],
-              "median_sec": 1.2353961669978162,
-              "min_sec": 1.2262057080006343,
-              "max_sec": 2.0488939589995425
-            },
-            "vectorbt": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 1000,
-              "calendar_bars": 2430,
-              "bars_min": 3,
-              "bars_max": 2430,
-              "total_bars": 1960449,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.0328198750030424,
-              "convert_sec": 1.1107832080015214,
-              "engine": "vectorbt",
-              "vectorbt_version": "1.2.2",
-              "fills": 67116,
-              "round_trips": 33427,
-              "final_equity": 1498930251.9202933,
-              "times": [
-                0.3782280420018651,
-                0.4605786669999361,
-                0.47400912499870174
-              ],
-              "median_sec": 0.4605786669999361,
-              "min_sec": 0.3782280420018651,
-              "max_sec": 0.47400912499870174
-            }
-          },
-          "3000": {
-            "hikyuu_parallel": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 3000,
-              "calendar_bars": 2430,
-              "bars_min": 1,
-              "bars_max": 2430,
-              "total_bars": 6008900,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.050234041998919565,
-              "convert_sec": 0.0,
-              "engine": "hikyuu_parallel",
-              "hikyuu_version": "3.0.3",
-              "fills": 204929,
-              "round_trips": 101914,
-              "final_equity": 3557120179.59,
-              "times": [
-                6.754368166999484
-              ],
-              "median_sec": 6.754368166999484,
-              "min_sec": 6.754368166999484,
-              "max_sec": 6.754368166999484
-            },
-            "vectorbt": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 3000,
-              "calendar_bars": 2430,
-              "bars_min": 1,
-              "bars_max": 2430,
-              "total_bars": 6008900,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.04832429100133595,
-              "convert_sec": 3.441355625000142,
-              "engine": "vectorbt",
-              "vectorbt_version": "1.2.2",
-              "fills": 204929,
-              "round_trips": 101914,
-              "final_equity": 3557120174.538136,
-              "times": [
-                1.2611909999977797
-              ],
-              "median_sec": 1.2611909999977797,
-              "min_sec": 1.2611909999977797,
-              "max_sec": 1.2611909999977797
-            }
-          },
-          "6000": {
-            "hikyuu_parallel": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 5325,
-              "calendar_bars": 2430,
-              "bars_min": 1,
-              "bars_max": 2430,
-              "total_bars": 9041391,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.06096858300224994,
-              "convert_sec": 0.0,
-              "engine": "hikyuu_parallel",
-              "hikyuu_version": "3.0.3",
-              "fills": 307079,
-              "round_trips": 152578,
-              "final_equity": 5672494464.900018,
-              "times": [
-                10.588876457997685
-              ],
-              "median_sec": 10.588876457997685,
-              "min_sec": 10.588876457997685,
-              "max_sec": 10.588876457997685
-            },
-            "vectorbt": {
-              "mode": "speed",
-              "cost": true,
-              "curve": true,
-              "perf": false,
-              "stock_count": 5325,
-              "calendar_bars": 2430,
-              "bars_min": 1,
-              "bars_max": 2430,
-              "total_bars": 9041391,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.07671370900061447,
-              "convert_sec": 5.528672333999566,
-              "engine": "vectorbt",
-              "vectorbt_version": "1.2.2",
-              "fills": 307079,
-              "round_trips": 152578,
-              "final_equity": 5672494478.667315,
-              "times": [
-                2.3999621250004566
-              ],
-              "median_sec": 2.3999621250004566,
-              "min_sec": 2.3999621250004566,
-              "max_sec": 2.3999621250004566
-            }
-          }
-        }
-      }
-    },
-    "no_curve": {
-      "speed": {
-        "1": {
-          "hikyuu": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 1,
-            "calendar_bars": 2430,
-            "bars_min": 998,
-            "bars_max": 998,
-            "total_bars": 998,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000"
-            ],
-            "load_sec": 0.01983341700179153,
-            "convert_sec": 0.0,
-            "engine": "hikyuu",
-            "hikyuu_version": "3.0.3",
-            "fills": 32,
-            "round_trips": 16,
-            "final_equity": 2131452.0,
-            "times": [
-              0.00043287500011501834,
-              0.00025366599948029034,
-              0.00025258400273742154
-            ],
-            "median_sec": 0.00025366599948029034,
-            "min_sec": 0.00025258400273742154,
-            "max_sec": 0.00043287500011501834
-          },
-          "vectorbt_loop": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 1,
-            "calendar_bars": 2430,
-            "bars_min": 998,
-            "bars_max": 998,
-            "total_bars": 998,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000"
-            ],
-            "load_sec": 0.02106212500075344,
-            "convert_sec": 0.006457666000642348,
-            "engine": "vectorbt_loop",
-            "vectorbt_version": "1.2.2",
-            "fills": 32,
-            "round_trips": 16,
-            "final_equity": 2131451.9994477034,
-            "times": [
-              0.00278279099802603,
-              0.002729667001403868,
-              0.0025507079990347847
-            ],
-            "median_sec": 0.002729667001403868,
-            "min_sec": 0.0025507079990347847,
-            "max_sec": 0.00278279099802603
-          },
-          "backtrader": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 1,
-            "calendar_bars": 2430,
-            "bars_min": 998,
-            "bars_max": 998,
-            "total_bars": 998,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000"
-            ],
-            "load_sec": 0.019929417001549155,
-            "convert_sec": 0.006274083996686386,
-            "engine": "backtrader",
-            "backtrader_version": "1.9.78.123",
-            "fills": 32,
-            "round_trips": 16,
-            "final_equity": 2131452.0,
-            "times": [
-              0.04807954100033385,
-              0.04783024999778718,
-              0.04830095799843548
-            ],
-            "median_sec": 0.04807954100033385,
-            "min_sec": 0.04783024999778718,
-            "max_sec": 0.04830095799843548
-          }
-        },
-        "10": {
-          "hikyuu": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 10,
-            "calendar_bars": 2430,
-            "bars_min": 145,
-            "bars_max": 2430,
-            "total_bars": 16404,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.021999624997988576,
-            "convert_sec": 0.0,
-            "engine": "hikyuu",
-            "hikyuu_version": "3.0.3",
-            "fills": 525,
-            "round_trips": 260,
-            "final_equity": 15221054.5,
-            "times": [
-              0.004226124998240266,
-              0.003747624999959953,
-              0.0037066670010972302
-            ],
-            "median_sec": 0.003747624999959953,
-            "min_sec": 0.0037066670010972302,
-            "max_sec": 0.004226124998240266
-          },
-          "vectorbt_loop": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 10,
-            "calendar_bars": 2430,
-            "bars_min": 145,
-            "bars_max": 2430,
-            "total_bars": 16404,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.02231016699806787,
-            "convert_sec": 0.015414958998007933,
-            "engine": "vectorbt_loop",
-            "vectorbt_version": "1.2.2",
-            "fills": 525,
-            "round_trips": 260,
-            "final_equity": 15221054.50022595,
-            "times": [
-              0.023725540999294026,
-              0.022761958000046434,
-              0.022825584001111565
-            ],
-            "median_sec": 0.022825584001111565,
-            "min_sec": 0.022761958000046434,
-            "max_sec": 0.023725540999294026
-          },
-          "backtrader": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 10,
-            "calendar_bars": 2430,
-            "bars_min": 145,
-            "bars_max": 2430,
-            "total_bars": 16404,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.018739041999651818,
-            "convert_sec": 0.01360374999785563,
-            "engine": "backtrader",
-            "backtrader_version": "1.9.78.123",
-            "fills": 525,
-            "round_trips": 260,
-            "final_equity": 15221054.499999998,
-            "times": [
-              0.7889406670001335,
-              0.7979559590021381,
-              0.795260667000548
-            ],
-            "median_sec": 0.795260667000548,
-            "min_sec": 0.7889406670001335,
-            "max_sec": 0.7979559590021381
-          }
-        },
-        "1000": {
-          "hikyuu_parallel": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 1000,
-            "calendar_bars": 2430,
-            "bars_min": 3,
-            "bars_max": 2430,
-            "total_bars": 1960449,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.029747458000201732,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 67116,
-            "round_trips": 33427,
-            "final_equity": 1524647154.2900014,
-            "times": [
-              0.30902537500151084,
-              0.2940101250023872,
-              0.2939208329989924
-            ],
-            "median_sec": 0.2940101250023872,
-            "min_sec": 0.2939208329989924,
-            "max_sec": 0.30902537500151084
-          },
-          "vectorbt": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 1000,
-            "calendar_bars": 2430,
-            "bars_min": 3,
-            "bars_max": 2430,
-            "total_bars": 1960449,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.029267666999658104,
-            "convert_sec": 1.1187375419976888,
-            "engine": "vectorbt",
-            "vectorbt_version": "1.2.2",
-            "fills": 67116,
-            "round_trips": 33427,
-            "final_equity": 1524643635.2148647,
-            "times": [
-              0.2846734999984619,
-              0.284983249999641,
-              0.28902866700082086
-            ],
-            "median_sec": 0.284983249999641,
-            "min_sec": 0.2846734999984619,
-            "max_sec": 0.28902866700082086
-          }
-        },
-        "3000": {
-          "hikyuu_parallel": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 3000,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 6008900,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.05015908300265437,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 204929,
-            "round_trips": 101914,
-            "final_equity": 3632265296.0800033,
-            "times": [
-              0.9110322919987084
-            ],
-            "median_sec": 0.9110322919987084,
-            "min_sec": 0.9110322919987084,
-            "max_sec": 0.9110322919987084
-          },
-          "vectorbt": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 3000,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 6008900,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.04693933300222852,
-            "convert_sec": 3.4102898749988526,
-            "engine": "vectorbt",
-            "vectorbt_version": "1.2.2",
-            "fills": 204929,
-            "round_trips": 101914,
-            "final_equity": 3632259600.0945787,
-            "times": [
-              0.9317865000011807
-            ],
-            "median_sec": 0.9317865000011807,
-            "min_sec": 0.9317865000011807,
-            "max_sec": 0.9317865000011807
-          }
-        },
-        "6000": {
-          "hikyuu_parallel": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 5325,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 9041391,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.07734691700170515,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 307079,
-            "round_trips": 152578,
-            "final_equity": 5785272612.690006,
-            "times": [
-              1.375468665999506
-            ],
-            "median_sec": 1.375468665999506,
-            "min_sec": 1.375468665999506,
-            "max_sec": 1.375468665999506
-          },
-          "vectorbt": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 5325,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 9041391,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.05882362500051386,
-            "convert_sec": 5.525430207999307,
-            "engine": "vectorbt",
-            "vectorbt_version": "1.2.2",
-            "fills": 307079,
-            "round_trips": 152578,
-            "final_equity": 5785264504.406017,
-            "times": [
-              1.7629040829997393
-            ],
-            "median_sec": 1.7629040829997393,
-            "min_sec": 1.7629040829997393,
-            "max_sec": 1.7629040829997393
-          }
-        }
-      },
-      "memory": {
-        "1": {
-          "hikyuu": {
-            "mode": "memory",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 1,
-            "calendar_bars": 2430,
-            "bars_min": 998,
-            "bars_max": 998,
-            "total_bars": 998,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000"
-            ],
-            "load_sec": 0.022285167000518413,
-            "convert_sec": 0.0,
-            "engine": "hikyuu",
-            "hikyuu_version": "3.0.3",
-            "fills": 32,
-            "round_trips": 16,
-            "final_equity": 2131452.0,
-            "baseline_rss_mb": 262.703125,
-            "peak_rss_mb": 262.75,
-            "delta_rss_mb": 0.046875
-          },
-          "vectorbt_loop": {
-            "mode": "memory",
-            "cost": false,
-            "curve": false,
-            "perf": false,
-            "stock_count": 1,
-            "calendar_bars": 2430,
-            "bars_min": 998,
-            "bars_max": 998,
-            "total_bars": 998,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000"
-            ],
-            "load_sec": 0.019868125000357395,
-            "convert_sec": 0.005689749999874039,
-            "engine": "vectorbt_loop",
-            "vectorbt_version": "1.2.2",
-            "fills": 32,
-            "round_trips": 16,
-            "final_equity": 2131451.9994477034,
-            "baseline_rss_mb": 587.75,
-            "peak_rss_mb": 587.78125,
+            "baseline_rss_mb": 577.171875,
+            "peak_rss_mb": 577.203125,
             "delta_rss_mb": 0.03125
           },
           "backtrader": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 1,
             "calendar_bars": 2430,
@@ -1995,23 +669,23 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.018115999999281485,
-            "convert_sec": 0.005994167000608286,
+            "load_sec": 0.01971741600027599,
+            "convert_sec": 0.005363917000067886,
             "engine": "backtrader",
             "backtrader_version": "1.9.78.123",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131452.0,
-            "baseline_rss_mb": 288.828125,
-            "peak_rss_mb": 289.78125,
-            "delta_rss_mb": 0.953125
+            "baseline_rss_mb": 295.734375,
+            "peak_rss_mb": 297.921875,
+            "delta_rss_mb": 2.1875
           }
         },
         "10": {
           "hikyuu": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 10,
             "calendar_bars": 2430,
@@ -2032,21 +706,21 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.017937583001184976,
+            "load_sec": 0.016403790999902412,
             "convert_sec": 0.0,
             "engine": "hikyuu",
             "hikyuu_version": "3.0.3",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.5,
-            "baseline_rss_mb": 268.671875,
-            "peak_rss_mb": 270.40625,
-            "delta_rss_mb": 1.734375
+            "baseline_rss_mb": 260.015625,
+            "peak_rss_mb": 275.421875,
+            "delta_rss_mb": 15.40625
           },
           "vectorbt_loop": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 10,
             "calendar_bars": 2430,
@@ -2067,21 +741,21 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.0187127919998602,
-            "convert_sec": 0.015438416001416044,
+            "load_sec": 0.016563459001190495,
+            "convert_sec": 0.013822458000504412,
             "engine": "vectorbt_loop",
             "vectorbt_version": "1.2.2",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.50022595,
-            "baseline_rss_mb": 594.890625,
-            "peak_rss_mb": 594.953125,
+            "baseline_rss_mb": 585.90625,
+            "peak_rss_mb": 585.96875,
             "delta_rss_mb": 0.0625
           },
           "backtrader": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 10,
             "calendar_bars": 2430,
@@ -2102,23 +776,23 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.024329042000317713,
-            "convert_sec": 0.014644499999121763,
+            "load_sec": 0.02042766600061441,
+            "convert_sec": 0.0126836249983171,
             "engine": "backtrader",
             "backtrader_version": "1.9.78.123",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.499999998,
-            "baseline_rss_mb": 300.671875,
-            "peak_rss_mb": 309.4375,
-            "delta_rss_mb": 8.765625
+            "baseline_rss_mb": 297.9375,
+            "peak_rss_mb": 309.0625,
+            "delta_rss_mb": 11.125
           }
         },
         "1000": {
           "hikyuu_parallel": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 1000,
             "calendar_bars": 2430,
@@ -2139,21 +813,21 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.030488582997350022,
+            "load_sec": 0.02817966699876706,
             "convert_sec": 0.0,
             "engine": "hikyuu_parallel",
             "hikyuu_version": "3.0.3",
             "fills": 67116,
             "round_trips": 33427,
             "final_equity": 1524647154.2900014,
-            "baseline_rss_mb": 453.390625,
-            "peak_rss_mb": 525.390625,
-            "delta_rss_mb": 72.0
+            "baseline_rss_mb": 451.3125,
+            "peak_rss_mb": 600.59375,
+            "delta_rss_mb": 149.28125
           },
           "vectorbt": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 1000,
             "calendar_bars": 2430,
@@ -2174,23 +848,23 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.03175633399951039,
-            "convert_sec": 1.120816124999692,
+            "load_sec": 0.02446345799944538,
+            "convert_sec": 1.0299531250002474,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 67116,
             "round_trips": 33427,
             "final_equity": 1524643635.2148647,
-            "baseline_rss_mb": 1344.578125,
-            "peak_rss_mb": 1352.578125,
-            "delta_rss_mb": 8.0
+            "baseline_rss_mb": 1334.203125,
+            "peak_rss_mb": 1345.328125,
+            "delta_rss_mb": 11.125
           }
         },
         "3000": {
           "hikyuu_parallel": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 3000,
             "calendar_bars": 2430,
@@ -2211,21 +885,21 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.048401750002085464,
+            "load_sec": 0.04453116700096871,
             "convert_sec": 0.0,
             "engine": "hikyuu_parallel",
             "hikyuu_version": "3.0.3",
             "fills": 204929,
             "round_trips": 101914,
             "final_equity": 3632265296.0800033,
-            "baseline_rss_mb": 808.578125,
-            "peak_rss_mb": 1003.140625,
-            "delta_rss_mb": 194.5625
+            "baseline_rss_mb": 805.8125,
+            "peak_rss_mb": 1260.46875,
+            "delta_rss_mb": 454.65625
           },
           "vectorbt": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 3000,
             "calendar_bars": 2430,
@@ -2246,23 +920,23 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.04857283400269807,
-            "convert_sec": 3.4204349579995323,
+            "load_sec": 0.04767924999941897,
+            "convert_sec": 3.2162698749998526,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 204929,
             "round_trips": 101914,
             "final_equity": 3632259600.0945787,
-            "baseline_rss_mb": 2698.84375,
-            "peak_rss_mb": 2796.5,
-            "delta_rss_mb": 97.65625
+            "baseline_rss_mb": 2877.140625,
+            "peak_rss_mb": 2932.046875,
+            "delta_rss_mb": 54.90625
           }
         },
         "6000": {
           "hikyuu_parallel": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 5325,
             "calendar_bars": 2430,
@@ -2283,21 +957,21 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.06039733299985528,
+            "load_sec": 0.05333941699973366,
             "convert_sec": 0.0,
             "engine": "hikyuu_parallel",
             "hikyuu_version": "3.0.3",
             "fills": 307079,
             "round_trips": 152578,
             "final_equity": 5785272612.690006,
-            "baseline_rss_mb": 1079.359375,
-            "peak_rss_mb": 1367.453125,
-            "delta_rss_mb": 288.09375
+            "baseline_rss_mb": 1073.640625,
+            "peak_rss_mb": 1749.421875,
+            "delta_rss_mb": 675.78125
           },
           "vectorbt": {
             "mode": "memory",
             "cost": false,
-            "curve": false,
+            "curve": true,
             "perf": false,
             "stock_count": 5325,
             "calendar_bars": 2430,
@@ -2318,16 +992,16 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.08449225000003935,
-            "convert_sec": 5.5935895420007,
+            "load_sec": 0.061565792000692454,
+            "convert_sec": 5.2616167920004955,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 307079,
             "round_trips": 152578,
             "final_equity": 5785264504.406017,
-            "baseline_rss_mb": 2437.375,
-            "peak_rss_mb": 3596.140625,
-            "delta_rss_mb": 1158.765625
+            "baseline_rss_mb": 2892.375,
+            "peak_rss_mb": 3803.40625,
+            "delta_rss_mb": 911.03125
           }
         }
       },
@@ -2339,7 +1013,7 @@
             "hikyuu": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 1,
               "calendar_bars": 2430,
@@ -2351,7 +1025,7 @@
               "sample_codes": [
                 "BJ920000"
               ],
-              "load_sec": 0.02344762499706121,
+              "load_sec": 0.02162862500154006,
               "convert_sec": 0.0,
               "engine": "hikyuu",
               "hikyuu_version": "3.0.3",
@@ -2359,18 +1033,18 @@
               "round_trips": 16,
               "final_equity": 2112077.16,
               "times": [
-                0.00026829100170289166,
-                0.00030300000071292743,
-                0.00037083300048834644
+                0.0015295419998437865,
+                0.0008625829996162793,
+                0.000805874999059597
               ],
-              "median_sec": 0.00030300000071292743,
-              "min_sec": 0.00026829100170289166,
-              "max_sec": 0.00037083300048834644
+              "median_sec": 0.0008625829996162793,
+              "min_sec": 0.000805874999059597,
+              "max_sec": 0.0015295419998437865
             },
             "vectorbt_loop": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 1,
               "calendar_bars": 2430,
@@ -2382,26 +1056,26 @@
               "sample_codes": [
                 "BJ920000"
               ],
-              "load_sec": 0.02217679100067471,
-              "convert_sec": 0.006900209002196789,
+              "load_sec": 0.016407207998781814,
+              "convert_sec": 0.009473874999457621,
               "engine": "vectorbt_loop",
               "vectorbt_version": "1.2.2",
               "fills": 32,
               "round_trips": 16,
               "final_equity": 2112077.172047536,
               "times": [
-                0.0038655419994029216,
-                0.003391500002180692,
-                0.0033998340004472993
+                0.0040237079992948566,
+                0.004027625000162516,
+                0.003776583000217215
               ],
-              "median_sec": 0.0033998340004472993,
-              "min_sec": 0.003391500002180692,
-              "max_sec": 0.0038655419994029216
+              "median_sec": 0.0040237079992948566,
+              "min_sec": 0.003776583000217215,
+              "max_sec": 0.004027625000162516
             },
             "backtrader": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 1,
               "calendar_bars": 2430,
@@ -2413,28 +1087,28 @@
               "sample_codes": [
                 "BJ920000"
               ],
-              "load_sec": 0.02205241699994076,
-              "convert_sec": 0.005773291999503272,
+              "load_sec": 0.020033583001350053,
+              "convert_sec": 0.005295832999763661,
               "engine": "backtrader",
               "backtrader_version": "1.9.78.123",
               "fills": 32,
               "round_trips": 16,
               "final_equity": 2112077.1726,
               "times": [
-                0.0492681249997986,
-                0.050046459000441246,
-                0.04970775000037975
+                0.048089292000440764,
+                0.04787945899988699,
+                0.04881787500016799
               ],
-              "median_sec": 0.04970775000037975,
-              "min_sec": 0.0492681249997986,
-              "max_sec": 0.050046459000441246
+              "median_sec": 0.048089292000440764,
+              "min_sec": 0.04787945899988699,
+              "max_sec": 0.04881787500016799
             }
           },
           "10": {
             "hikyuu": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 10,
               "calendar_bars": 2430,
@@ -2455,7 +1129,7 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.02173824999772478,
+              "load_sec": 0.020544875000268803,
               "convert_sec": 0.0,
               "engine": "hikyuu",
               "hikyuu_version": "3.0.3",
@@ -2463,18 +1137,18 @@
               "round_trips": 260,
               "final_equity": 15010796.04,
               "times": [
-                0.0038588749994232785,
-                0.00395208299960359,
-                0.004442166999069741
+                0.011230332998820813,
+                0.010443166998811648,
+                0.009550167000270449
               ],
-              "median_sec": 0.00395208299960359,
-              "min_sec": 0.0038588749994232785,
-              "max_sec": 0.004442166999069741
+              "median_sec": 0.010443166998811648,
+              "min_sec": 0.009550167000270449,
+              "max_sec": 0.011230332998820813
             },
             "vectorbt_loop": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 10,
               "calendar_bars": 2430,
@@ -2495,26 +1169,26 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.02059545899828663,
-              "convert_sec": 0.015241834000335075,
+              "load_sec": 0.016436208001323394,
+              "convert_sec": 0.013906916999985697,
               "engine": "vectorbt_loop",
               "vectorbt_version": "1.2.2",
               "fills": 525,
               "round_trips": 260,
               "final_equity": 15010796.115381468,
               "times": [
-                1.184247207998851,
-                0.03099054199992679,
-                0.032306167002388975
+                1.0865785410005628,
+                0.036436915999729536,
+                0.03613387500081444
               ],
-              "median_sec": 0.032306167002388975,
-              "min_sec": 0.03099054199992679,
-              "max_sec": 1.184247207998851
+              "median_sec": 0.036436915999729536,
+              "min_sec": 0.03613387500081444,
+              "max_sec": 1.0865785410005628
             },
             "backtrader": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 10,
               "calendar_bars": 2430,
@@ -2535,28 +1209,28 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.01857029099846841,
-              "convert_sec": 0.014394249999895692,
+              "load_sec": 0.01773825000054785,
+              "convert_sec": 0.012792958999852999,
               "engine": "backtrader",
               "backtrader_version": "1.9.78.123",
               "fills": 525,
               "round_trips": 260,
               "final_equity": 15010796.119655002,
               "times": [
-                0.7929957919986919,
-                0.792857542001002,
-                0.7996799590000592
+                0.7609332499996526,
+                0.7775120839996816,
+                0.765112749999389
               ],
-              "median_sec": 0.7929957919986919,
-              "min_sec": 0.792857542001002,
-              "max_sec": 0.7996799590000592
+              "median_sec": 0.765112749999389,
+              "min_sec": 0.7609332499996526,
+              "max_sec": 0.7775120839996816
             }
           },
           "1000": {
             "hikyuu_parallel": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 1000,
               "calendar_bars": 2430,
@@ -2577,7 +1251,7 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.029433667001285357,
+              "load_sec": 0.029057499999908032,
               "convert_sec": 0.0,
               "engine": "hikyuu_parallel",
               "hikyuu_version": "3.0.3",
@@ -2585,18 +1259,18 @@
               "round_trips": 33427,
               "final_equity": 1498930246.4700017,
               "times": [
-                0.30861908400038374,
-                0.2945320829967386,
-                0.29411583399996744
+                0.3076978329991107,
+                0.2941899170000397,
+                0.29411008299939567
               ],
-              "median_sec": 0.2945320829967386,
-              "min_sec": 0.29411583399996744,
-              "max_sec": 0.30861908400038374
+              "median_sec": 0.2941899170000397,
+              "min_sec": 0.29411008299939567,
+              "max_sec": 0.3076978329991107
             },
             "vectorbt": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 1000,
               "calendar_bars": 2430,
@@ -2617,28 +1291,28 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.0318091250010184,
-              "convert_sec": 1.104366667001159,
+              "load_sec": 0.028662291000728146,
+              "convert_sec": 1.0429795829986688,
               "engine": "vectorbt",
               "vectorbt_version": "1.2.2",
               "fills": 67116,
               "round_trips": 33427,
               "final_equity": 1498930251.9202933,
               "times": [
-                0.32539645900033065,
-                0.3268927919998532,
-                0.32515966600112733
+                0.3575016249997134,
+                0.36456587499924353,
+                0.3568106249986158
               ],
-              "median_sec": 0.32539645900033065,
-              "min_sec": 0.32515966600112733,
-              "max_sec": 0.3268927919998532
+              "median_sec": 0.3575016249997134,
+              "min_sec": 0.3568106249986158,
+              "max_sec": 0.36456587499924353
             }
           },
           "3000": {
             "hikyuu_parallel": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 3000,
               "calendar_bars": 2430,
@@ -2659,7 +1333,7 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.048008541998569854,
+              "load_sec": 0.0423746670003311,
               "convert_sec": 0.0,
               "engine": "hikyuu_parallel",
               "hikyuu_version": "3.0.3",
@@ -2667,16 +1341,16 @@
               "round_trips": 101914,
               "final_equity": 3557120179.59,
               "times": [
-                0.9111379579990171
+                0.9333279999991646
               ],
-              "median_sec": 0.9111379579990171,
-              "min_sec": 0.9111379579990171,
-              "max_sec": 0.9111379579990171
+              "median_sec": 0.9333279999991646,
+              "min_sec": 0.9333279999991646,
+              "max_sec": 0.9333279999991646
             },
             "vectorbt": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 3000,
               "calendar_bars": 2430,
@@ -2697,26 +1371,26 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.048103125001944136,
-              "convert_sec": 3.4159934999988764,
+              "load_sec": 0.046275083999717026,
+              "convert_sec": 3.2376875830013887,
               "engine": "vectorbt",
               "vectorbt_version": "1.2.2",
               "fills": 204929,
               "round_trips": 101914,
               "final_equity": 3557120174.538136,
               "times": [
-                1.0553770829974383
+                1.088997750000999
               ],
-              "median_sec": 1.0553770829974383,
-              "min_sec": 1.0553770829974383,
-              "max_sec": 1.0553770829974383
+              "median_sec": 1.088997750000999,
+              "min_sec": 1.088997750000999,
+              "max_sec": 1.088997750000999
             }
           },
           "6000": {
             "hikyuu_parallel": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 5325,
               "calendar_bars": 2430,
@@ -2737,7 +1411,7 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.05870145799781312,
+              "load_sec": 0.056342125000810483,
               "convert_sec": 0.0,
               "engine": "hikyuu_parallel",
               "hikyuu_version": "3.0.3",
@@ -2745,16 +1419,16 @@
               "round_trips": 152578,
               "final_equity": 5672494464.900018,
               "times": [
-                1.3732774169984623
+                1.3836847499987925
               ],
-              "median_sec": 1.3732774169984623,
-              "min_sec": 1.3732774169984623,
-              "max_sec": 1.3732774169984623
+              "median_sec": 1.3836847499987925,
+              "min_sec": 1.3836847499987925,
+              "max_sec": 1.3836847499987925
             },
             "vectorbt": {
               "mode": "speed",
               "cost": true,
-              "curve": false,
+              "curve": true,
               "perf": false,
               "stock_count": 5325,
               "calendar_bars": 2430,
@@ -2775,19 +1449,19 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.05966033299773699,
-              "convert_sec": 5.671534665998479,
+              "load_sec": 0.05306416700113914,
+              "convert_sec": 5.2413172500000655,
               "engine": "vectorbt",
               "vectorbt_version": "1.2.2",
               "fills": 307079,
               "round_trips": 152578,
               "final_equity": 5672494478.667315,
               "times": [
-                1.9413818329994683
+                2.160902833000364
               ],
-              "median_sec": 1.9413818329994683,
-              "min_sec": 1.9413818329994683,
-              "max_sec": 1.9413818329994683
+              "median_sec": 2.160902833000364,
+              "min_sec": 2.160902833000364,
+              "max_sec": 2.160902833000364
             }
           }
         }
@@ -2811,7 +1485,7 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.023799458002031315,
+            "load_sec": 0.02123758400011866,
             "convert_sec": 0.0,
             "engine": "hikyuu",
             "hikyuu_version": "3.0.3",
@@ -2819,13 +1493,13 @@
             "round_trips": 16,
             "final_equity": 2131452.0,
             "times": [
-              0.000933375002205139,
-              0.00047583299965481274,
-              0.0004163749981671572
+              0.0003982919988629874,
+              0.0008351249998668209,
+              0.0005276249994494719
             ],
-            "median_sec": 0.00047583299965481274,
-            "min_sec": 0.0004163749981671572,
-            "max_sec": 0.000933375002205139
+            "median_sec": 0.0005276249994494719,
+            "min_sec": 0.0003982919988629874,
+            "max_sec": 0.0008351249998668209
           },
           "vectorbt_loop": {
             "mode": "speed",
@@ -2842,21 +1516,21 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.021192874999542255,
-            "convert_sec": 0.006146959000034258,
+            "load_sec": 0.018603708000227925,
+            "convert_sec": 0.009097958998609101,
             "engine": "vectorbt_loop",
             "vectorbt_version": "1.2.2",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131451.9994477034,
             "times": [
-              0.9178452500018466,
-              0.021869415999390185,
-              0.020821541002078447
+              0.8422459169996728,
+              0.01988191599957645,
+              0.019552667001335067
             ],
-            "median_sec": 0.021869415999390185,
-            "min_sec": 0.020821541002078447,
-            "max_sec": 0.9178452500018466
+            "median_sec": 0.01988191599957645,
+            "min_sec": 0.019552667001335067,
+            "max_sec": 0.8422459169996728
           },
           "backtrader": {
             "mode": "speed",
@@ -2873,21 +1547,21 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.022034749999875203,
-            "convert_sec": 0.005839416000526398,
+            "load_sec": 0.016669958000420593,
+            "convert_sec": 0.005189249999602907,
             "engine": "backtrader",
             "backtrader_version": "1.9.78.123",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131452.0,
             "times": [
-              0.04920504199981224,
-              0.04935341699820128,
-              0.049641790999885416
+              0.04934520800088649,
+              0.04880741699889768,
+              0.04881704200124659
             ],
-            "median_sec": 0.04935341699820128,
-            "min_sec": 0.04920504199981224,
-            "max_sec": 0.049641790999885416
+            "median_sec": 0.04881704200124659,
+            "min_sec": 0.04880741699889768,
+            "max_sec": 0.04934520800088649
           }
         },
         "10": {
@@ -2915,7 +1589,7 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.023143374997744104,
+            "load_sec": 0.016778000001067994,
             "convert_sec": 0.0,
             "engine": "hikyuu",
             "hikyuu_version": "3.0.3",
@@ -2923,13 +1597,13 @@
             "round_trips": 260,
             "final_equity": 15221054.5,
             "times": [
-              0.005648083999403752,
-              0.004668041998229455,
-              0.004672999999456806
+              0.004622040998583543,
+              0.004496375000599073,
+              0.004423166999913519
             ],
-            "median_sec": 0.004672999999456806,
-            "min_sec": 0.004668041998229455,
-            "max_sec": 0.005648083999403752
+            "median_sec": 0.004496375000599073,
+            "min_sec": 0.004423166999913519,
+            "max_sec": 0.004622040998583543
           },
           "vectorbt_loop": {
             "mode": "speed",
@@ -2955,21 +1629,21 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.018257125000673113,
-            "convert_sec": 0.015388250001706183,
+            "load_sec": 0.017058499999620835,
+            "convert_sec": 0.014004749999003252,
             "engine": "vectorbt_loop",
             "vectorbt_version": "1.2.2",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.50022595,
             "times": [
-              1.176106290997268,
-              0.2047715419976157,
-              0.20492195800034096
+              1.0858346670011088,
+              0.19090591600070184,
+              0.19304458300030092
             ],
-            "median_sec": 0.20492195800034096,
-            "min_sec": 0.2047715419976157,
-            "max_sec": 1.176106290997268
+            "median_sec": 0.19304458300030092,
+            "min_sec": 0.19090591600070184,
+            "max_sec": 1.0858346670011088
           },
           "backtrader": {
             "mode": "speed",
@@ -2995,64 +1669,24 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.019593249999161344,
-            "convert_sec": 0.014345874998980435,
+            "load_sec": 0.02011737499924493,
+            "convert_sec": 0.012965416999577428,
             "engine": "backtrader",
             "backtrader_version": "1.9.78.123",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.499999998,
             "times": [
-              0.7999164579996432,
-              0.8107845000013185,
-              0.8045680840004934
+              0.781277375001082,
+              0.7855756669996481,
+              0.7902196670002013
             ],
-            "median_sec": 0.8045680840004934,
-            "min_sec": 0.7999164579996432,
-            "max_sec": 0.8107845000013185
+            "median_sec": 0.7855756669996481,
+            "min_sec": 0.781277375001082,
+            "max_sec": 0.7902196670002013
           }
         },
         "1000": {
-          "hikyuu_parallel": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": true,
-            "stock_count": 1000,
-            "calendar_bars": 2430,
-            "bars_min": 3,
-            "bars_max": 2430,
-            "total_bars": 1960449,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.028500958000222454,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 67116,
-            "round_trips": 33427,
-            "final_equity": 1524647154.2900014,
-            "times": [
-              0.3699014999983774,
-              0.3600420840011793,
-              0.3572980830031156
-            ],
-            "median_sec": 0.3600420840011793,
-            "min_sec": 0.3572980830031156,
-            "max_sec": 0.3699014999983774
-          },
           "hikyuu_multi": {
             "mode": "speed",
             "cost": false,
@@ -3077,7 +1711,7 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.03059195800233283,
+            "load_sec": 0.02520274999915273,
             "convert_sec": 0.0,
             "engine": "hikyuu_multi",
             "hikyuu_version": "3.0.3",
@@ -3085,13 +1719,13 @@
             "round_trips": 33427,
             "final_equity": 1524647154.29,
             "times": [
-              0.2983457910013385,
-              0.2930375420000928,
-              0.2976697089980007
+              0.29634687500038126,
+              0.29415354099910473,
+              0.29634033299953444
             ],
-            "median_sec": 0.2976697089980007,
-            "min_sec": 0.2930375420000928,
-            "max_sec": 0.2983457910013385
+            "median_sec": 0.29634033299953444,
+            "min_sec": 0.29415354099910473,
+            "max_sec": 0.29634687500038126
           },
           "vectorbt": {
             "mode": "speed",
@@ -3117,62 +1751,24 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.03111137499945471,
-            "convert_sec": 1.1027009160025045,
+            "load_sec": 0.02543600000171864,
+            "convert_sec": 1.0355295419994945,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 67116,
             "round_trips": 33427,
             "final_equity": 1524643635.2148647,
             "times": [
-              1.1855247919993417,
-              0.4082481249970442,
-              0.39785920799840824
+              1.1375579579998885,
+              0.417327541999839,
+              0.4120045419986127
             ],
-            "median_sec": 0.4082481249970442,
-            "min_sec": 0.39785920799840824,
-            "max_sec": 1.1855247919993417
+            "median_sec": 0.417327541999839,
+            "min_sec": 0.4120045419986127,
+            "max_sec": 1.1375579579998885
           }
         },
         "3000": {
-          "hikyuu_parallel": {
-            "mode": "speed",
-            "cost": false,
-            "curve": false,
-            "perf": true,
-            "stock_count": 3000,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 6008900,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.0497525829996448,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 204929,
-            "round_trips": 101914,
-            "final_equity": 3632265296.0800033,
-            "times": [
-              1.0957851659986773
-            ],
-            "median_sec": 1.0957851659986773,
-            "min_sec": 1.0957851659986773,
-            "max_sec": 1.0957851659986773
-          },
           "hikyuu_multi": {
             "mode": "speed",
             "cost": false,
@@ -3197,7 +1793,7 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.04873016599958646,
+            "load_sec": 0.0449207089986885,
             "convert_sec": 0.0,
             "engine": "hikyuu_multi",
             "hikyuu_version": "3.0.3",
@@ -3205,11 +1801,11 @@
             "round_trips": 101914,
             "final_equity": 3632265296.08,
             "times": [
-              0.8840908329984813
+              0.8910792910010059
             ],
-            "median_sec": 0.8840908329984813,
-            "min_sec": 0.8840908329984813,
-            "max_sec": 0.8840908329984813
+            "median_sec": 0.8910792910010059,
+            "min_sec": 0.8910792910010059,
+            "max_sec": 0.8910792910010059
           },
           "vectorbt": {
             "mode": "speed",
@@ -3235,19 +1831,19 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.047098374998313375,
-            "convert_sec": 3.4057948750014475,
+            "load_sec": 0.041049999999813735,
+            "convert_sec": 3.2321432499993534,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 204929,
             "round_trips": 101914,
             "final_equity": 3632259600.0945787,
             "times": [
-              2.1418346669997845
+              2.1275879580007313
             ],
-            "median_sec": 2.1418346669997845,
-            "min_sec": 2.1418346669997845,
-            "max_sec": 2.1418346669997845
+            "median_sec": 2.1275879580007313,
+            "min_sec": 2.1275879580007313,
+            "max_sec": 2.1275879580007313
           }
         },
         "6000": {
@@ -3275,7 +1871,7 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.1017621249993681,
+            "load_sec": 0.056594083000163664,
             "convert_sec": 0.0,
             "engine": "hikyuu_multi",
             "hikyuu_version": "3.0.3",
@@ -3283,11 +1879,11 @@
             "round_trips": 152578,
             "final_equity": 5785272612.690001,
             "times": [
-              1.3010567079982138
+              1.2924520839987963
             ],
-            "median_sec": 1.3010567079982138,
-            "min_sec": 1.3010567079982138,
-            "max_sec": 1.3010567079982138
+            "median_sec": 1.2924520839987963,
+            "min_sec": 1.2924520839987963,
+            "max_sec": 1.2924520839987963
           },
           "vectorbt": {
             "mode": "speed",
@@ -3313,19 +1909,19 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.060508415997901466,
-            "convert_sec": 5.495852417003334,
+            "load_sec": 0.05657758300003479,
+            "convert_sec": 5.218327082999167,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 307079,
             "round_trips": 152578,
             "final_equity": 5785264504.406017,
             "times": [
-              3.3129044999986945
+              3.417174124999292
             ],
-            "median_sec": 3.3129044999986945,
-            "min_sec": 3.3129044999986945,
-            "max_sec": 3.3129044999986945
+            "median_sec": 3.417174124999292,
+            "min_sec": 3.417174124999292,
+            "max_sec": 3.417174124999292
           }
         }
       },
@@ -3346,16 +1942,16 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.019137041999783833,
+            "load_sec": 0.02033958299944061,
             "convert_sec": 0.0,
             "engine": "hikyuu",
             "hikyuu_version": "3.0.3",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131452.0,
-            "baseline_rss_mb": 261.984375,
-            "peak_rss_mb": 262.03125,
-            "delta_rss_mb": 0.046875
+            "baseline_rss_mb": 257.734375,
+            "peak_rss_mb": 257.765625,
+            "delta_rss_mb": 0.03125
           },
           "vectorbt_loop": {
             "mode": "memory",
@@ -3372,16 +1968,16 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.017771458999050083,
-            "convert_sec": 0.005668458001309773,
+            "load_sec": 0.02029841700095858,
+            "convert_sec": 0.005058957998699043,
             "engine": "vectorbt_loop",
             "vectorbt_version": "1.2.2",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131451.9994477034,
-            "baseline_rss_mb": 591.578125,
-            "peak_rss_mb": 607.5625,
-            "delta_rss_mb": 15.984375
+            "baseline_rss_mb": 598.203125,
+            "peak_rss_mb": 612.3125,
+            "delta_rss_mb": 14.109375
           },
           "backtrader": {
             "mode": "memory",
@@ -3398,16 +1994,16 @@
             "sample_codes": [
               "BJ920000"
             ],
-            "load_sec": 0.017871374999231193,
-            "convert_sec": 0.005547583998122718,
+            "load_sec": 0.016723708999052178,
+            "convert_sec": 0.005288333000862622,
             "engine": "backtrader",
             "backtrader_version": "1.9.78.123",
             "fills": 32,
             "round_trips": 16,
             "final_equity": 2131452.0,
-            "baseline_rss_mb": 288.125,
-            "peak_rss_mb": 289.375,
-            "delta_rss_mb": 1.25
+            "baseline_rss_mb": 284.984375,
+            "peak_rss_mb": 285.90625,
+            "delta_rss_mb": 0.921875
           }
         },
         "10": {
@@ -3435,16 +2031,16 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.020160083997325273,
+            "load_sec": 0.016531667000890593,
             "convert_sec": 0.0,
             "engine": "hikyuu",
             "hikyuu_version": "3.0.3",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.5,
-            "baseline_rss_mb": 264.0,
-            "peak_rss_mb": 265.15625,
-            "delta_rss_mb": 1.15625
+            "baseline_rss_mb": 258.8125,
+            "peak_rss_mb": 259.171875,
+            "delta_rss_mb": 0.359375
           },
           "vectorbt_loop": {
             "mode": "memory",
@@ -3470,16 +2066,16 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.021867084000405157,
-            "convert_sec": 0.015092624998942483,
+            "load_sec": 0.01656650000040827,
+            "convert_sec": 0.013583707999714534,
             "engine": "vectorbt_loop",
             "vectorbt_version": "1.2.2",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.50022595,
-            "baseline_rss_mb": 606.109375,
-            "peak_rss_mb": 619.125,
-            "delta_rss_mb": 13.015625
+            "baseline_rss_mb": 578.140625,
+            "peak_rss_mb": 599.40625,
+            "delta_rss_mb": 21.265625
           },
           "backtrader": {
             "mode": "memory",
@@ -3505,54 +2101,19 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.0243019590016047,
-            "convert_sec": 0.014573541997378925,
+            "load_sec": 0.016519166001671692,
+            "convert_sec": 0.0128435829992668,
             "engine": "backtrader",
             "backtrader_version": "1.9.78.123",
             "fills": 525,
             "round_trips": 260,
             "final_equity": 15221054.499999998,
-            "baseline_rss_mb": 301.328125,
-            "peak_rss_mb": 310.734375,
-            "delta_rss_mb": 9.40625
+            "baseline_rss_mb": 287.484375,
+            "peak_rss_mb": 297.59375,
+            "delta_rss_mb": 10.109375
           }
         },
         "1000": {
-          "hikyuu_parallel": {
-            "mode": "memory",
-            "cost": false,
-            "curve": false,
-            "perf": true,
-            "stock_count": 1000,
-            "calendar_bars": 2430,
-            "bars_min": 3,
-            "bars_max": 2430,
-            "total_bars": 1960449,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.029136041001038393,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 67116,
-            "round_trips": 33427,
-            "final_equity": 1524647154.2900014,
-            "baseline_rss_mb": 453.859375,
-            "peak_rss_mb": 541.078125,
-            "delta_rss_mb": 87.21875
-          },
           "hikyuu_multi": {
             "mode": "memory",
             "cost": false,
@@ -3577,16 +2138,16 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.030823959001281764,
+            "load_sec": 0.02516124999965541,
             "convert_sec": 0.0,
             "engine": "hikyuu_multi",
             "hikyuu_version": "3.0.3",
             "fills": null,
             "round_trips": 33427,
             "final_equity": 1524647154.29,
-            "baseline_rss_mb": 392.171875,
-            "peak_rss_mb": 458.515625,
-            "delta_rss_mb": 66.34375
+            "baseline_rss_mb": 386.734375,
+            "peak_rss_mb": 454.96875,
+            "delta_rss_mb": 68.234375
           },
           "vectorbt": {
             "mode": "memory",
@@ -3612,54 +2173,19 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.030566333000024315,
-            "convert_sec": 1.1103048750010203,
+            "load_sec": 0.027980000000752625,
+            "convert_sec": 1.0304944580002484,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 67116,
             "round_trips": 33427,
             "final_equity": 1524643635.2148647,
-            "baseline_rss_mb": 1339.203125,
-            "peak_rss_mb": 1374.0625,
-            "delta_rss_mb": 34.859375
+            "baseline_rss_mb": 1349.96875,
+            "peak_rss_mb": 1382.171875,
+            "delta_rss_mb": 32.203125
           }
         },
         "3000": {
-          "hikyuu_parallel": {
-            "mode": "memory",
-            "cost": false,
-            "curve": false,
-            "perf": true,
-            "stock_count": 3000,
-            "calendar_bars": 2430,
-            "bars_min": 1,
-            "bars_max": 2430,
-            "total_bars": 6008900,
-            "first_date": "2015-01-05",
-            "last_date": "2024-12-30",
-            "sample_codes": [
-              "BJ920000",
-              "SH600000",
-              "SZ000001",
-              "BJ920001",
-              "SH600004",
-              "SZ000002",
-              "BJ920002",
-              "SH600006",
-              "SZ000006",
-              "BJ920006"
-            ],
-            "load_sec": 0.05061095800192561,
-            "convert_sec": 0.0,
-            "engine": "hikyuu_parallel",
-            "hikyuu_version": "3.0.3",
-            "fills": 204929,
-            "round_trips": 101914,
-            "final_equity": 3632265296.0800033,
-            "baseline_rss_mb": 807.484375,
-            "peak_rss_mb": 1040.21875,
-            "delta_rss_mb": 232.734375
-          },
           "hikyuu_multi": {
             "mode": "memory",
             "cost": false,
@@ -3684,16 +2210,16 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.050480833000619896,
+            "load_sec": 0.0410207500008255,
             "convert_sec": 0.0,
             "engine": "hikyuu_multi",
             "hikyuu_version": "3.0.3",
             "fills": null,
             "round_trips": 101914,
             "final_equity": 3632265296.08,
-            "baseline_rss_mb": 632.109375,
-            "peak_rss_mb": 799.234375,
-            "delta_rss_mb": 167.125
+            "baseline_rss_mb": 620.109375,
+            "peak_rss_mb": 795.296875,
+            "delta_rss_mb": 175.1875
           },
           "vectorbt": {
             "mode": "memory",
@@ -3719,16 +2245,16 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.049015791999408975,
-            "convert_sec": 3.402979124999547,
+            "load_sec": 0.04268029200102319,
+            "convert_sec": 3.217915167000683,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 204929,
             "round_trips": 101914,
             "final_equity": 3632259600.0945787,
-            "baseline_rss_mb": 2851.296875,
-            "peak_rss_mb": 2901.90625,
-            "delta_rss_mb": 50.609375
+            "baseline_rss_mb": 2905.296875,
+            "peak_rss_mb": 3000.375,
+            "delta_rss_mb": 95.078125
           }
         },
         "6000": {
@@ -3756,16 +2282,16 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.057742291002796264,
+            "load_sec": 0.05709804099933535,
             "convert_sec": 0.0,
             "engine": "hikyuu_multi",
             "hikyuu_version": "3.0.3",
             "fills": null,
             "round_trips": 152578,
             "final_equity": 5785272612.690001,
-            "baseline_rss_mb": 814.390625,
-            "peak_rss_mb": 1050.171875,
-            "delta_rss_mb": 235.78125
+            "baseline_rss_mb": 800.515625,
+            "peak_rss_mb": 1042.453125,
+            "delta_rss_mb": 241.9375
           },
           "vectorbt": {
             "mode": "memory",
@@ -3791,16 +2317,16 @@
               "SZ000006",
               "BJ920006"
             ],
-            "load_sec": 0.10522708300049999,
-            "convert_sec": 5.515995540998119,
+            "load_sec": 0.05756508300146379,
+            "convert_sec": 5.197842707999371,
             "engine": "vectorbt",
             "vectorbt_version": "1.2.2",
             "fills": 307079,
             "round_trips": 152578,
             "final_equity": 5785264504.406017,
-            "baseline_rss_mb": 2728.234375,
-            "peak_rss_mb": 3652.421875,
-            "delta_rss_mb": 924.1875
+            "baseline_rss_mb": 3349.28125,
+            "peak_rss_mb": 4126.265625,
+            "delta_rss_mb": 776.984375
           }
         }
       },
@@ -3824,7 +2350,7 @@
               "sample_codes": [
                 "BJ920000"
               ],
-              "load_sec": 0.022013000001606997,
+              "load_sec": 0.017638250001255074,
               "convert_sec": 0.0,
               "engine": "hikyuu",
               "hikyuu_version": "3.0.3",
@@ -3832,13 +2358,13 @@
               "round_trips": 16,
               "final_equity": 2112077.16,
               "times": [
-                0.0004404579995025415,
-                0.0003896670023095794,
-                0.0005942499992670491
+                0.00042137499985983595,
+                0.0004141249992244411,
+                0.00039037500027916394
               ],
-              "median_sec": 0.0004404579995025415,
-              "min_sec": 0.0003896670023095794,
-              "max_sec": 0.0005942499992670491
+              "median_sec": 0.0004141249992244411,
+              "min_sec": 0.00039037500027916394,
+              "max_sec": 0.00042137499985983595
             },
             "vectorbt_loop": {
               "mode": "speed",
@@ -3855,21 +2381,21 @@
               "sample_codes": [
                 "BJ920000"
               ],
-              "load_sec": 0.01897162499881233,
-              "convert_sec": 0.006594458998733899,
+              "load_sec": 0.017456375000620028,
+              "convert_sec": 0.008290541998576373,
               "engine": "vectorbt_loop",
               "vectorbt_version": "1.2.2",
               "fills": 32,
               "round_trips": 16,
               "final_equity": 2112077.172047536,
               "times": [
-                0.9014176249984303,
-                0.021712124998884974,
-                0.021971541998937028
+                0.8368050420012878,
+                0.020304208001107327,
+                0.020118207999985316
               ],
-              "median_sec": 0.021971541998937028,
-              "min_sec": 0.021712124998884974,
-              "max_sec": 0.9014176249984303
+              "median_sec": 0.020304208001107327,
+              "min_sec": 0.020118207999985316,
+              "max_sec": 0.8368050420012878
             },
             "backtrader": {
               "mode": "speed",
@@ -3886,21 +2412,21 @@
               "sample_codes": [
                 "BJ920000"
               ],
-              "load_sec": 0.01997674999802257,
-              "convert_sec": 0.005916916001297068,
+              "load_sec": 0.019650291000289144,
+              "convert_sec": 0.005305542001224239,
               "engine": "backtrader",
               "backtrader_version": "1.9.78.123",
               "fills": 32,
               "round_trips": 16,
               "final_equity": 2112077.1726,
               "times": [
-                0.050535124999441905,
-                0.05013383299956331,
-                0.04946429199844715
+                0.04722266600037983,
+                0.04746537499886472,
+                0.0499012500004028
               ],
-              "median_sec": 0.05013383299956331,
-              "min_sec": 0.04946429199844715,
-              "max_sec": 0.050535124999441905
+              "median_sec": 0.04746537499886472,
+              "min_sec": 0.04722266600037983,
+              "max_sec": 0.0499012500004028
             }
           },
           "10": {
@@ -3928,7 +2454,7 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.018823624999640742,
+              "load_sec": 0.02034612500028743,
               "convert_sec": 0.0,
               "engine": "hikyuu",
               "hikyuu_version": "3.0.3",
@@ -3936,13 +2462,13 @@
               "round_trips": 260,
               "final_equity": 15010796.04,
               "times": [
-                0.005697500000678701,
-                0.005291791996569373,
-                0.005629874998703599
+                0.004698999999163789,
+                0.00464362499951676,
+                0.005560250001508393
               ],
-              "median_sec": 0.005629874998703599,
-              "min_sec": 0.005291791996569373,
-              "max_sec": 0.005697500000678701
+              "median_sec": 0.004698999999163789,
+              "min_sec": 0.00464362499951676,
+              "max_sec": 0.005560250001508393
             },
             "vectorbt_loop": {
               "mode": "speed",
@@ -3968,21 +2494,21 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.01918600000135484,
-              "convert_sec": 0.0156697919992439,
+              "load_sec": 0.016746458000852726,
+              "convert_sec": 0.01415962499959278,
               "engine": "vectorbt_loop",
               "vectorbt_version": "1.2.2",
               "fills": 525,
               "round_trips": 260,
               "final_equity": 15010796.115381468,
               "times": [
-                2.414462959000957,
-                0.21525579199806089,
-                0.21611941700030002
+                2.2547312080005213,
+                0.20240958300018974,
+                0.2008794579996902
               ],
-              "median_sec": 0.21611941700030002,
-              "min_sec": 0.21525579199806089,
-              "max_sec": 2.414462959000957
+              "median_sec": 0.20240958300018974,
+              "min_sec": 0.2008794579996902,
+              "max_sec": 2.2547312080005213
             },
             "backtrader": {
               "mode": "speed",
@@ -4008,64 +2534,24 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.019798416997218737,
-              "convert_sec": 0.014175584001350217,
+              "load_sec": 0.016583958000410348,
+              "convert_sec": 0.012972124999578227,
               "engine": "backtrader",
               "backtrader_version": "1.9.78.123",
               "fills": 525,
               "round_trips": 260,
               "final_equity": 15010796.119655002,
               "times": [
-                0.8046860409995134,
-                0.8165814170024532,
-                0.8113025000020571
+                0.7783132500007923,
+                0.7906137499994657,
+                0.7871153750002122
               ],
-              "median_sec": 0.8113025000020571,
-              "min_sec": 0.8046860409995134,
-              "max_sec": 0.8165814170024532
+              "median_sec": 0.7871153750002122,
+              "min_sec": 0.7783132500007923,
+              "max_sec": 0.7906137499994657
             }
           },
           "1000": {
-            "hikyuu_parallel": {
-              "mode": "speed",
-              "cost": true,
-              "curve": false,
-              "perf": true,
-              "stock_count": 1000,
-              "calendar_bars": 2430,
-              "bars_min": 3,
-              "bars_max": 2430,
-              "total_bars": 1960449,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.03147433300182456,
-              "convert_sec": 0.0,
-              "engine": "hikyuu_parallel",
-              "hikyuu_version": "3.0.3",
-              "fills": 67116,
-              "round_trips": 33427,
-              "final_equity": 1498930246.4700017,
-              "times": [
-                0.37117016699994565,
-                0.35943054200106417,
-                0.3575894999994489
-              ],
-              "median_sec": 0.35943054200106417,
-              "min_sec": 0.3575894999994489,
-              "max_sec": 0.37117016699994565
-            },
             "hikyuu_multi": {
               "mode": "speed",
               "cost": true,
@@ -4090,7 +2576,7 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.03025162499761791,
+              "load_sec": 0.02954762499939534,
               "convert_sec": 0.0,
               "engine": "hikyuu_multi",
               "hikyuu_version": "3.0.3",
@@ -4098,13 +2584,13 @@
               "round_trips": 33427,
               "final_equity": 1498930246.47,
               "times": [
-                0.2933732920027978,
-                0.29955450000124983,
-                0.2999898750022112
+                0.29550833299981605,
+                0.2947509170007834,
+                0.29481974999907834
               ],
-              "median_sec": 0.29955450000124983,
-              "min_sec": 0.2933732920027978,
-              "max_sec": 0.2999898750022112
+              "median_sec": 0.29481974999907834,
+              "min_sec": 0.2947509170007834,
+              "max_sec": 0.29550833299981605
             },
             "vectorbt": {
               "mode": "speed",
@@ -4130,62 +2616,24 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.030333209000673378,
-              "convert_sec": 1.1160166249974282,
+              "load_sec": 0.029642166999110486,
+              "convert_sec": 1.0425863750006101,
               "engine": "vectorbt",
               "vectorbt_version": "1.2.2",
               "fills": 67116,
               "round_trips": 33427,
               "final_equity": 1498930251.9202933,
               "times": [
-                1.2309953329968266,
-                0.45283158299935167,
-                0.444482541999605
+                1.189314708000893,
+                0.45638891700036766,
+                0.45023783299984643
               ],
-              "median_sec": 0.45283158299935167,
-              "min_sec": 0.444482541999605,
-              "max_sec": 1.2309953329968266
+              "median_sec": 0.45638891700036766,
+              "min_sec": 0.45023783299984643,
+              "max_sec": 1.189314708000893
             }
           },
           "3000": {
-            "hikyuu_parallel": {
-              "mode": "speed",
-              "cost": true,
-              "curve": false,
-              "perf": true,
-              "stock_count": 3000,
-              "calendar_bars": 2430,
-              "bars_min": 1,
-              "bars_max": 2430,
-              "total_bars": 6008900,
-              "first_date": "2015-01-05",
-              "last_date": "2024-12-30",
-              "sample_codes": [
-                "BJ920000",
-                "SH600000",
-                "SZ000001",
-                "BJ920001",
-                "SH600004",
-                "SZ000002",
-                "BJ920002",
-                "SH600006",
-                "SZ000006",
-                "BJ920006"
-              ],
-              "load_sec": 0.04852679199757404,
-              "convert_sec": 0.0,
-              "engine": "hikyuu_parallel",
-              "hikyuu_version": "3.0.3",
-              "fills": 204929,
-              "round_trips": 101914,
-              "final_equity": 3557120179.59,
-              "times": [
-                1.095618374998594
-              ],
-              "median_sec": 1.095618374998594,
-              "min_sec": 1.095618374998594,
-              "max_sec": 1.095618374998594
-            },
             "hikyuu_multi": {
               "mode": "speed",
               "cost": true,
@@ -4210,7 +2658,7 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.047283749998314306,
+              "load_sec": 0.04476083400004427,
               "convert_sec": 0.0,
               "engine": "hikyuu_multi",
               "hikyuu_version": "3.0.3",
@@ -4218,11 +2666,11 @@
               "round_trips": 101914,
               "final_equity": 3557120179.59,
               "times": [
-                0.8760167079999519
+                0.8919468340009189
               ],
-              "median_sec": 0.8760167079999519,
-              "min_sec": 0.8760167079999519,
-              "max_sec": 0.8760167079999519
+              "median_sec": 0.8919468340009189,
+              "min_sec": 0.8919468340009189,
+              "max_sec": 0.8919468340009189
             },
             "vectorbt": {
               "mode": "speed",
@@ -4248,19 +2696,19 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.04995454199888627,
-              "convert_sec": 3.418519540999114,
+              "load_sec": 0.043304832999638165,
+              "convert_sec": 3.238620833000823,
               "engine": "vectorbt",
               "vectorbt_version": "1.2.2",
               "fills": 204929,
               "round_trips": 101914,
               "final_equity": 3557120174.538136,
               "times": [
-                2.226804207999521
+                2.2120061250006984
               ],
-              "median_sec": 2.226804207999521,
-              "min_sec": 2.226804207999521,
-              "max_sec": 2.226804207999521
+              "median_sec": 2.2120061250006984,
+              "min_sec": 2.2120061250006984,
+              "max_sec": 2.2120061250006984
             }
           },
           "6000": {
@@ -4288,7 +2736,7 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.05690587500066613,
+              "load_sec": 0.05687954200038803,
               "convert_sec": 0.0,
               "engine": "hikyuu_multi",
               "hikyuu_version": "3.0.3",
@@ -4296,11 +2744,11 @@
               "round_trips": 152578,
               "final_equity": 5672494464.9,
               "times": [
-                1.2938712499999383
+                1.2937557080003899
               ],
-              "median_sec": 1.2938712499999383,
-              "min_sec": 1.2938712499999383,
-              "max_sec": 1.2938712499999383
+              "median_sec": 1.2937557080003899,
+              "min_sec": 1.2937557080003899,
+              "max_sec": 1.2937557080003899
             },
             "vectorbt": {
               "mode": "speed",
@@ -4326,19 +2774,19 @@
                 "SZ000006",
                 "BJ920006"
               ],
-              "load_sec": 0.059195249999902444,
-              "convert_sec": 5.503508249999868,
+              "load_sec": 0.056580375001431094,
+              "convert_sec": 5.212191084001461,
               "engine": "vectorbt",
               "vectorbt_version": "1.2.2",
               "fills": 307079,
               "round_trips": 152578,
               "final_equity": 5672494478.667315,
               "times": [
-                3.626646166001592
+                3.58077591700021
               ],
-              "median_sec": 3.626646166001592,
-              "min_sec": 3.626646166001592,
-              "max_sec": 3.626646166001592
+              "median_sec": 3.58077591700021,
+              "min_sec": 3.58077591700021,
+              "max_sec": 3.58077591700021
             }
           }
         }

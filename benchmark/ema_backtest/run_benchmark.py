@@ -29,17 +29,14 @@ ENGINES_DIR = BENCH_DIR / "engines"
 # hikyuu's default ex-rights/ex-dividend handling (the other engines mirror the same ledger).
 OUTPUT_SCENARIOS = (
     "curve",
-    "no_curve",
     "performance",
 )
 SCENARIO_TITLES = {
     "curve": "场景：返回资产曲线",
-    "no_curve": "场景：不返回资产曲线",
     "performance": "场景：回测 + 期末绩效统计",
 }
 SCENARIO_SHORT_TITLES = {
     "curve": "返回资产曲线",
-    "no_curve": "不返回资产曲线",
     "performance": "回测 + 期末绩效统计",
 }
 
@@ -382,6 +379,11 @@ def _fmt_int(value):
     return f"{int(round(value)):,}"
 
 
+def _fmt_throughput(total_bars, sec):
+    """Total bars per second in units of 10k bars/s."""
+    return f"{total_bars / sec / 10000.0:,.1f}"
+
+
 def _effective_repeats(size, requested):
     if size >= LARGE_SIZE_SINGLE_RUN and requested > 1:
         return 1
@@ -517,6 +519,50 @@ def _render_part(results, part, sizes):
                 row.append(_fmt_time(cost_r["median_sec"]) if cost_r else "")
             lines.append("| " + " | ".join(row) + " |")
 
+    lines += [
+        "",
+        "### 吞吐量对比",
+        "",
+        "吞吐量 = 回测区间内总 K 线根数 ÷ 中位耗时，单位为万根/秒；同一规模下与耗时互为倒数。",
+        "",
+        f"![{chart_title} zero 回测吞吐量对比](results/figures/overview_throughput_{key}.png)",
+        "",
+        f"> 图：{chart_title}各输出场景吞吐量对比（zero 情景，对数轴）。",
+    ]
+    if has_cost:
+        lines += [
+            "",
+            f"![{chart_title} cost 回测吞吐量对比](results/figures/overview_cost_throughput_{key}.png)",
+            "",
+            f"> 图：{chart_title}各输出场景吞吐量对比（cost 情景，对数轴）。",
+        ]
+    lines.append("")
+    header = ["规模 N", "引擎"]
+    for sc in scenarios:
+        title = SCENARIO_SHORT_TITLES[sc]
+        header.extend([f"{title} zero (万根/秒)", f"{title} cost (万根/秒)"])
+    lines.append("| " + " | ".join(header) + " |")
+    lines.append("| ---: | --- |" + " ---: |" * (len(header) - 2))
+    for n in sizes:
+        sn = str(n)
+        total_bars = results["dataset"]["sizes"][sn]["total_bars"]
+        for engine in part_engines:
+            row = [str(n), ENGINE_LABELS.get(engine, engine)]
+            for sc in scenarios:
+                if engine not in _part_scenario_engines(part, sc):
+                    row.extend(["", ""])
+                    continue
+                view = _scenario_view(results, sc)
+                zero_r = view["speed"].get(sn, {}).get(engine)
+                cost_r = (view.get("cost") or {}).get("speed", {}).get(sn, {}).get(engine)
+                row.append(
+                    _fmt_throughput(total_bars, zero_r["median_sec"]) if zero_r else ""
+                )
+                row.append(
+                    _fmt_throughput(total_bars, cost_r["median_sec"]) if cost_r else ""
+                )
+            lines.append("| " + " | ".join(row) + " |")
+
     lines += ["", "### 一致性校验", ""]
     for n in sizes:
         sn = str(n)
@@ -606,7 +652,7 @@ def _render_report_header(results, part=None, sizes=None):
         intro = (
             f"本报告对应：{part['title']}，"
             f"测试规模 N = {', '.join(str(n) for n in sizes)}。"
-            "全部输出场景（返回资产曲线 / 不返回资产曲线 / 回测+期末绩效统计）"
+            "全部输出场景（返回资产曲线 / 回测+期末绩效统计）"
             "合并为一张横向对比表；分红送转统一采用 hikyuu 默认处理口径。"
         )
         grouping_line = (
@@ -622,7 +668,7 @@ def _render_report_header(results, part=None, sizes=None):
         report_title = "# Hikyuu / VectorBT / Backtrader 回测性能对比报告"
         intro = (
             "本报告分为两部分：" + parts_text + "。"
-            "每部分内部将全部输出场景（返回资产曲线 / 不返回资产曲线 / 回测+期末绩效统计）"
+            "每部分内部将全部输出场景（返回资产曲线 / 回测+期末绩效统计）"
             "合并为一张横向对比表；分红送转统一采用 hikyuu 默认处理口径。"
         )
         grouping_line = (
@@ -691,6 +737,15 @@ def _render_report_header(results, part=None, sizes=None):
         "无单独开关；各引擎统一按该口径复现（backtrader 在 `next_open()` 撮合前应用已发生事件，"
         "vectorbt 按持仓段构造等效价 `G × 原始价 + D` 并折算卖出 bar 手续费率），"
         "使持仓、现金与期末权益口径一致。",
+        *(
+            [
+                "- 资产曲线输出口径：`hikyuu_parallel` 使用 `parallel_run_sys_np` 直接返回每账户每日总资产曲线的 "
+                "结构化 `numpy.ndarray`（字段 `datetime`、`total_assets`），不构造逐条 `FundsRecord` Python 对象；"
+                "`vectorbt` 使用 `pf.value(group_by=False)` 返回数值矩阵。"
+            ]
+            if part is not None and part["key"] == "batch"
+            else []
+        ),
         "- vectorbt 面板采用**位置对齐**：每列为个股自身的 bar 序列（左对齐，不做日历对齐），"
         "使信号产生与 T+1 执行的时序和 hikyuu 个股序列语义完全一致"
         "（若按日历对齐，停牌日为 NaN，信号后一天恰逢停牌时订单将不成交，"
@@ -741,7 +796,7 @@ def _render_report_footer(results):
         f"python3 benchmark/ema_backtest/run_benchmark.py --per-stock-sizes {per_stock_sizes} "
         f"--batch-sizes {batch_sizes} --repeats {cfg['repeats']} "
         f"--output-scenarios {scenarios_text}{limit_flags}",
-        "# 可用 --output-scenarios curve,no_curve,performance 与 --cost-scenarios zero,cost 控制场景",
+        "# 可用 --output-scenarios curve,performance 与 --cost-scenarios zero,cost 控制场景",
         "# 默认按规模累积合并已有 results.json（可用 --reset-results 丢弃旧结果）",
         "# 逐股与批量/并行分别生成报告：REPORT_per_stock.md / REPORT_batch.md",
         "```",
@@ -815,7 +870,6 @@ def _generate_overview_chart(results, outdir, plt, np, part):
     group_gap = 0.75
     short_scenario = {
         "curve": "返回资产曲线",
-        "no_curve": "不返回资产曲线",
         "performance": "回测+绩效",
     }
     for mode, stem, suptitle, ylabel in (
@@ -832,6 +886,18 @@ def _generate_overview_chart(results, outdir, plt, np, part):
             "中位耗时 (s，对数轴)",
         ),
         (
+            "throughput",
+            f"overview_throughput_{key}",
+            f"{chart_title} · 各输出场景吞吐量对比（zero 情景）",
+            "吞吐量 (万根/秒，对数轴)",
+        ),
+        (
+            "cost_throughput",
+            f"overview_cost_throughput_{key}",
+            f"{chart_title} · 各输出场景吞吐量对比（cost 情景）",
+            "吞吐量 (万根/秒，对数轴)",
+        ),
+        (
             "memory",
             f"overview_memory_delta_{key}",
             f"{chart_title} · 各输出场景内存增量对比（zero 情景）",
@@ -844,22 +910,26 @@ def _generate_overview_chart(results, outdir, plt, np, part):
         cursor = 0.0
         for g, n in enumerate(sizes):
             sn = str(n)
+            total_bars = results["dataset"]["sizes"][sn]["total_bars"]
             for sc in scenarios:
                 view = _scenario_view(results, sc)
                 entries = []
                 for engine in participating[sc]:
                     if mode == "memory":
                         r = view["memory"].get(sn, {}).get(engine)
-                    elif mode == "cost":
+                    elif mode in ("cost", "cost_throughput"):
                         r = (view.get("cost") or {}).get("speed", {}).get(sn, {}).get(engine)
                     else:
                         r = view["speed"].get(sn, {}).get(engine)
                     if r is None:
                         continue
-                    value = r["delta_rss_mb"] if mode == "memory" else r["median_sec"]
-                    entries.append(
-                        (engine, max(value, 0.005) if mode == "memory" else value)
-                    )
+                    if mode == "memory":
+                        value = max(r["delta_rss_mb"], 0.005)
+                    elif mode in ("throughput", "cost_throughput"):
+                        value = total_bars / r["median_sec"] / 10000.0
+                    else:
+                        value = r["median_sec"]
+                    entries.append((engine, value))
                 center = cursor + cluster_width / 2
                 nbars = len(entries)
                 if nbars:
@@ -938,7 +1008,7 @@ def main():
     parser.add_argument(
         "--output-scenarios",
         default=",".join(OUTPUT_SCENARIOS),
-        help="comma-separated output scenarios: curve (asset curves), no_curve (run only), "
+        help="comma-separated output scenarios: curve (asset curves), "
         "performance (final performance statistics); dividend handling follows hikyuu's "
         "default ledger convention in all scenarios",
     )
