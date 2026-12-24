@@ -11,9 +11,7 @@
 
 namespace hku {
 
-namespace {
-
-price_t median_inplace(std::vector<price_t>& values) {
+static price_t median_inplace(std::vector<price_t>& values) {
     size_t n = values.size();
     size_t mid = n / 2;
     std::nth_element(values.begin(), values.begin() + mid, values.end());
@@ -24,8 +22,6 @@ price_t median_inplace(std::vector<price_t>& values) {
     price_t low = *std::max_element(values.begin(), values.begin() + mid);
     return (low + high) / 2.0;
 }
-
-}  // namespace
 
 std::pair<price_t, price_t> median_mad(const PriceList& src) {
     std::vector<price_t> valid;

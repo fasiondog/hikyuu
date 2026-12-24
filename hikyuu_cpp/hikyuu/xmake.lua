@@ -74,6 +74,7 @@ target("hikyuu")
     else
         add_rpathdirs("$ORIGIN")
         add_cxflags("-Wno-sign-compare", "-Wno-missing-braces")
+        add_cxflags("-Wno-psabi") -- GCC note: struct-return ABI for std::pair matches C++14 since 10.1
     end
 
     if get_config("hdf5") then
