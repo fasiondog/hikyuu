@@ -266,7 +266,7 @@ The command line needs one entry:
     hikyuu-factor-input --run-dir <dir> --out <dir> \
         --mf-factory mypkg.factories:build_attrib_mf \
         [--dates 20260101,20260102] [--factor-names F1,F2] \
-        [--benchmark-block 指数板块:沪深300] [--benchmark-weights weights.json] \
+        [--benchmark-block <category>:<name>] [--benchmark-weights weights.json] \
         [--market-cap cap.json] [--config hikyuu.ini]
 
 ``--mf-factory`` points at a zero-argument factory returning a fully configured ``MultiFactor``
@@ -519,7 +519,7 @@ check categories (the details are implementation-defined):
   ``AF`` / factor / specific / exposure / gap / closure / gate and their Chinese equivalents) is
   rejected unless the sentence carries a bracketed aside;
 - **Length and address**: the body stays within 350 (hanzi for Chinese, words for English), at
-  most 8 distinct numbers, a passing narrative addresses the reader ("你 / 您" / ``you``) and
+  most 8 distinct numbers, a passing narrative addresses the reader (``you`` or a Chinese second-person pronoun) and
   must not open with "this report" or close with "in summary";
 - **Appendix exemption**: everything after an evidence-appendix / ``appendix`` heading line is
   the appendix and is exempt from the body checks.

@@ -461,6 +461,8 @@ AI 层是**可选增强且默认关闭**：本仓不做任何自动调用，也�
   只记 ``ERROR`` 而不抛异常；``pack`` 缺 ``gates.verdict`` 抛 ``RuntimeError``，``lang`` 非法抛
   ``ValueError``。
 
+.. _Loss tiers:
+
 执行损耗六档与不可优化下限
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -490,6 +492,8 @@ AI 层是**可选增强且默认关闭**：本仓不做任何自动调用，也�
   ``shapley_available=false``）。未被链覆盖的部件为 ``null``（未度量，不是零）。
 - ``leader_covered=false`` 表示顺序首位没有参与任何被度量的日：此时 ``flipped`` 不作判定，
   不得读成「未翻转」；``flipped=true`` 表示换序平均后的首位与顺序首位不同。
+
+.. _Object-graph diff:
 
 对象图 diff（改了参数哪些 trade 变了）
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
