@@ -15,8 +15,8 @@ both segments are computed and closed together in a single run.
    (the ``attribution`` plugin of ``hikyuu-plugin``, ``libattribution``) and require a valid plugin
    license. The core library keeps only the minimal event-hook interface and one facade
    forwarding layer; the ledger format, its writer and the parameter snapshot are not part of the
-   core. Without the plugin, or with an interface version mismatch, the attribution API is
-   unusable (a missing plugin raises ``Can not find plugin attribution``); with an invalid
+   core. Without the plugin, the attribution API is unusable (it raises
+   ``Can not find plugin attribution``); with an invalid
    license, the license-checked ledger creation, attribution computation and analysis-product
    entry points return empty results/null pointers and print a warning, and enabling recording
    during a backtest turns the recording off — the backtest and trading results are unaffected.
