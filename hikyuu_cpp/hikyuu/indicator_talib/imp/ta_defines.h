@@ -87,6 +87,16 @@
         virtual void _checkParam(const string& name) const override; \
     };
 
+#define TA_K_OUT_N_P_D_DEF(func)                                     \
+    class Cls_##func : public IndicatorImp {                         \
+        INDICATOR_IMP(Cls_##func)                                    \
+        INDICATOR_IMP_NO_PRIVATE_MEMBER_SERIALIZATION                \
+    public:                                                          \
+        Cls_##func();                                                \
+        virtual ~Cls_##func() = default;                             \
+        virtual void _checkParam(const string& name) const override; \
+    };
+
 namespace hku {
 
 TA_K_OUT_N_DEF(TA_ACCBANDS)
@@ -232,5 +242,48 @@ TA_K_OUT_DEF(TA_TYPPRICE)
 TA_K_OUT_DEF(TA_WCLPRICE)
 TA_K_OUT_N_DEF(TA_WILLR)
 TA_IN1_OUT_DYN_DEF(TA_WMA)
+
+// ta-lib 0.8.x new indicators
+TA_IN1_OUT_DEF(TA_CUMSUM)
+TA_IN1_OUT_DYN_DEF(TA_CG)
+TA_IN1_OUT_DYN_DEF(TA_DPO)
+TA_IN1_OUT_DYN_DEF(TA_ER)
+TA_IN1_OUT_DYN_DEF(TA_FOSC)
+TA_IN1_OUT_DYN_DEF(TA_HMA)
+TA_IN1_OUT_DYN_DEF(TA_KURTOSIS)
+TA_IN1_OUT_DYN_DEF(TA_MCGD)
+TA_IN1_OUT_DYN_DEF(TA_MEDIAN)
+TA_IN1_OUT_DYN_DEF(TA_PERCENTRANK)
+TA_IN1_OUT_DYN_DEF(TA_RMA)
+TA_IN1_OUT_DYN_DEF(TA_SKEW)
+TA_IN1_OUT_DYN_DEF(TA_SSF)
+TA_IN1_OUT_DYN_DEF(TA_SWAK_2PHP)
+TA_IN1_OUT_DYN_DEF(TA_SWAK_BUTTER)
+TA_IN1_OUT_DYN_DEF(TA_SWAK_GAUSS)
+TA_IN1_OUT_DYN_DEF(TA_SWAK_HP)
+TA_IN1_OUT_DYN_DEF(TA_VHF)
+TA_IN1_OUT_DYN_DEF(TA_ZLEMA)
+TA_IN2_OUT_N_DEF(TA_VWMA)
+TA_K_OUT_N_DEF(TA_ADR)
+TA_K_OUT_N_DEF(TA_CHOP)
+TA_K_OUT_N_DEF(TA_CHOPTR)
+TA_K_OUT_N_DEF(TA_CMF)
+TA_K_OUT_N_DEF(TA_DONCHIAN)
+TA_K_OUT_N_DEF(TA_EFI)
+TA_K_OUT_N_DEF(TA_ERI)
+TA_K_OUT_N_DEF(TA_FISHER)
+TA_K_OUT_N_DEF(TA_FRAMA)
+TA_K_OUT_N_DEF(TA_RVOL)
+TA_K_OUT_N_DEF(TA_VORTEX)
+TA_K_OUT_DEF(TA_CPR)
+TA_K_OUT_DEF(TA_HA)
+TA_K_OUT_DEF(TA_IBS)
+TA_K_OUT_DEF(TA_MARKETFI)
+TA_K_OUT_DEF(TA_NVI)
+TA_K_OUT_DEF(TA_PVI)
+TA_K_OUT_DEF(TA_PVT)
+TA_K_OUT_DEF(TA_VWAP)
+TA_K_OUT_DEF(TA_WAD)
+TA_K_OUT_N_P_D_DEF(TA_SUPERTREND)
 
 }  // namespace hku

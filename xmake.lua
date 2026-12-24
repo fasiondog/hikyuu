@@ -221,7 +221,7 @@ end
 
 
 if has_config("ta_lib") then
-    add_requires("ta-lib", {system = false})
+    add_requires("ta-lib >=0.8.4", {system = false})
 end
 
 add_defines("SPDLOG_DISABLE_DEFAULT_LOGGER") -- disable the default spdlog logger

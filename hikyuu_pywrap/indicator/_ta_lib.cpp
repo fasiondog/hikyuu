@@ -691,6 +691,567 @@ void export_Indicator_ta_lib(py::module& m) {
     
 :param Indicator data: input data
 :param int n: Number of period (From 2 to 100000))")
+
+    // ta-lib 0.8.x new indicators
+    TA_IN1_OUT_PY(TA_CUMSUM, "TA_CUMSUM - Cumulative Sum")
+
+    TA_IN1_OUT_N_PY(
+      TA_CG, 10,
+      R"(TA_CG - Center of Gravity Oscillator
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_DPO, 20,
+      R"(TA_DPO - Detrended Price Oscillator
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_ER, 10,
+      R"(TA_ER - Kaufman Efficiency Ratio
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_FOSC, 5,
+      R"(TA_FOSC - Forecast Oscillator
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_HMA, 20,
+      R"(TA_HMA - Hull Moving Average
+
+:param Indicator data: input data
+:param int n: Number of period (From 1 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_KURTOSIS, 30,
+      R"(TA_KURTOSIS - Rolling Excess Kurtosis
+
+:param Indicator data: input data
+:param int n: Number of period (From 4 to 10000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_MCGD, 14,
+      R"(TA_MCGD - McGinley Dynamic
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_MEDIAN, 30,
+      R"(TA_MEDIAN - Rolling Median
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 10000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_PERCENTRANK, 100,
+      R"(TA_PERCENTRANK - Percent Rank
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 10000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_RMA, 30,
+      R"(TA_RMA - Wilder's Smoothed Moving Average
+
+:param Indicator data: input data
+:param int n: Number of period (From 1 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_SKEW, 30,
+      R"(TA_SKEW - Rolling Skewness
+
+:param Indicator data: input data
+:param int n: Number of period (From 3 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_SSF, 10,
+      R"(TA_SSF - Ehlers SuperSmoother Filter
+
+:param Indicator data: input data
+:param int n: Number of period (From 1 to 10000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_SWAK_2PHP, 20,
+      R"(TA_SWAK_2PHP - Swiss Army Knife - Two-Pole High-Pass Filter
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 10000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_SWAK_BUTTER, 20,
+      R"(TA_SWAK_BUTTER - Swiss Army Knife - Butterworth Filter
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 10000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_SWAK_GAUSS, 20,
+      R"(TA_SWAK_GAUSS - Swiss Army Knife - Gaussian Filter
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 10000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_SWAK_HP, 20,
+      R"(TA_SWAK_HP - Swiss Army Knife - High-Pass Filter
+
+:param Indicator data: input data
+:param int n: Number of period (From 5 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_VHF, 28,
+      R"(TA_VHF - Vertical Horizontal Filter
+
+:param Indicator data: input data
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_IN1_OUT_N_PY(
+      TA_ZLEMA, 30,
+      R"(TA_ZLEMA - Zero-Lag Exponential Moving Average
+
+:param Indicator data: input data
+:param int n: Number of period (From 1 to 100000))")
+
+    TA_IN2_OUT_N_PY(
+      TA_VWMA, 30,
+      R"(TA_VWMA - Volume Weighted Moving Average
+
+:param Indicator ind1: price data
+:param Indicator ind2: volume data
+:param int n: Number of period (From 1 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_ADR, 14,
+      R"(TA_ADR - Average Day Range
+
+:param KData data: input KData
+:param int n: Number of period (From 1 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_CHOP, 14,
+      R"(TA_CHOP - Choppiness Index
+
+:param KData data: input KData
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_CHOPTR, 14,
+      R"(TA_CHOPTR - Choppiness Index (True Range Box)
+
+:param KData data: input KData
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_CMF, 20,
+      R"(TA_CMF - Chaikin Money Flow
+
+:param KData data: input KData
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_DONCHIAN, 20,
+      R"(TA_DONCHIAN - Donchian Channels
+
+:param KData data: input KData
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_EFI, 13,
+      R"(TA_EFI - Elder's Force Index
+
+:param KData data: input KData
+:param int n: Number of period (From 1 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_ERI, 13,
+      R"(TA_ERI - Elder Ray Index (Bull Power / Bear Power)
+
+:param KData data: input KData
+:param int n: Number of period (From 1 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_FISHER, 10,
+      R"(TA_FISHER - Fisher Transform
+
+:param KData data: input KData
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_FRAMA, 16,
+      R"(TA_FRAMA - Fractal Adaptive Moving Average
+
+:param KData data: input KData
+:param int n: Number of period (From 2 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_RVOL, 20,
+      R"(TA_RVOL - Relative Volume
+
+:param KData data: input KData
+:param int n: Number of period (From 1 to 100000))")
+
+    TA_K_OUT_N_PY(
+      TA_VORTEX, 14,
+      R"(TA_VORTEX - Vortex Indicator
+
+:param KData data: input KData
+:param int n: Number of period (From 1 to 100000))")
+
+    TA_K_OUT_PY(TA_CPR, "TA_CPR - Central Pivot Range")
+
+    TA_K_OUT_PY(TA_HA, "TA_HA - Heikin-Ashi Candles")
+
+    TA_K_OUT_PY(TA_IBS, "TA_IBS - Internal Bar Strength")
+
+    TA_K_OUT_PY(TA_MARKETFI, "TA_MARKETFI - Market Facilitation Index")
+
+    TA_K_OUT_PY(TA_NVI, "TA_NVI - Negative Volume Index")
+
+    TA_K_OUT_PY(TA_PVI, "TA_PVI - Positive Volume Index")
+
+    TA_K_OUT_PY(TA_PVT, "TA_PVT - Price Volume Trend")
+
+    TA_K_OUT_PY(TA_VWAP, "TA_VWAP - Volume Weighted Average Price")
+
+    TA_K_OUT_PY(TA_WAD, "TA_WAD - Williams' Accumulation/Distribution")
+
+    m.def("TA_SUPERTREND", py::overload_cast<int, double>(TA_SUPERTREND), py::arg("n") = 10,
+          py::arg("multiplier") = 3.0);
+    m.def(
+      "TA_SUPERTREND", py::overload_cast<const KData&, int, double>(TA_SUPERTREND), py::arg("data"),
+      py::arg("n") = 10, py::arg("multiplier") = 3.0,
+      R"(TA_SUPERTREND - SuperTrend
+
+:param KData data: input KData
+:param int n: Number of period (From 2 to 100000)
+:param double multiplier: Multiplier (From 0 to MAXIMUM)
+:return: result(0) - Supertrend line
+         result(1) - Trend direction: 1 is up, -1 is down)");
+
+    m.def("TA_AC", py::overload_cast<int, int, int>(TA_AC), py::arg("fast_n") = 5,
+          py::arg("slow_n") = 34, py::arg("signal_n") = 5);
+    m.def(
+      "TA_AC", py::overload_cast<const KData&, int, int, int>(TA_AC), py::arg("data"),
+      py::arg("fast_n") = 5, py::arg("slow_n") = 34, py::arg("signal_n") = 5,
+      R"(TA_AC - Accelerator/Decelerator Oscillator
+
+:param KData data: input KData
+:param int fast_n: Number of period
+:param int slow_n: Number of period
+:param int signal_n: Number of period)");
+
+    m.def("TA_ALLIGATOR", py::overload_cast<int, int, int, int, int, int>(TA_ALLIGATOR),
+          py::arg("jaw_n") = 13, py::arg("jaw_shift") = 8, py::arg("teeth_n") = 8,
+          py::arg("teeth_shift") = 5, py::arg("lips_n") = 5, py::arg("lips_shift") = 3);
+    m.def(
+      "TA_ALLIGATOR", py::overload_cast<const KData&, int, int, int, int, int, int>(TA_ALLIGATOR),
+      py::arg("data"), py::arg("jaw_n") = 13, py::arg("jaw_shift") = 8, py::arg("teeth_n") = 8,
+      py::arg("teeth_shift") = 5, py::arg("lips_n") = 5, py::arg("lips_shift") = 3,
+      R"(TA_ALLIGATOR - Williams Alligator
+
+:param KData data: input KData
+:param int jaw_n: Number of period
+:param int jaw_shift: Parameter
+:param int teeth_n: Number of period
+:param int teeth_shift: Parameter
+:param int lips_n: Number of period
+:param int lips_shift: Parameter)");
+
+    m.def("TA_ALMA", py::overload_cast<int, double, double>(TA_ALMA), py::arg("n") = 9,
+          py::arg("sigma") = 6.0, py::arg("offset") = 0.85);
+    m.def(
+      "TA_ALMA", py::overload_cast<const Indicator&, int, double, double>(TA_ALMA), py::arg("data"),
+      py::arg("n") = 9, py::arg("sigma") = 6.0, py::arg("offset") = 0.85,
+      R"(TA_ALMA - Arnaud Legoux Moving Average
+
+:param Indicator data: input data
+:param int n: Number of period
+:param double sigma: Parameter
+:param double offset: Parameter)");
+
+    m.def("TA_AO", py::overload_cast<int, int>(TA_AO), py::arg("fast_n") = 5,
+          py::arg("slow_n") = 34);
+    m.def(
+      "TA_AO", py::overload_cast<const KData&, int, int>(TA_AO), py::arg("data"),
+      py::arg("fast_n") = 5, py::arg("slow_n") = 34,
+      R"(TA_AO - Awesome Oscillator
+
+:param KData data: input KData
+:param int fast_n: Number of period
+:param int slow_n: Number of period)");
+
+    m.def("TA_BBW", py::overload_cast<int, double, double, int>(TA_BBW), py::arg("n") = 20,
+          py::arg("nbdevup") = 2.0, py::arg("nbdevdn") = 2.0, py::arg("matype") = 0);
+    m.def(
+      "TA_BBW", py::overload_cast<const Indicator&, int, double, double, int>(TA_BBW),
+      py::arg("data"), py::arg("n") = 20, py::arg("nbdevup") = 2.0, py::arg("nbdevdn") = 2.0,
+      py::arg("matype") = 0,
+      R"(TA_BBW - Bollinger BandWidth
+
+:param Indicator data: input data
+:param int n: Number of period
+:param double nbdevup: Parameter
+:param double nbdevdn: Number of period
+:param int matype: Parameter)");
+
+    m.def("TA_CE", py::overload_cast<int, double>(TA_CE), py::arg("n") = 22,
+          py::arg("multiplier") = 3.0);
+    m.def(
+      "TA_CE", py::overload_cast<const KData&, int, double>(TA_CE), py::arg("data"),
+      py::arg("n") = 22, py::arg("multiplier") = 3.0,
+      R"(TA_CE - Chandelier Exit
+
+:param KData data: input KData
+:param int n: Number of period
+:param double multiplier: Parameter)");
+
+    m.def("TA_CKSP", py::overload_cast<int, double, int>(TA_CKSP), py::arg("n") = 10,
+          py::arg("multiplier") = 1.0, py::arg("stop_n") = 9);
+    m.def(
+      "TA_CKSP", py::overload_cast<const KData&, int, double, int>(TA_CKSP), py::arg("data"),
+      py::arg("n") = 10, py::arg("multiplier") = 1.0, py::arg("stop_n") = 9,
+      R"(TA_CKSP - Chande Kroll Stop
+
+:param KData data: input KData
+:param int n: Number of period
+:param double multiplier: Parameter
+:param int stop_n: Number of period)");
+
+    m.def("TA_DOSC", py::overload_cast<int, int, int, int>(TA_DOSC), py::arg("n") = 14,
+          py::arg("first_n") = 5, py::arg("second_n") = 3, py::arg("signal_n") = 9);
+    m.def(
+      "TA_DOSC", py::overload_cast<const Indicator&, int, int, int, int>(TA_DOSC), py::arg("data"),
+      py::arg("n") = 14, py::arg("first_n") = 5, py::arg("second_n") = 3, py::arg("signal_n") = 9,
+      R"(TA_DOSC - Derivative Oscillator
+
+:param Indicator data: input data
+:param int n: Number of period
+:param int first_n: Number of period
+:param int second_n: Number of period
+:param int signal_n: Number of period)");
+
+    m.def("TA_EMV", py::overload_cast<int, double>(TA_EMV), py::arg("n") = 14,
+          py::arg("volume_divisor") = 10000.0);
+    m.def(
+      "TA_EMV", py::overload_cast<const KData&, int, double>(TA_EMV), py::arg("data"),
+      py::arg("n") = 14, py::arg("volume_divisor") = 10000.0,
+      R"(TA_EMV - Arms Ease of Movement
+
+:param KData data: input KData
+:param int n: Number of period
+:param double volume_divisor: Parameter)");
+
+    m.def("TA_GATOR", py::overload_cast<int, int, int, int, int, int>(TA_GATOR),
+          py::arg("jaw_n") = 13, py::arg("jaw_shift") = 8, py::arg("teeth_n") = 8,
+          py::arg("teeth_shift") = 5, py::arg("lips_n") = 5, py::arg("lips_shift") = 3);
+    m.def(
+      "TA_GATOR", py::overload_cast<const KData&, int, int, int, int, int, int>(TA_GATOR),
+      py::arg("data"), py::arg("jaw_n") = 13, py::arg("jaw_shift") = 8, py::arg("teeth_n") = 8,
+      py::arg("teeth_shift") = 5, py::arg("lips_n") = 5, py::arg("lips_shift") = 3,
+      R"(TA_GATOR - Gator Oscillator
+
+:param KData data: input KData
+:param int jaw_n: Number of period
+:param int jaw_shift: Parameter
+:param int teeth_n: Number of period
+:param int teeth_shift: Parameter
+:param int lips_n: Number of period
+:param int lips_shift: Parameter)");
+
+    m.def("TA_ICHIMOKU", py::overload_cast<int, int, int>(TA_ICHIMOKU), py::arg("tenkan_n") = 9,
+          py::arg("kijun_n") = 26, py::arg("senkou_b_n") = 52);
+    m.def(
+      "TA_ICHIMOKU", py::overload_cast<const KData&, int, int, int>(TA_ICHIMOKU), py::arg("data"),
+      py::arg("tenkan_n") = 9, py::arg("kijun_n") = 26, py::arg("senkou_b_n") = 52,
+      R"(TA_ICHIMOKU - Ichimoku Kinko Hyo
+
+:param KData data: input KData
+:param int tenkan_n: Number of period
+:param int kijun_n: Number of period
+:param int senkou_b_n: Number of period)");
+
+    m.def("TA_KC", py::overload_cast<int, int, double>(TA_KC), py::arg("n") = 20,
+          py::arg("atr_n") = 10, py::arg("nbdev") = 2.0);
+    m.def(
+      "TA_KC", py::overload_cast<const KData&, int, int, double>(TA_KC), py::arg("data"),
+      py::arg("n") = 20, py::arg("atr_n") = 10, py::arg("nbdev") = 2.0,
+      R"(TA_KC - Keltner Channels
+
+:param KData data: input KData
+:param int n: Number of period
+:param int atr_n: Number of period
+:param double nbdev: Parameter)");
+
+    m.def("TA_KDJ", py::overload_cast<int, int, int, int, int>(TA_KDJ), py::arg("fastk_n") = 9,
+          py::arg("slowk_n") = 3, py::arg("slowk_matype") = 13, py::arg("slowd_n") = 3,
+          py::arg("slowd_matype") = 13);
+    m.def(
+      "TA_KDJ", py::overload_cast<const KData&, int, int, int, int, int>(TA_KDJ), py::arg("data"),
+      py::arg("fastk_n") = 9, py::arg("slowk_n") = 3, py::arg("slowk_matype") = 13,
+      py::arg("slowd_n") = 3, py::arg("slowd_matype") = 13,
+      R"(TA_KDJ - KDJ Stochastic
+
+:param KData data: input KData
+:param int fastk_n: Number of period
+:param int slowk_n: Number of period
+:param int slowk_matype: Parameter
+:param int slowd_n: Number of period
+:param int slowd_matype: Parameter)");
+
+    m.def("TA_KVO", py::overload_cast<int, int, int>(TA_KVO), py::arg("fast_n") = 34,
+          py::arg("slow_n") = 55, py::arg("signal_n") = 13);
+    m.def(
+      "TA_KVO", py::overload_cast<const KData&, int, int, int>(TA_KVO), py::arg("data"),
+      py::arg("fast_n") = 34, py::arg("slow_n") = 55, py::arg("signal_n") = 13,
+      R"(TA_KVO - Klinger Volume Oscillator
+
+:param KData data: input KData
+:param int fast_n: Number of period
+:param int slow_n: Number of period
+:param int signal_n: Number of period)");
+
+    m.def("TA_MACDV", py::overload_cast<int, int, int>(TA_MACDV), py::arg("fast_n") = 12,
+          py::arg("slow_n") = 26, py::arg("signal_n") = 9);
+    m.def(
+      "TA_MACDV", py::overload_cast<const KData&, int, int, int>(TA_MACDV), py::arg("data"),
+      py::arg("fast_n") = 12, py::arg("slow_n") = 26, py::arg("signal_n") = 9,
+      R"(TA_MACDV - MACD-V, Volatility Normalised Momentum
+
+:param KData data: input KData
+:param int fast_n: Number of period
+:param int slow_n: Number of period
+:param int signal_n: Number of period)");
+
+    m.def("TA_MAENV", py::overload_cast<int, double, double, int>(TA_MAENV), py::arg("n") = 20,
+          py::arg("percent_up") = 10.0, py::arg("percent_dn") = 10.0, py::arg("matype") = 0);
+    m.def(
+      "TA_MAENV", py::overload_cast<const Indicator&, int, double, double, int>(TA_MAENV),
+      py::arg("data"), py::arg("n") = 20, py::arg("percent_up") = 10.0,
+      py::arg("percent_dn") = 10.0, py::arg("matype") = 0,
+      R"(TA_MAENV - Moving Average Envelope
+
+:param Indicator data: input data
+:param int n: Number of period
+:param double percent_up: Parameter
+:param double percent_dn: Number of period
+:param int matype: Parameter)");
+
+    m.def("TA_PERCENTB", py::overload_cast<int, double, double, int>(TA_PERCENTB),
+          py::arg("n") = 20, py::arg("nbdevup") = 2.0, py::arg("nbdevdn") = 2.0,
+          py::arg("matype") = 0);
+    m.def(
+      "TA_PERCENTB", py::overload_cast<const Indicator&, int, double, double, int>(TA_PERCENTB),
+      py::arg("data"), py::arg("n") = 20, py::arg("nbdevup") = 2.0, py::arg("nbdevdn") = 2.0,
+      py::arg("matype") = 0,
+      R"(TA_PERCENTB - Bollinger Bands %B
+
+:param Indicator data: input data
+:param int n: Number of period
+:param double nbdevup: Parameter
+:param double nbdevdn: Number of period
+:param int matype: Parameter)");
+
+    m.def("TA_PERCENTILE", py::overload_cast<int, double>(TA_PERCENTILE), py::arg("n") = 100,
+          py::arg("percentile") = 50.0);
+    m.def(
+      "TA_PERCENTILE", py::overload_cast<const Indicator&, int, double>(TA_PERCENTILE),
+      py::arg("data"), py::arg("n") = 100, py::arg("percentile") = 50.0,
+      R"(TA_PERCENTILE - Percentile (nearest rank)
+
+:param Indicator data: input data
+:param int n: Number of period
+:param double percentile: Parameter)");
+
+    m.def("TA_PVO", py::overload_cast<int, int, int>(TA_PVO), py::arg("fast_n") = 12,
+          py::arg("slow_n") = 26, py::arg("matype") = 1);
+    m.def(
+      "TA_PVO", py::overload_cast<const KData&, int, int, int>(TA_PVO), py::arg("data"),
+      py::arg("fast_n") = 12, py::arg("slow_n") = 26, py::arg("matype") = 1,
+      R"(TA_PVO - Percentage Volume Oscillator
+
+:param KData data: input KData
+:param int fast_n: Number of period
+:param int slow_n: Number of period
+:param int matype: Parameter)");
+
+    m.def("TA_SMI", py::overload_cast<int, int, int, int>(TA_SMI), py::arg("n") = 13,
+          py::arg("fast_n") = 2, py::arg("slow_n") = 25, py::arg("signal_n") = 9);
+    m.def(
+      "TA_SMI", py::overload_cast<const KData&, int, int, int, int>(TA_SMI), py::arg("data"),
+      py::arg("n") = 13, py::arg("fast_n") = 2, py::arg("slow_n") = 25, py::arg("signal_n") = 9,
+      R"(TA_SMI - Stochastic Momentum Index
+
+:param KData data: input KData
+:param int n: Number of period
+:param int fast_n: Number of period
+:param int slow_n: Number of period
+:param int signal_n: Number of period)");
+
+    m.def("TA_STC", py::overload_cast<int, int, int>(TA_STC), py::arg("fast_n") = 23,
+          py::arg("slow_n") = 50, py::arg("cycle_n") = 10);
+    m.def(
+      "TA_STC", py::overload_cast<const Indicator&, int, int, int>(TA_STC), py::arg("data"),
+      py::arg("fast_n") = 23, py::arg("slow_n") = 50, py::arg("cycle_n") = 10,
+      R"(TA_STC - Schaff Trend Cycle
+
+:param Indicator data: input data
+:param int fast_n: Number of period
+:param int slow_n: Number of period
+:param int cycle_n: Number of period)");
+
+    m.def("TA_SWAK_BP", py::overload_cast<int, double>(TA_SWAK_BP), py::arg("n") = 20,
+          py::arg("delta") = 0.1);
+    m.def(
+      "TA_SWAK_BP", py::overload_cast<const Indicator&, int, double>(TA_SWAK_BP), py::arg("data"),
+      py::arg("n") = 20, py::arg("delta") = 0.1,
+      R"(TA_SWAK_BP - Swiss Army Knife - Band-Pass Filter
+
+:param Indicator data: input data
+:param int n: Number of period
+:param double delta: Parameter)");
+
+    m.def("TA_TSI", py::overload_cast<int, int>(TA_TSI), py::arg("first_n") = 25,
+          py::arg("second_n") = 13);
+    m.def(
+      "TA_TSI", py::overload_cast<const Indicator&, int, int>(TA_TSI), py::arg("data"),
+      py::arg("first_n") = 25, py::arg("second_n") = 13,
+      R"(TA_TSI - True Strength Index
+
+:param Indicator data: input data
+:param int first_n: Number of period
+:param int second_n: Number of period)");
+
+    m.def("TA_VIDYA", py::overload_cast<int, int>(TA_VIDYA), py::arg("n") = 12,
+          py::arg("cmo_n") = 9);
+    m.def(
+      "TA_VIDYA", py::overload_cast<const Indicator&, int, int>(TA_VIDYA), py::arg("data"),
+      py::arg("n") = 12, py::arg("cmo_n") = 9,
+      R"(TA_VIDYA - Variable Index Dynamic Average
+
+:param Indicator data: input data
+:param int n: Number of period
+:param int cmo_n: Number of period)");
+
+    m.def("TA_WAVETREND", py::overload_cast<int, int, int>(TA_WAVETREND), py::arg("channel_n") = 10,
+          py::arg("average_n") = 21, py::arg("signal_n") = 4);
+    m.def(
+      "TA_WAVETREND", py::overload_cast<const KData&, int, int, int>(TA_WAVETREND), py::arg("data"),
+      py::arg("channel_n") = 10, py::arg("average_n") = 21, py::arg("signal_n") = 4,
+      R"(TA_WAVETREND - WaveTrend Oscillator
+
+:param KData data: input KData
+:param int channel_n: Number of period
+:param int average_n: Number of period
+:param int signal_n: Number of period)");
 }
 
 #else

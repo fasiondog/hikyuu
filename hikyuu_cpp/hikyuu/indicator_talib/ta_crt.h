@@ -56,6 +56,10 @@
     Indicator HKU_API func(double p = param_val); \
     Indicator HKU_API func(const KData& k, double p = param_val);
 
+#define TA_K_OUT_N_P_D_CRT(func, period, param2, param2_val)            \
+    Indicator HKU_API func(int n = period, double param2 = param2_val); \
+    Indicator HKU_API func(const KData& k, int n = period, double param2 = param2_val);
+
 namespace hku {
 
 TA_K_OUT_N_CRT(TA_ACCBANDS, 20)
@@ -316,6 +320,135 @@ inline Indicator TA_VAR(const Indicator& ind, int n = 5, double nbdev = 1.0) {
 TA_K_OUT_CRT(TA_WCLPRICE)
 TA_K_OUT_N_CRT(TA_WILLR, 14)
 TA_IN1_OUT_N_CRT(TA_WMA, 30)
+
+// ta-lib 0.8.x new indicators
+TA_IN1_OUT_CRT(TA_CUMSUM)
+TA_IN1_OUT_N_CRT(TA_CG, 10)
+TA_IN1_OUT_N_CRT(TA_DPO, 20)
+TA_IN1_OUT_N_CRT(TA_ER, 10)
+TA_IN1_OUT_N_CRT(TA_FOSC, 5)
+TA_IN1_OUT_N_CRT(TA_HMA, 20)
+TA_IN1_OUT_N_CRT(TA_KURTOSIS, 30)
+TA_IN1_OUT_N_CRT(TA_MCGD, 14)
+TA_IN1_OUT_N_CRT(TA_MEDIAN, 30)
+TA_IN1_OUT_N_CRT(TA_PERCENTRANK, 100)
+TA_IN1_OUT_N_CRT(TA_RMA, 30)
+TA_IN1_OUT_N_CRT(TA_SKEW, 30)
+TA_IN1_OUT_N_CRT(TA_SSF, 10)
+TA_IN1_OUT_N_CRT(TA_SWAK_2PHP, 20)
+TA_IN1_OUT_N_CRT(TA_SWAK_BUTTER, 20)
+TA_IN1_OUT_N_CRT(TA_SWAK_GAUSS, 20)
+TA_IN1_OUT_N_CRT(TA_SWAK_HP, 20)
+TA_IN1_OUT_N_CRT(TA_VHF, 28)
+TA_IN1_OUT_N_CRT(TA_ZLEMA, 30)
+TA_IN2_OUT_N_CRT(TA_VWMA, 30)
+TA_K_OUT_N_CRT(TA_ADR, 14)
+TA_K_OUT_N_CRT(TA_CHOP, 14)
+TA_K_OUT_N_CRT(TA_CHOPTR, 14)
+TA_K_OUT_N_CRT(TA_CMF, 20)
+TA_K_OUT_N_CRT(TA_DONCHIAN, 20)
+TA_K_OUT_N_CRT(TA_EFI, 13)
+TA_K_OUT_N_CRT(TA_ERI, 13)
+TA_K_OUT_N_CRT(TA_FISHER, 10)
+TA_K_OUT_N_CRT(TA_FRAMA, 16)
+TA_K_OUT_N_CRT(TA_RVOL, 20)
+TA_K_OUT_N_CRT(TA_VORTEX, 14)
+TA_K_OUT_CRT(TA_CPR)
+TA_K_OUT_CRT(TA_HA)
+TA_K_OUT_CRT(TA_IBS)
+TA_K_OUT_CRT(TA_MARKETFI)
+TA_K_OUT_CRT(TA_NVI)
+TA_K_OUT_CRT(TA_PVI)
+TA_K_OUT_CRT(TA_PVT)
+TA_K_OUT_CRT(TA_VWAP)
+TA_K_OUT_CRT(TA_WAD)
+TA_K_OUT_N_P_D_CRT(TA_SUPERTREND, 10, multiplier, 3.000000e+0)
+Indicator HKU_API TA_AC(int fast_n = 5, int slow_n = 34, int signal_n = 5);
+Indicator HKU_API TA_AC(const KData& k, int fast_n = 5, int slow_n = 34, int signal_n = 5);
+Indicator HKU_API TA_ALLIGATOR(int jaw_n = 13, int jaw_shift = 8, int teeth_n = 8,
+                               int teeth_shift = 5, int lips_n = 5, int lips_shift = 3);
+Indicator HKU_API TA_ALLIGATOR(const KData& k, int jaw_n = 13, int jaw_shift = 8, int teeth_n = 8,
+                               int teeth_shift = 5, int lips_n = 5, int lips_shift = 3);
+Indicator HKU_API TA_ALMA(int n = 9, double sigma = 6.0, double offset = 0.85);
+inline Indicator TA_ALMA(const Indicator& ind, int n = 9, double sigma = 6.0,
+                         double offset = 0.85) {
+    return TA_ALMA(n, sigma, offset)(ind);
+}
+Indicator HKU_API TA_AO(int fast_n = 5, int slow_n = 34);
+Indicator HKU_API TA_AO(const KData& k, int fast_n = 5, int slow_n = 34);
+Indicator HKU_API TA_BBW(int n = 20, double nbdevup = 2.0, double nbdevdn = 2.0, int matype = 0);
+inline Indicator TA_BBW(const Indicator& ind, int n = 20, double nbdevup = 2.0,
+                        double nbdevdn = 2.0, int matype = 0) {
+    return TA_BBW(n, nbdevup, nbdevdn, matype)(ind);
+}
+Indicator HKU_API TA_CE(int n = 22, double multiplier = 3.0);
+Indicator HKU_API TA_CE(const KData& k, int n = 22, double multiplier = 3.0);
+Indicator HKU_API TA_CKSP(int n = 10, double multiplier = 1.0, int stop_n = 9);
+Indicator HKU_API TA_CKSP(const KData& k, int n = 10, double multiplier = 1.0, int stop_n = 9);
+Indicator HKU_API TA_DOSC(int n = 14, int first_n = 5, int second_n = 3, int signal_n = 9);
+inline Indicator TA_DOSC(const Indicator& ind, int n = 14, int first_n = 5, int second_n = 3,
+                         int signal_n = 9) {
+    return TA_DOSC(n, first_n, second_n, signal_n)(ind);
+}
+Indicator HKU_API TA_EMV(int n = 14, double volume_divisor = 10000.0);
+Indicator HKU_API TA_EMV(const KData& k, int n = 14, double volume_divisor = 10000.0);
+Indicator HKU_API TA_GATOR(int jaw_n = 13, int jaw_shift = 8, int teeth_n = 8, int teeth_shift = 5,
+                           int lips_n = 5, int lips_shift = 3);
+Indicator HKU_API TA_GATOR(const KData& k, int jaw_n = 13, int jaw_shift = 8, int teeth_n = 8,
+                           int teeth_shift = 5, int lips_n = 5, int lips_shift = 3);
+Indicator HKU_API TA_ICHIMOKU(int tenkan_n = 9, int kijun_n = 26, int senkou_b_n = 52);
+Indicator HKU_API TA_ICHIMOKU(const KData& k, int tenkan_n = 9, int kijun_n = 26,
+                              int senkou_b_n = 52);
+Indicator HKU_API TA_KC(int n = 20, int atr_n = 10, double nbdev = 2.0);
+Indicator HKU_API TA_KC(const KData& k, int n = 20, int atr_n = 10, double nbdev = 2.0);
+Indicator HKU_API TA_KDJ(int fastk_n = 9, int slowk_n = 3, int slowk_matype = 13, int slowd_n = 3,
+                         int slowd_matype = 13);
+Indicator HKU_API TA_KDJ(const KData& k, int fastk_n = 9, int slowk_n = 3, int slowk_matype = 13,
+                         int slowd_n = 3, int slowd_matype = 13);
+Indicator HKU_API TA_KVO(int fast_n = 34, int slow_n = 55, int signal_n = 13);
+Indicator HKU_API TA_KVO(const KData& k, int fast_n = 34, int slow_n = 55, int signal_n = 13);
+Indicator HKU_API TA_MACDV(int fast_n = 12, int slow_n = 26, int signal_n = 9);
+Indicator HKU_API TA_MACDV(const KData& k, int fast_n = 12, int slow_n = 26, int signal_n = 9);
+Indicator HKU_API TA_MAENV(int n = 20, double percent_up = 10.0, double percent_dn = 10.0,
+                           int matype = 0);
+inline Indicator TA_MAENV(const Indicator& ind, int n = 20, double percent_up = 10.0,
+                          double percent_dn = 10.0, int matype = 0) {
+    return TA_MAENV(n, percent_up, percent_dn, matype)(ind);
+}
+Indicator HKU_API TA_PERCENTB(int n = 20, double nbdevup = 2.0, double nbdevdn = 2.0,
+                              int matype = 0);
+inline Indicator TA_PERCENTB(const Indicator& ind, int n = 20, double nbdevup = 2.0,
+                             double nbdevdn = 2.0, int matype = 0) {
+    return TA_PERCENTB(n, nbdevup, nbdevdn, matype)(ind);
+}
+Indicator HKU_API TA_PERCENTILE(int n = 100, double percentile = 50.0);
+inline Indicator TA_PERCENTILE(const Indicator& ind, int n = 100, double percentile = 50.0) {
+    return TA_PERCENTILE(n, percentile)(ind);
+}
+Indicator HKU_API TA_PVO(int fast_n = 12, int slow_n = 26, int matype = 1);
+Indicator HKU_API TA_PVO(const KData& k, int fast_n = 12, int slow_n = 26, int matype = 1);
+Indicator HKU_API TA_SMI(int n = 13, int fast_n = 2, int slow_n = 25, int signal_n = 9);
+Indicator HKU_API TA_SMI(const KData& k, int n = 13, int fast_n = 2, int slow_n = 25,
+                         int signal_n = 9);
+Indicator HKU_API TA_STC(int fast_n = 23, int slow_n = 50, int cycle_n = 10);
+inline Indicator TA_STC(const Indicator& ind, int fast_n = 23, int slow_n = 50, int cycle_n = 10) {
+    return TA_STC(fast_n, slow_n, cycle_n)(ind);
+}
+Indicator HKU_API TA_SWAK_BP(int n = 20, double delta = 0.1);
+inline Indicator TA_SWAK_BP(const Indicator& ind, int n = 20, double delta = 0.1) {
+    return TA_SWAK_BP(n, delta)(ind);
+}
+Indicator HKU_API TA_TSI(int first_n = 25, int second_n = 13);
+inline Indicator TA_TSI(const Indicator& ind, int first_n = 25, int second_n = 13) {
+    return TA_TSI(first_n, second_n)(ind);
+}
+Indicator HKU_API TA_VIDYA(int n = 12, int cmo_n = 9);
+inline Indicator TA_VIDYA(const Indicator& ind, int n = 12, int cmo_n = 9) {
+    return TA_VIDYA(n, cmo_n)(ind);
+}
+Indicator HKU_API TA_WAVETREND(int channel_n = 10, int average_n = 21, int signal_n = 4);
+Indicator HKU_API TA_WAVETREND(const KData& k, int channel_n = 10, int average_n = 21,
+                               int signal_n = 4);
 
 }  // namespace hku
 
