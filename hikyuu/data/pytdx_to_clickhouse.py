@@ -22,202 +22,27 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-import sys
-import os
-import math
-import datetime
-from pytdx.hq import TDXParams
 from configparser import ConfigParser
+import datetime
+import os
 
-from hikyuu.util import hku_error, hku_debug, hku_run_ignore_exception
+from pytdx.hq import TDXParams
 
-from hikyuu import Datetime, roundEx, is_valid_license, KDataToClickHouseImporter
-from hikyuu.data.common import *
-from hikyuu.data.common_pytdx import to_pytdx_market, pytdx_get_day_trans
+from hikyuu import Datetime, KDataToClickHouseImporter
+from hikyuu.data import pytdx_bar_checks as checks
+from hikyuu.data.common import MARKET, STOCKTYPE, get_stktype_list
 from hikyuu.data.common_clickhouse import (
-    create_database,
-    get_codepre_list,
-    get_stock_list,
-    get_table,
-    get_lastdatetime,
-    get_last_krecord,
-    update_extern_data,
-    to_ch_timestamp,
-    from_ch_timestamp,
+    create_database, from_ch_timestamp, get_stock_list, get_table, to_ch_timestamp, update_extern_data,
 )
+from hikyuu.data.common_pytdx import to_pytdx_market
+from hikyuu.data.pytdx_ch_periods import PeriodRefresh, validate_scope
+from hikyuu.util import hku_catch, hku_debug, hku_error, hku_info, hku_warn
 
-
-def ProgressBar(cur, total):
-    percent = "{:.0%}".format(cur / total)
-    sys.stdout.write("\r")
-    sys.stdout.write("[%-50s] %s" % ("=" * int(math.floor(cur * 50 / total)), percent))
-    sys.stdout.flush()
-
-
-@hku_catch(ret=0, trace=True)
-def import_index_name(connect):
-    """
-    导入所有指数代码表
-
-    :param connect: sqlite3实例
-    :return: 指数个数
-    """
-    index_list = get_index_code_name_list()
-    if not index_list:
-        return 0
-
-    sql = f"select market, code, name, type, valid, startDate, endDate from hku_base.stock where type={STOCKTYPE.INDEX}"
-    a = connect.query(sql)
-    a = a.result_rows
-    oldStockDict = {}
-    for oldstock in a:
-        oldcode = f"{oldstock[0]}{oldstock[1]}"
-        oldStockDict[oldcode] = oldstock
-
-    today = datetime.date.today()
-    today = today.year * 10000 + today.month * 100 + today.day
-    insert_records = []
-    for index in index_list:
-        market_code = index["market_code"]
-        market, code = market_code[:2], market_code[2:]
-        if market_code in oldStockDict:
-            old = oldStockDict[market_code]
-            if old[4] == 0:
-                # connect.command(
-                #     f"alter table hku_base.stock update valid=1, name='{index['name']}' where market='{market}' and code='{code}'")
-                connect.command(
-                    f"delete from hku_base.stock where market='{market}' and code='{code}'")
-                insert_records.append((market, code, index["name"], STOCKTYPE.INDEX, 1, today, 99999999))
-        else:
-            insert_records.append((market, code, index["name"], STOCKTYPE.INDEX, 1, today, 99999999))
-
-    if insert_records:
-        ic = connect.create_insert_context(table='stock', database='hku_base',
-                                           column_names=['market', 'code', 'name',
-                                                         'type', 'valid', 'startDate', 'endDate'],
-                                           data=insert_records)
-        connect.insert(context=ic)
-    return len(index_list)
-
-
-@hku_catch(ret=0, trace=True)
-def import_stock_name(connect, api, market, quotations=None):
-    """更新每只股票的名称、当前是否有效性、起始日期及结束日期
-    如果导入的代码表中不存在对应的代码，则认为该股已失效
-
-    :param connect: sqlite3实例
-    :param api: pytdx接口，必须在函数外进行连接
-    :param market: 'SH' | 'SZ'
-    :param quotations: 待导入的行情类别，空为导入全部 'stock' | 'fund' | 'bond' | None
-    """
-    deSet = set()  # 记录退市证券
-    if market == MARKET.SH:
-        df = ak.stock_info_sh_delist()
-        l = df[['公司代码', '公司简称']].to_dict(orient='records') if not df .empty else []
-        for stock in l:
-            code = str(stock['公司代码'])
-            deSet.add(code)
-    elif market == MARKET.SZ:
-        for t in ['暂停上市公司', '终止上市公司']:
-            df = ak.stock_info_sz_delist(t)
-            l = df[['证券代码', '证券简称']].to_dict(orient='records') if not df.empty else []
-            for stock in l:
-                code = str(stock['证券代码'])
-                deSet.add(code)
-
-    newStockDict = {}
-    stk_list = get_stk_code_name_list(market)
-    if not stk_list:
-        hku_error("获取 {} 股票代码表失败", market)
-        return 0
-
-    fund_requested = not quotations or "fund" in [v.lower() for v in quotations]
-    fund_list = []
-    if fund_requested:
-        fund_list = get_fund_code_name_list(market)
-        stk_list.extend(fund_list)
-    for stock in stk_list:
-        code = str(stock["code"])
-        if code not in deSet:
-            newStockDict[code] = stock["name"]
-
-    # 基金代码表较库内有效基金数缩水过大时，视为数据源异常，库内基金不因列表缺失被误判退市
-    fund_types = (STOCKTYPE.FUND, STOCKTYPE.ETF)
-    if fund_requested:
-        a = connect.query(
-            f"select count() from hku_base.stock where market='{market}' and valid=1 and type in {fund_types}"
-        )
-        db_fund_count = a.result_rows[0][0]
-        if len(fund_list) * 5 < db_fund_count * 4:
-            hku_warn("{} 基金代码表数量异常({})，不足库内有效基金数({})的80%，本次不失效库内基金", market, len(fund_list),
-                     db_fund_count)
-            a = connect.query(
-                f"select code, name from hku_base.stock where market='{market}' and valid=1 and type in {fund_types}"
-            )
-            for code, name in a.result_rows:
-                newStockDict.setdefault(str(code), str(name))
-
-    # 号码前缀
-    codepre_list = get_codepre_list(connect, market, quotations)
-
-    stktype_list = get_stktype_list(quotations)
-    stktype_list = list(stktype_list)
-    stktype_list.remove(STOCKTYPE.INDEX)  # 移除指数类型
-    stktype_list = tuple(stktype_list)
-    sql = f"select market, code, name, type, valid, startDate, endDate from hku_base.stock where market='{market}' and type in {stktype_list}"
-    a = connect.query(sql)
-    a = a.result_rows
-    oldStockDict = {}
-    insert_records = []
-    for oldstock in a:
-        oldcode = oldstock[1]
-        oldStockDict[oldcode] = oldstock
-
-        oldname, oldtype, oldvalid, oldstartDate, oldendDate = oldstock[2], oldstock[3], oldstock[4], oldstock[5], oldstock[6]
-
-        # 检测是否类型发生变化
-        newtype = oldtype
-        for codepre in codepre_list:
-            length = len(codepre[0])
-            if oldcode[:length] == codepre[0]:
-                if oldtype != codepre[1]:
-                    newtype = codepre[1]
-                break
-
-        # 新的代码表中无此股票，则置为无效
-        if (oldvalid == 1) and ((oldcode not in newStockDict) or oldcode in deSet):
-            sql = f"delete from hku_base.stock where market='{market}' and code='{oldcode}'"
-            connect.command(sql)
-            insert_records.append((market, oldcode, oldname, newtype, 0, oldstartDate, oldendDate))
-
-        # 股票名称发生变化，更新股票名称;如果原无效，则置为有效
-        if oldcode in newStockDict:
-            if oldname != newStockDict[oldcode] or oldvalid == 0 or oldtype != newtype:
-                sql = f"delete from hku_base.stock where market='{market}' and code='{oldcode}'"
-                connect.command(sql)
-                insert_records.append((market, oldcode, newStockDict[oldcode], newtype, 1, oldstartDate, 99999999))
-
-    # 处理新出现的股票
-    today = datetime.date.today()
-    today = today.year * 10000 + today.month * 100 + today.day
-    count = 0
-    for code in newStockDict:
-        if code not in oldStockDict:
-            for codepre in codepre_list:
-                length = len(codepre[0])
-                if code[:length] == codepre[0]:
-                    count += 1
-                    insert_records.append((market, code, newStockDict[code], codepre[1], 1, today, 99999999))
-                    break
-
-    if insert_records:
-        ic = connect.create_insert_context(table='stock', database='hku_base',
-                                           column_names=['market', 'code', 'name',
-                                                         'type', 'valid', 'startDate', 'endDate'],
-                                           data=insert_records)
-        connect.insert(context=ic)
-    # print('%s新增股票数：%i' % (market.upper(), count))
-    return count
+# Keep the original import paths used by the GUI and by user scripts.
+from hikyuu.data.pytdx_ch_aux import (  # noqa: F401
+    ProgressBar, get_time_table, get_trans_table, import_index_name, import_stock_name,
+    import_on_stock_time, import_on_stock_trans, import_time, import_trans,
+)
 
 
 def guess_day_n_step(last_datetime):
@@ -250,10 +75,8 @@ def guess_1min_n_step(last_datetime):
     step = 800
     if n < 1:
         step = (today - datetime.date(last_y, last_m, last_d)).days * 240 + 1
-    elif n > 99:
-        n = 99
-
-    return (n, step)
+    # Both pytdx bar requests encode the start position as uint16.
+    return (min(n, 65535 // 800), step)
 
 
 def guess_5min_n_step(last_datetime):
@@ -268,10 +91,56 @@ def guess_5min_n_step(last_datetime):
     step = 800
     if n < 1:
         step = (today - datetime.date(last_y, last_m, last_d)).days * 48 + 1
-    elif n > 99:
-        n = 99
+    # Both pytdx bar requests encode the start position as uint16.
+    return (min(n, 65535 // 800), step)
 
-    return (n, step)
+
+def _read_bar_anchor(connect, table):
+    # The legacy helper maps query errors to None. Never treat them as an empty table.
+    name, market, code = table
+    if market not in ('SH', 'SZ', 'BJ') or name not in (
+            'hku_data.min_k', 'hku_data.min5_k', 'hku_data.day_k'):
+        raise ValueError("unexpected bar table")
+    result = connect.query(
+        f"SELECT toUInt32(date),open,high,low,close,amount,volume FROM {name} "
+        f"WHERE market='{market}' AND code='{code}' ORDER BY date DESC LIMIT 2",
+        settings={'optimize_skip_merged_partitions': 1})
+    rows = result.result_rows
+    if not rows:
+        return None
+    if len(rows) > 1 and rows[0][0] == rows[1][0]:
+        raise ValueError(f"duplicate bar anchor {market}{code}")
+    stamp, op, hi, lo, cl, amt, vol = rows[0]
+    if min(op, hi, lo, cl) <= 0:
+        raise ValueError(f"invalid bar anchor {market}{code}")
+    return (from_ch_timestamp(stamp).ymdhm, op*.001, hi*.001, lo*.001, cl*.001, float(amt), vol*.001)
+
+
+def _discard_bar_stream(api):
+    # A late response carries no code. Never let it reach another request.
+    old = getattr(api, "client", None)
+    api._bar_stream_invalid = True
+    try:
+        api.disconnect()
+    except Exception:
+        pass
+    finally:
+        if old is not None:
+            try:
+                old.close()
+            except (OSError, AttributeError):
+                pass
+        api.client = None
+
+
+def _prepare_bar_stream(api):
+    if not getattr(api, "_bar_stream_invalid", False):
+        return
+    if api.client is None and not api.connect(api.ip, api.port):
+        raise ConnectionError("failed to open a clean bar stream")
+    if api.client is None:
+        raise ConnectionError("missing bar socket")
+    api._bar_stream_invalid = False
 
 
 def import_one_stock_data(
@@ -279,11 +148,13 @@ def import_one_stock_data(
 ):
     market = market.upper()
     pytdx_market = to_pytdx_market(market)
-
-    market, code, valid, stktype = stock_record[:5]
+    if (market != stock_record[0] or len(stock_record[1]) != 6
+            or not stock_record[1].isascii() or not stock_record[1].isdigit()):
+        raise ValueError("bar request market or security code mismatch")
+    market, code, valid, stktype = stock_record[:4]
     hku_debug("{}{}".format(market, code))
     table = get_table(connect, market, code, ktype)
-    last_krecord = get_last_krecord(connect, table)
+    last_krecord = _read_bar_anchor(connect, table)
     last_datetime = startDate if last_krecord is None else last_krecord[0]
 
     today = datetime.date.today()
@@ -316,97 +187,82 @@ def import_one_stock_data(
     )
 
     buf = []
-    # 用于去重的集合，记录已处理的 (market, code, date) 组合
-    seen_keys = set()
+    original = last_datetime
+    api._bar_failure = ""
 
-    while n >= 0:
-        bar_list = get_bars(pytdx_kline_type, pytdx_market, code, n * 800, step)
-        n -= 1
-        if bar_list is None:
-            # print(code, "invalid!!")
+    def reject(reason, row=None):
+        _discard_bar_stream(api)
+        detail = f"{market}{code} {ktype} {checks.describe(row)} {reason}"
+        api._bar_failure = detail
+        try:
+            checks.audit(market + code, ktype, "rejected", detail)
+        except OSError as exc:
+            detail += " 日志写入失败 " + type(exc).__name__
+        hku_error("K线拒绝写入，断开连接并保留原记录 " + detail)
+        return (0, False, Datetime(original))
+
+    if isinstance(api, checks.LocalPages) and last_krecord != api.anchor:
+        return reject("复核时已入库记录发生变化")
+    fresh_index = last_krecord is None and stktype == STOCKTYPE.INDEX and ktype != "DAY"
+    api._bar_unavailable = False
+    try:
+        pages, rows = checks.read_pages(
+            api, get_bars, _prepare_bar_stream, (pytdx_kline_type, pytdx_market, code),
+            ktype, today_datetime, n, step, fresh_index)
+        if fresh_index and not rows:
+            reason = checks.empty_index_reason(connect, market, code, today_datetime)
+            checks.audit(market + code, ktype, "unavailable", reason, offset=0)
+            hku_warn("{}{} {} {}", market, code, ktype, reason)
+            api._bar_unavailable = True
+            return (0, False, Datetime(original))
+    except checks.Rejected as exc:
+        return reject(str(exc), exc.row)
+
+    try:
+        rows, changes = checks.checked(connect, market, code, stktype, ktype, rows)
+    except checks.Rejected as exc:
+        if (isinstance(exc, checks.MissingProof) and getattr(api, "_can_defer", False)
+                and len(rows) <= 1600):
+            raise checks.WaitForFacts(pages, last_krecord) from exc
+        return reject(str(exc), exc.row)
+
+    previous = 0
+    for bar in rows:
+        bar_datetime = ((bar["year"] * 100 + bar["month"]) * 100 + bar["day"]) * 10000
+        if ktype != "DAY":
+            bar_datetime += bar["hour"] * 100 + bar["minute"]
+        if not previous < bar_datetime <= today_datetime:
+            return reject("规范后时间乱序或越界", bar)
+        previous = bar_datetime
+        if last_krecord is not None and bar_datetime == original:
+            # Preserve the existing anchor thresholds, including the one-tick low exception.
+            for field, old in zip(checks.FIELDS[:4], last_krecord[1:5]):
+                delta = abs(old - bar[field])
+                if delta / old > 0.01 and (field != "low" or delta > 0.01):
+                    return reject(f"上次入库记录核对不符 {field}={old}", bar)
+            if ktype == 'DAY':
+                for field, old, large, medium in (("amount", last_krecord[5], 1e8, 1e6),
+                                                  ("vol", last_krecord[6], 1e7, 1e5)):
+                    threshold = 0.5 if old >= large else (0.8 if old >= medium else 1.0)
+                    if old and abs(old - bar[field]) / old > threshold:
+                        return reject(f"上次入库记录核对不符 {field}={old}", bar)
             continue
 
-        for bar in bar_list:
-            try:
-                if ktype == "DAY":
-                    tmp = datetime.date(bar["year"], bar["month"], bar["day"])
-                    bar_datetime = (tmp.year * 10000 + tmp.month * 100 + tmp.day) * 10000
-                else:
-                    tmp = datetime.datetime(bar["year"], bar["month"], bar["day"], bar['hour'], bar['minute'])
-                    bar_datetime = (tmp.year * 10000 + tmp.month * 100 + tmp.day) * \
-                        10000 + bar["hour"] * 100 + bar["minute"]
-            except Exception as e:
-                hku_error("Failed translate datetime: {}, from {}! {}".format(bar, api.ip, e))
-                continue
+        if bar_datetime <= last_datetime:
+            continue
+        try:
+            scale = round if ktype != "DAY" and bar.get("_verified_zero") else int
+            buf.append((market, code, to_ch_timestamp(Datetime(bar_datetime)),
+                        scale(bar["open"] * 1000), scale(bar["high"] * 1000),
+                        scale(bar["low"] * 1000), scale(bar["close"] * 1000),
+                        int(bar["amount"]), int(bar["vol"] * 1000)))
+        except Exception as exc:
+            return reject(type(exc).__name__, bar)
+        last_datetime = bar_datetime
 
-            if 'open' not in bar or 'high' not in bar or 'low' not in bar or 'close' not in bar or 'vol' not in bar or 'amount' not in bar:
-                hku_warn(f"Ignore invalid bar: {bar_datetime}, missing fields!")
-                continue
-
-            if last_krecord is not None and bar_datetime == last_datetime:
-                if abs(last_krecord[1] - bar["open"]) / last_krecord[1] > 0.01:
-                    hku_error(
-                        f"fetch data from tdx error! {bar_datetime} {ktype} {market}{code} last_krecord open: {last_krecord[1]}, bar: {bar['open']}")
-                    return (0, False, Datetime(last_datetime))
-                if abs(last_krecord[2] - bar["high"]) / last_krecord[2] > 0.01:
-                    hku_error(
-                        f"fetch data from tdx error! {bar_datetime} {ktype} {market}{code} last_krecord high: {last_krecord[2]}, bar: {bar['high']}")
-                    return (0, False,  Datetime(last_datetime))
-                if abs(last_krecord[3] - bar["low"]) / last_krecord[3] > 0.01 and abs(last_krecord[3] - bar["low"]) > 0.01:
-                    hku_error(
-                        f"fetch data from tdx error! {bar_datetime} {ktype} {market}{code} last_krecord low: {last_krecord[3]}, bar: {bar['low']}")
-                    return (0, False, Datetime(last_datetime))
-                if abs(last_krecord[4] - bar["close"]) / last_krecord[4] > 0.01:
-                    hku_error(
-                        f"fetch data from tdx error! {bar_datetime} {ktype} {market}{code} last_krecord close: {last_krecord[4]}, bar: {bar['close']}")
-                    return (0, False, Datetime(last_datetime))
-                if ktype == 'DAY' and last_krecord[5] != 0.0:
-                    # 成交额检查：根据数值大小分档次进行相对百分比比较
-                    amount_diff_ratio = abs(last_krecord[5] - bar["amount"]) / last_krecord[5]
-                    amount_threshold = 0.5 if last_krecord[5] >= 1e8 else (0.8 if last_krecord[5] >= 1e6 else 1.0)
-                    if amount_diff_ratio > amount_threshold:
-                        hku_error(
-                            f"fetch data from tdx error! {bar_datetime} {ktype} {market}{code} last_krecord amount: {last_krecord[5]}, bar: {bar['amount']}, diff_ratio: {amount_diff_ratio:.4f}")
-                        return (0, False, Datetime(last_datetime))
-                if ktype == 'DAY' and last_krecord[6] != 0.0:
-                    # 成交量检查：根据数值大小分档次进行相对百分比比较
-                    vol_diff_ratio = abs(last_krecord[6] - bar["vol"]) / last_krecord[6]
-                    vol_threshold = 0.5 if last_krecord[6] >= 1e7 else (0.8 if last_krecord[6] >= 1e5 else 1.0)
-                    if vol_diff_ratio > vol_threshold:
-                        hku_error(
-                            f"fetch data from tdx error! {bar_datetime} {ktype} {market}{code} last_krecord count: {last_krecord[6]}, bar: {bar['vol']}, diff_ratio: {vol_diff_ratio:.4f}")
-                        return (0, False, Datetime(last_datetime))
-                continue
-
-            # 保留停牌数据
-            if (
-                bar_datetime not in seen_keys
-                    and today_datetime >= bar_datetime > last_datetime
-                    and bar["high"] >= bar["open"] >= bar["low"] > 0
-                    and bar["high"] >= bar["close"] >= bar["low"] > 0
-                    and bar["vol"] >= 0
-                    and bar["amount"] >= 0
-            ):
-                try:
-                    buf.append(
-                        (
-                            table[1], table[2],
-                            to_ch_timestamp(Datetime(bar_datetime)),
-                            int(bar["open"]*1000),
-                            int(bar["high"]*1000),
-                            int(bar["low"]*1000),
-                            int(bar["close"]*1000),
-                            int(bar["amount"]),
-                            int(bar["vol"]*1000)
-                            # bar['vol'] if stktype == 2 else round(bar['vol'] * 0.01)
-                        )
-                    )
-                    # 标记为已处理
-                    seen_keys.add(bar_datetime)
-                except Exception as e:
-                    hku_error("Can't trans record({}), {}".format(bar, e))
-                last_datetime = bar_datetime
-
+    for before, after in changes:
+        checks.audit(market + code, ktype, "validated", before, normalized=after,
+                     proof="day_k+timeline", anchor=original)
     if len(buf) > 0:
         ic = connect.create_insert_context(table=table[0],
                                            data=buf)
@@ -415,55 +271,32 @@ def import_one_stock_data(
     return (len(buf), True, Datetime(last_datetime))
 
 
-def update_stock_info(connect, market):
-    sql = f"SELECT a.code, a.valid, a.startDate, a.endDate, b.min_date, b.max_date FROM hku_base.stock a JOIN (SELECT market, code, toInt32(min(date)) AS min_date, toInt32(max(date)) AS max_date FROM hku_data.day_k WHERE market = '{market}' GROUP BY market, code) b ON a.market = b.market AND a.code = b.code"
-    # hku_info(sql)
+def update_stock_info(connect, market, *, allowed_codes=None):
+    sql = ("SELECT a.code, a.valid, a.startDate, a.endDate, b.min_date, b.max_date "
+           "FROM hku_base.stock a JOIN (SELECT market, code, toInt32(min(date)) AS min_date, "
+           f"toInt32(max(date)) AS max_date FROM hku_data.day_k WHERE market = '{market}' "
+           "GROUP BY market, code) b ON a.market = b.market AND a.code = b.code")
     a = connect.query(sql)
     a = a.result_rows
     for v in a:
         code, valid, startDate, endDate, min_date, max_date = v
+        if allowed_codes is not None and code not in allowed_codes:
+            continue
         now_start = from_ch_timestamp(min_date).ymd
         now_end = from_ch_timestamp(max_date).ymd
-        if valid == 1 and now_start != startDate:
-            sql = f"alter table hku_base.stock update startDate={now_start}, endDate=99999999 where market='{market}' and code='{code}'"
+        if (valid == 1 and now_start != startDate) or (valid == 0 and now_end != endDate):
+            end = 99999999 if valid else now_end
+            sql = (f"alter table hku_base.stock update startDate={now_start}, endDate={end} "
+                   f"where market='{market}' and code='{code}'")
             connect.command(sql)
-        elif valid == 0 and now_end != endDate:
-            sql = f"alter table hku_base.stock update startDate={now_start}, endDate={now_end} where market='{market}' and code='{code}'"
-            connect.command(sql)
-        if ((code == "000001" and market == MARKET.SH)
-            or (code == "399001" and market == MARKET.SZ)
-                or (code == "830799" and market == MARKET.BJ)):
+        if (market, code) in ((MARKET.SH, "000001"), (MARKET.SZ, "399001"), (MARKET.BJ, "830799")):
             sql = f"alter table hku_base.market update lastDate={now_end} where market='{market}'"
             connect.command(sql)
 
 
 def clear_extern_data(connect, market, data_type):
-    if data_type == 'DAY':
-        index_list = ('week', 'month', 'quarter', 'halfyear', 'year')
-        lastdate = connect.command(
-            f"select toInt32(max(date)) from hku_data.day_k where market='SH' and code='000001'")
-        for index_type in index_list:
-            sql = f"delete from hku_data.{index_type}_k where market='{market}' and date>={lastdate}"
-            # hku_info(
-            #     f"delete from hku_data.{index_type}_k where market='{market}' and date>={from_ch_timestamp(lastdate)}")
-            connect.command(sql, settings={"mutations_sync": 0})
-            # hku_run_ignore_exception(connect.command, f"OPTIMIZE TABLE hku_data.{index_type}_k", settings={
-            #                          "mutations_sync": 0})
-        hku_info(f"清理 {market} {data_type} 线扩展数据完毕")
-
-    else:
-        index_list = ('min15', 'min30', 'min60', 'hour2')
-        lastdate = connect.command(
-            f"select toInt32(max(date)) from hku_data.min5_k where market='SH' and code='000001'")
-        lastdate = from_ch_timestamp(int(lastdate)).start_of_day()
-        last_timestamp = to_ch_timestamp(Datetime(lastdate))
-        for index_type in index_list:
-            sql = f"delete from hku_data.{index_type}_k where market='{market}' and date>={last_timestamp}"
-            # hku_info(f"delete from hku_data.{index_type}_k where market='{market}' and date>={lastdate}")
-            connect.command(sql, settings={"mutations_sync": 0})
-            # hku_run_ignore_exception(connect.command, f"OPTIMIZE TABLE hku_data.{index_type}_k", settings={
-            #                          "mutations_sync": 0})
-        hku_info(f"清理 {market} {data_type} 线扩展数据完毕")
+    """Compatibility only. An empty or failed task never clears other bars."""
+    hku_warn("{} {} 已停用按市场清空衍生行情，导入时逐证券核实", market, data_type)
 
 
 @hku_catch(ret=None)
@@ -476,7 +309,6 @@ def get_clickhouse_importer():
                                            config.get("kdata", "usr"), config.get("kdata", "pwd")) else None
 
 
-@hku_catch(trace=True, re_raise=True)
 def import_data(
     connect,
     market,
@@ -487,14 +319,14 @@ def import_data(
     startDate=199012190000,
     progress=ProgressBar,
 ):
-    """导入通达信指定盘后数据路径中的K线数据。注：只导入基础信息数据库中存在的股票。
+    """从通达信导入所选证券的K线数据，并在基础行情校验通过后更新衍生周期。
 
-    :param connect   : sqlit3链接
+    :param connect   : ClickHouse 客户端
     :param market    : 'SH' | 'SZ'
     :param ktype     : 'DAY' | '1MIN' | '5MIN'
     :param quotations: 'stock' | 'fund' | 'bond'
-    :param src_dir   : 盘后K线数据路径，如上证5分钟线：D:\\Tdx\\vipdoc\\sh\\fzline
-    :param dest_dir  : HDF5数据文件所在目录
+    :param api       : 已连接的 pytdx 客户端
+    :param dest_dir  : 保留此参数以兼容其他导入任务
     :param progress  : 进度显示函数
     :return: 导入记录数
     """
@@ -502,506 +334,123 @@ def import_data(
     market = market.upper()
 
     stock_list = get_stock_list(connect, market, quotations)
+    validate_scope(stock_list, market, get_stktype_list(quotations))
+    accepted_codes = set()
 
     if ktype in ("DAY", "5MIN"):
-        clear_extern_data(connect, market, ktype)
-        if ktype == "DAY":
-            index_list = ('week', 'month', 'quarter', 'halfyear', 'year')
-            update_data = {}
-            for index_type in index_list:
-                update_data[index_type] = []
-        elif ktype == "5MIN":
-            index_list = ('min15', 'min30', 'min60', 'hour2')
-            update_data = {}
-            for index_type in index_list:
-                update_data[index_type] = []
+        refresh = PeriodRefresh(market)
+        index_list = (('week', 'month', 'quarter', 'halfyear', 'year') if ktype == 'DAY'
+                      else ('min15', 'min30', 'min60', 'hour2'))
+        update_data = {kind: [] for kind in index_list}
 
-    failed_limit = 20
-    failed_count = 0
+        def flush_period(kind):
+            refresh.flush(connect, kind)
+            if update_data[kind]:
+                table = get_table(connect, market, '000001', kind)[0]
+                context = connect.create_insert_context(table=table, data=update_data[kind])
+                connect.insert(context=context, settings={"prefer_warmed_unmerged_parts_seconds": 86400})
+                update_data[kind].clear()
+
     failed_list = []
+    unavailable = []
+    succeeded = skipped = blocked = 0
     total = len(stock_list)
-    # market, code, valid, type
-    for i, stock in enumerate(stock_list):
+    jobs = [(stock, api) for stock in stock_list]
+    completed = 0
+
+    def tick():
+        nonlocal completed
+        completed += 1
+        if progress:
+            # Reserve completion for successful batch flush and post-checks.
+            if progress is ProgressBar:
+                progress(min(completed * 100 // total, 99), 100)
+            else:
+                progress(completed - 1, total)
+
+    # A missing parallel DAY/TIME write is rechecked once using only the cached pages.
+    for stock, source in jobs:
+        success = False
         if stock[2] == 0 or len(stock[1]) != 6:
-            if progress:
-                progress(i, total)
+            skipped += 1
+            tick()
             continue
 
-        this_count, success, lastdate = import_one_stock_data(
-            connect, api, market, ktype, stock, startDate
-        )
-        if not success:
-            failed_count += 1
-            failed_list.append((market, stock[1], lastdate))
-        if failed_count >= failed_limit:
-            # hku_error(f"{market} {ktype} 连续失败20个股票，已停止导入, 建议重新导入")
-            break
-        add_record_count += this_count
-        if ktype in ("DAY", "5MIN"):
-            if ktype == "DAY":
-                index_data = update_extern_data(connect, market, stock[1], "DAY")
-            elif ktype == "5MIN":
-                index_data = update_extern_data(connect, market, stock[1], "5MIN")
+        if len(failed_list) < 20 or source is not api:
+            if source is not None:
+                source._can_defer = source is api and len(jobs) - total < 64
+                source._bar_failure = ""
+                source._bar_unavailable = False
+            try:
+                this_count, success, lastdate = import_one_stock_data(
+                    connect, source, market, ktype, stock, startDate)
+            except checks.WaitForFacts as deferred:
+                jobs.append((stock, deferred.replay))
+                hku_info(f"{market}{stock[1]} {ktype} {deferred}")
+                continue
+            finally:
+                if source is not None:
+                    source._can_defer = False
+            if getattr(source, "_bar_unavailable", False) is True:
+                unavailable.append(stock[1])
+            elif success:
+                succeeded += 1
+                accepted_codes.add(stock[1])
+            else:
+                failed_list.append(getattr(source, "_bar_failure", "") or stock[1])
+            add_record_count += this_count
+        else:
+            blocked += 1
+            checks.audit(market + stock[1], ktype, "skipped", "达到本轮失败上限，未请求")
+        if ktype in ("DAY", "5MIN") and stock[1] in accepted_codes:
+            index_data = update_extern_data(connect, market, stock[1], ktype, refresh=refresh.track)
             for index_type in index_list:
                 update_data[index_type].extend(index_data[index_type])
                 if len(update_data[index_type]) > 200000:
-                    index_table = get_table(connect, market, stock[1], index_type)
-                    # hku_info(f"写入 {market} {index_table[0]} 扩展数据: {len(update_data[index_type])} ...")
-                    ic = connect.create_insert_context(table=index_table[0],
-                                                       data=update_data[index_type])
-                    connect.insert(context=ic, settings={"prefer_warmed_unmerged_parts_seconds": 86400})
-                    update_data[index_type].clear()
-
-        if progress:
-            progress(i, total)
-
-    if total > 0 and progress:
-        progress(total, total)
+                    flush_period(index_type)
+        tick()
 
     if ktype in ("DAY", "5MIN"):
         for index_type in index_list:
-            if len(update_data[index_type]) > 0:
-                index_table = get_table(connect, market, stock[1], index_type)
-                # hku_info(f"写入 {market} {index_table[0]} 扩展数据: {len(update_data[index_type])} ...")
-                ic = connect.create_insert_context(table=index_table[0],
-                                                   data=update_data[index_type])
-                connect.insert(context=ic, settings={"prefer_warmed_unmerged_parts_seconds": 86400})
-                update_data[index_type].clear()
-        update_data.clear()
+            flush_period(index_type)
 
-    if 0 < failed_count < failed_limit and is_valid_license():
-        # 删除最后记录
-        ktype_dict = {
-            'DAY': 'DAY',
-            '1MIN': 'MIN',
-            '5MIN': 'MIN5'
-        }
-        nktype = ktype_dict[ktype]
-        ch_importer = get_clickhouse_importer()
-        if ch_importer is not None:
-            for r in failed_list:
-                hku_warn(f"清理 {r[0]} {r[1]} {nktype} {r[2].start_of_day()}")
-                ch_importer.remove(r[0], r[1], nktype, r[2].start_of_day())
-            hku_warn(f"已清理 {market} {failed_count} 个失败股票的最后记录，建议重新导入")
+    # A transport error never authorizes removal of the last valid record.
+    summary = (f"{market} {ktype} 已处理 {completed}/{total} 成功 {succeeded} "
+               f"失败 {len(failed_list)} 跳过 {skipped} 未请求 {blocked} 已写 {add_record_count} 条")
+    if unavailable:
+        summary += f" 无行情 {len(unavailable)}（未写入，需核实）：{','.join(unavailable[:15])}"
+    if failed_list:
+        raise checks.PartialImport(summary + "，失败项原记录保留：" + " | ".join(failed_list),
+                                   add_record_count)
 
-    if failed_count >= failed_limit:
-        hku_error(f"{market} {ktype} 连续失败20个股票，已停止导入, 建议重新导入")
-        return add_record_count
-
-    # 导入完成后检查重复数据（仅警告，不删除）- 在 OPTIMIZE 之前执行
-    try:
-        table_info = get_table(connect, market, '000001', ktype)
-        full_table_name = table_info[0]  # 完整表名，如 'hku_data.day_k'
-
-        # 只检查当前 market 和 ktype 的股票是否有重复（仅检查最近 5 天）
-        check_sql = f"""
-            SELECT
-                code,
-                count(distinct_dates) as duplicate_date_count,
-                sum(dup_count) as total_duplicate_records
-            FROM (
-                SELECT
-                    code,
-                    `date` as distinct_dates,
-                    count(*) as dup_count
-                FROM {full_table_name}
-                WHERE market = '{market}'
-                  AND `date` >= toInt32(toUnixTimestamp(now() - INTERVAL 5 DAY))
-                GROUP BY code, `date`
-                HAVING count() > 1
-            )
-            GROUP BY code
-            ORDER BY duplicate_date_count DESC, total_duplicate_records DESC
+    if accepted_codes:
+        # The previous market-wide FINAL DEDUPLICATE could discard conflicting
+        # rows outside the requested universe. Never choose an arbitrary copy.
+        table_name = get_table(connect, market, '000001', ktype)[0]
+        sql = f"""
+            SELECT code, count() AS dup_count
+            FROM {table_name}
+            WHERE market = '{market}' AND date >= now() - INTERVAL 5 DAY
+            GROUP BY code, date
+            HAVING count() > 1
         """
+        duplicates = sorted({str(row[0].decode() if isinstance(row[0], bytes) else row[0])
+                             for row in connect.query(sql).result_rows} & accepted_codes)
+        if duplicates:
+            raise checks.PartialImport(
+                f"{market} {ktype} 存在重复记录，原记录保留，示例 {duplicates[:10]}", add_record_count)
+        if ktype == 'DAY':
+            update_stock_info(connect, market, allowed_codes=accepted_codes)
 
-        result = connect.query(check_sql)
-        dup_list = result.result_rows
-
-        if len(dup_list) > 0:
-            total_dups = sum(row[2] for row in dup_list)
-            hku_warn(f"\n{'='*80}")
-            hku_warn(f"【重复数据警告】{market}市场 {ktype}K 线存在重复数据！（近 5 天）")
-            hku_warn(f"共发现 {len(dup_list)} 只股票存在重复")
-            hku_warn(f"总计 {total_dups} 条重复记录")
-            hku_warn(f"\n前 20 只重复股票列表:")
-            for i, row in enumerate(dup_list[:20], 1):
-                hku_warn(f"  {i:2d}. {market}{row[0]}: {row[1]}个重复日期，{row[2]}条记录")
-            if len(dup_list) > 20:
-                hku_warn(f"  ... 还有 {len(dup_list) - 20} 只股票未显示")
-            hku_warn(f"{'='*80}\n")
-        else:
-            hku_debug(f"{market}市场 {ktype}K 线近 5 天未发现重复数据")
-
-    except Exception as e:
-        hku_error(f"检查重复数据失败：{e}")
-
-    cur_year = Datetime.today().year
-    if ktype == "DAY":
-        update_stock_info(connect, market)
-        hku_info(f"更新 {market} 股票信息完毕")
-        connect.command(f"OPTIMIZE TABLE hku_data.year_k PARTITION '{market}' FINAL DEDUPLICATE BY market, code, date", settings={
-                        "mutations_sync": 0})
-        connect.command(f"OPTIMIZE TABLE hku_data.halfyear_k PARTITION '{market}' FINAL DEDUPLICATE BY market, code, date", settings={
-                        "mutations_sync": 0})
-        connect.command(f"OPTIMIZE TABLE hku_data.quarter_k PARTITION '{market}' FINAL DEDUPLICATE BY market, code, date", settings={
-                        "mutations_sync": 0})
-        connect.command(f"OPTIMIZE TABLE hku_data.month_k PARTITION '{market}' FINAL DEDUPLICATE BY market, code, date", settings={
-                        "mutations_sync": 0})
-        connect.command(f"OPTIMIZE TABLE hku_data.week_k PARTITION '{market}' FINAL DEDUPLICATE BY market, code, date", settings={
-                        "mutations_sync": 0})
-        connect.command(f"OPTIMIZE TABLE hku_data.day_k PARTITION '{market}' FINAL DEDUPLICATE BY market, code, date", settings={
-                        "mutations_sync": 0})
-        hku_info(f"优化 {market} 日线及扩展表数据完毕")
-    if ktype == "5MIN":
-        hku_run_ignore_exception(connect.command, f"OPTIMIZE TABLE hku_data.hour2_k PARTITION '{market}' FINAL DEDUPLICATE BY market, code, date", settings={
-            "mutations_sync": 0})
-        hku_run_ignore_exception(connect.command,
-                                 f"OPTIMIZE TABLE hku_data.min30_k PARTITION ('{market}', {cur_year - cur_year % 10}) FINAL DEDUPLICATE BY market, code, date", settings={"mutations_sync": 0})
-        hku_run_ignore_exception(connect.command,
-                                 f"OPTIMIZE TABLE hku_data.min15_k PARTITION ('{market}', {cur_year - cur_year % 10}) FINAL DEDUPLICATE BY market, code, date", settings={"mutations_sync": 0})
-        hku_run_ignore_exception(connect.command,
-                                 f"OPTIMIZE TABLE hku_data.min5_k PARTITION ('{market}', {cur_year - cur_year % 10}) FINAL DEDUPLICATE BY market, code, date", settings={"mutations_sync": 0})
-        hku_run_ignore_exception(connect.command, f"OPTIMIZE TABLE hku_data.min60_k PARTITION '{market}' FINAL DEDUPLICATE BY market, code, date", settings={
-            "mutations_sync": 0})
-        hku_info(f"优化 {market} 5分钟线及扩展表完毕")
-    if ktype == "1MIN":
-        hku_run_ignore_exception(connect.command,
-                                 f"OPTIMIZE TABLE hku_data.min_k PARTITION ('{market}', {cur_year - cur_year % 10}) FINAL DEDUPLICATE BY market, code, date", settings={"mutations_sync": 0})
-        hku_info(f"优化 {market} 1 分钟线表数据完毕")
-
-    return add_record_count
-
-
-@hku_catch(trace=True, re_raise=True)
-def get_trans_table(connect, market, code):
-    return get_table(connect, market, code, 'transdata')
-
-
-@hku_catch(ret=[], trace=True)
-def import_on_stock_trans(connect, api, market, stock_record, max_days):
-    market = market.upper()
-    pytdx_market = to_pytdx_market(market)
-
-    market, code, valid, stktype = stock_record
-    hku_debug("{}{}".format(market, code))
-    table = get_trans_table(connect, market, code)
-    last_datetime = get_lastdatetime(connect, table)
-
-    today = datetime.date.today()
-    if last_datetime is not None:
-        # yyyymmddHHMMSS
-        last_y = last_datetime.year
-        last_m = last_datetime.month
-        last_d = last_datetime.day
-        last_date = datetime.date(last_y, last_m, last_d)
-        need_days = (today - last_date).days
-    else:
-        need_days = max_days
-
-    date_list = []
-    for i in range(need_days):
-        cur_date = today - datetime.timedelta(i)
-        if cur_date.weekday() not in (5, 6):
-            date_list.append(
-                cur_date.year * 10000 + cur_date.month * 100 + cur_date.day
-            )
-    date_list.reverse()
-
-    trans_buf = []
-    # 用于去重的集合，记录已处理的 datetime
-    seen_datetimes = set()
-
-    for cur_date in date_list:
-        buf = pytdx_get_day_trans(api, pytdx_market, code, cur_date)
-        if not buf:
-            continue
-
-        second = 2
-        pre_minute = 900
-
-        for record in buf:
-            try:
-                minute = int(record["time"][0:2]) * 100 + int(record["time"][3:])
-                if minute != pre_minute:
-                    second = 0 if minute == 1500 else 2
-                    pre_minute = minute
-                else:
-                    second += 3
-                if second > 59:
-                    continue
-
-                # 构建完整的 datetime 值作为去重键值
-                bar_datetime = cur_date * 1000000 + minute * 100 + second
-
-                if bar_datetime not in seen_datetimes and record['price'] > 0.0 and record['vol'] >= 0.0:
-                    trans_buf.append(
-                        (
-                            market, code,
-                            to_ch_timestamp(Datetime(bar_datetime)),
-                            int(record["price"]*1000),
-                            int(record["vol"]),
-                            record["buyorsell"],
-                        )
-                    )
-                    # 标记为已处理
-                    seen_datetimes.add(bar_datetime)
-            except Exception as e:
-                hku_error("Failed trans to record! {}", e)
-
-    return trans_buf
-
-
-def import_trans(
-    connect, market, quotations, api, dest_dir, max_days=30, progress=ProgressBar
-):
-    add_record_count = 0
-    market = market.upper()
-
-    stock_list = get_stock_list(connect, market, quotations)
-    total = len(stock_list)
-    a_stktype_list = get_a_stktype_list()
-    buf = []
-    for i, stock in enumerate(stock_list):
-        market, code, valid, stype = stock
-        if valid == 0 or len(code) != 6 or stype not in a_stktype_list:
-            if progress:
-                progress(i, total)
-            continue
-
-        data = import_on_stock_trans(connect, api, market, stock, max_days)
-        add_record_count += len(data)
-        if len(data) > 0:
-            buf.extend(data)
-            if len(buf) > 500000:
-                table = get_trans_table(connect, market, code)
-                ic = connect.create_insert_context(table=table[0], data=buf)
-                connect.insert(context=ic, settings={"prefer_warmed_unmerged_parts_seconds": 86400})
-                buf.clear()
-                # hku_info(f"写入 {market} {table[0]} 分笔数据: {len(buf)} ...")
-
-        if progress:
-            progress(i, total)
-
-    if len(buf) > 0:
-        ic = connect.create_insert_context(table='hku_data.transdata', data=buf)
-        connect.insert(context=ic, settings={"prefer_warmed_unmerged_parts_seconds": 86400})
-        buf.clear()
-        # hku_info(f"写入 {market} hku_data.transdata 分笔数据：{len(buf)} ...")
-
-    # 导入完成后检查重复数据（仅警告，不删除）- 在 OPTIMIZE 之前执行
-    try:
-        table_info = get_trans_table(connect, market, '000001')
-        full_table_name = table_info[0]  # 完整表名，如 'hku_data.transdata'
-
-        # 只检查当前 market 的股票是否有重复（仅检查最近 5 天）
-        check_sql = f"""
-            SELECT
-                code,
-                count(distinct_dates) as duplicate_datetime_count,
-                sum(dup_count) as total_duplicate_records
-            FROM (
-                SELECT
-                    code,
-                    `date` as distinct_dates,
-                    count(*) as dup_count
-                FROM {full_table_name}
-                WHERE market = '{market}'
-                  AND `date` >= toInt32(toUnixTimestamp(now() - INTERVAL 5 DAY))
-                GROUP BY code, `date`
-                HAVING count() > 1
-            )
-            GROUP BY code
-            ORDER BY duplicate_datetime_count DESC, total_duplicate_records DESC
-        """
-
-        result = connect.query(check_sql)
-        dup_list = result.result_rows
-
-        if len(dup_list) > 0:
-            total_dups = sum(row[2] for row in dup_list)
-            hku_warn(f"\n{'='*80}")
-            hku_warn(f"【重复数据警告】{market}市场 分笔数据存在重复数据！（近 5 天）")
-            hku_warn(f"共发现 {len(dup_list)} 只股票存在重复")
-            hku_warn(f"总计 {total_dups} 条重复记录")
-            hku_warn(f"\n前 20 只重复股票列表:")
-            for i, row in enumerate(dup_list[:20], 1):
-                hku_warn(f"  {i:2d}. {market}{row[0]}: {row[1]}个重复时间点，{row[2]}条记录")
-            if len(dup_list) > 20:
-                hku_warn(f"  ... 还有 {len(dup_list) - 20} 只股票未显示")
-            hku_warn(f"{'='*80}\n")
-        else:
-            hku_debug(f"{market}市场 分笔数据近 5 天未发现重复数据")
-
-    except Exception as e:
-        hku_error(f"检查重复数据失败：{e}")
-
-    cur_year = Datetime.today().year
-    hku_run_ignore_exception(connect.command,
-                             f"OPTIMIZE TABLE hku_data.transdata PARTITION ('{market}', {cur_year}) FINAL DEDUPLICATE BY market, code, date", settings={"mutations_sync": 0})
-    return add_record_count
-
-
-def get_time_table(connect, market, code):
-    return get_table(connect, market, code, 'timeline')
-
-
-@hku_catch(ret=[], trace=True)
-def import_on_stock_time(connect, api, market, stock_record, max_days):
-    market = market.upper()
-    pytdx_market = to_pytdx_market(market)
-
-    market, code, valid, type = stock_record
-    hku_debug("{}{}".format(market, code))
-    table = get_time_table(connect, market, code)
-    last_datetime = get_lastdatetime(connect, table)
-
-    today = datetime.date.today()
-    if last_datetime is not None:
-        # yyyymmddHHMM
-        last_y = last_datetime.year
-        last_m = last_datetime.month
-        last_d = last_datetime.day
-        last_date = datetime.date(last_y, last_m, last_d)
-        need_days = (today - last_date).days
-    else:
-        need_days = max_days
-
-    date_list = []
-    for i in range(need_days):
-        cur_date = today - datetime.timedelta(i)
-        if cur_date.weekday() not in (5, 6):
-            date_list.append(cur_date.year * 10000 + cur_date.month * 100 + cur_date.day)
-    date_list.reverse()
-
-    ticks = 1000000
-    time_buf = []
-    # 用于去重的集合，记录已处理的 datetime
-    seen_datetimes = set()
-
-    for cur_date in date_list:
-        buf = api.get_history_minute_time_data(pytdx_market, code, cur_date)
-        if buf is None or len(buf) != 240:
-            # print(cur_date, "获取的分时线长度不为 240!", stock_record[1], stock_record[2])
-            continue
-        this_date = cur_date * 10000
-        time = 930
-        for record in buf:
-            if time == 960:
-                time = 1000
-            elif time == 1060:
-                time = 1100
-            elif time == 1130:
-                time = 1300
-            elif time == 1360:
-                time = 1400
-            try:
-                if record['price'] > 0.0 and record['vol'] >= 0.0:
-                    # 构建完整的 datetime 值作为去重键值
-                    bar_datetime = this_date + time
-
-                    # 检查是否重复
-                    if bar_datetime not in seen_datetimes:
-                        time_buf.append((market, code, to_ch_timestamp(Datetime(bar_datetime)),
-                                         int(record['price']*1000.0), int(record['vol'])))
-                        # 标记为已处理
-                        seen_datetimes.add(bar_datetime)
-                time += 1
-            except Exception as e:
-                hku_error("Failed trans record {}! {}".format(record, e))
-
-    return time_buf
-
-
-def import_time(connect, market, quotations, api, dest_dir, max_days=9000, progress=ProgressBar):
-    add_record_count = 0
-    market = market.upper()
-
-    # market, code, valid, type
-    stock_list = get_stock_list(connect, market, quotations)
-    total = len(stock_list)
-    buf = []
-    for i, stock in enumerate(stock_list):
-        market, code, valid, stype = stock
-        if valid == 0 or len(code) != 6:
-            if progress:
-                progress(i, total)
-            continue
-
-        data = import_on_stock_time(connect, api, market, stock, max_days)
-        add_record_count += len(data)
-        if len(data) > 0:
-            buf.extend(data)
-            if len(buf) > 500000:
-                table = get_time_table(connect, market, code)
-                ic = connect.create_insert_context(table=table[0], data=buf)
-                connect.insert(context=ic, settings={"prefer_warmed_unmerged_parts_seconds": 86400})
-                buf.clear()
-                # hku_info(f"写入 {market} {table[0]} 分时数据: {len(buf)} ...")
-
-        if progress:
-            progress(i, total)
-
-    if len(buf) > 0:
-        ic = connect.create_insert_context(table='hku_data.timeline', data=buf)
-        connect.insert(context=ic, settings={"prefer_warmed_unmerged_parts_seconds": 86400})
-        buf.clear()
-        # hku_info(f"写入 {market} hku_data.timeline 分时数据：{len(buf)} ...")
-
-    # 导入完成后检查重复数据（仅警告，不删除）- 在 OPTIMIZE 之前执行
-    try:
-        table_info = get_time_table(connect, market, '000001')
-        full_table_name = table_info[0]  # 完整表名，如 'hku_data.timeline'
-
-        check_sql = f"""
-            SELECT 
-                code, 
-                count(distinct_dates) as duplicate_datetime_count,
-                sum(dup_count) as total_duplicate_records
-            FROM (
-                SELECT 
-                    code, 
-                    `date` as distinct_dates,
-                    count(*) as dup_count
-                FROM {full_table_name}
-                WHERE market = '{market}'
-                  AND `date` >= toInt32(toUnixTimestamp(now() - INTERVAL 5 DAY))
-                GROUP BY code, `date`
-                HAVING count() > 1
-            )
-            GROUP BY code
-            ORDER BY duplicate_datetime_count DESC, total_duplicate_records DESC
-        """
-
-        result = connect.query(check_sql)
-        dup_list = result.result_rows
-
-        if len(dup_list) > 0:
-            total_dups = sum(row[2] for row in dup_list)
-            hku_warn(f"\n{'='*80}")
-            hku_warn(f"【重复数据警告】{market}市场 分时数据存在重复数据！（近 5 天）")
-            hku_warn(f"共发现 {len(dup_list)} 只股票存在重复")
-            hku_warn(f"总计 {total_dups} 条重复记录")
-            hku_warn(f"\n前 20 只重复股票列表:")
-            for i, row in enumerate(dup_list[:20], 1):
-                hku_warn(f"  {i:2d}. {market}{row[0]}: {row[1]}个重复时间点，{row[2]}条记录")
-            if len(dup_list) > 20:
-                hku_warn(f"  ... 还有 {len(dup_list) - 20} 只股票未显示")
-            hku_warn(f"{'='*80}\n")
-        else:
-            hku_debug(f"{market}市场 分时数据近 5 天未发现重复数据")
-
-    except Exception as e:
-        hku_error(f"检查重复数据失败：{e}")
-
-    cur_year = Datetime.today().year
-    hku_run_ignore_exception(connect.command,
-                             f"OPTIMIZE TABLE hku_data.timeline PARTITION ('{market}', {cur_year - cur_year % 10}) FINAL DEDUPLICATE BY market, code, date", settings={"mutations_sync": 0})
+    if api is not None:
+        api._bar_summary = summary
+    hku_info(summary)
+    if progress and total:
+        progress(total, total)
     return add_record_count
 
 
 if __name__ == "__main__":
-    import os
-    from configparser import ConfigParser
     dev_config = ConfigParser()
     dev_config.read(os.path.expanduser("~") + '/workspace/dev.ini')
     db = 'clickhouse54-http'
@@ -1020,7 +469,7 @@ if __name__ == "__main__":
 
     create_database(client)
 
-    from pytdx.hq import TdxHq_API, TDXParams
+    from pytdx.hq import TdxHq_API
 
     api = TdxHq_API()
     api.connect(tdx_server, tdx_port)

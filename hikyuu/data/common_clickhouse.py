@@ -61,7 +61,7 @@ def is_exist_db(connect):
 @hku_catch(ret=0)
 def get_db_version(connect):
     version = connect.command("select `version` from `hku_base`.`version`")
-    return version if type(version) == int else 0
+    return version if type(version) is int else 0
 
 
 def create_database(connect):
@@ -116,7 +116,16 @@ def get_stock_list(connect, market, quotations):
     sql = "select market, code, valid, type from `hku_base`.`stock` where market='{}' and type in {}"\
         .format(market, stktype_list)
     a = connect.query(sql)
-    return a.result_rows
+    by_code = {}
+    for row in a.result_rows:
+        key = (row[0], row[1])
+        previous = by_code.get(key)
+        if previous is not None and previous[2]:
+            if row[2] and row[3] != previous[3]:
+                raise ValueError(f"conflicting active stock types for {key}")
+            continue
+        by_code[key] = row
+    return list(by_code.values())
 
 
 def import_new_holidays(connect):
@@ -127,7 +136,7 @@ def import_new_holidays(connect):
         last_date = connect.command(
             "select date from `hku_base`.`holiday` where market='{}' order by date desc limit 1"
             .format(market))
-        last_date = last_date if type(last_date) == int else 19901219
+        last_date = last_date if type(last_date) is int else 19901219
         new_holidays = [(market, v) for v in holidays if v > last_date]
         if new_holidays:
             ic = connect.create_insert_context(table='holiday', database='hku_base',
@@ -162,9 +171,9 @@ def get_table(connect, market, code, ktype):
     nktype = ktype_dict[ktype.lower()]
     nmarket = market.upper()
     if nktype == 'timeline':
-        return (f'hku_data.timeline', nmarket, code.upper())
+        return ('hku_data.timeline', nmarket, code.upper())
     elif nktype == 'transdata':
-        return (f'hku_data.transdata', nmarket, code.upper())
+        return ('hku_data.transdata', nmarket, code.upper())
     else:
         suffix = '' if nmarket in ('SH', 'SZ', 'BJ') else '_f64'
         return (f'hku_data.{nktype}_k{suffix}', nmarket, code.upper())
@@ -175,7 +184,6 @@ def is_f64_kline_table(tablename):
     return tablename.endswith('_f64')
 
 
-@hku_catch(ret=None)
 def get_lastdatetime(connect, tablename):
     tmp = connect.command("select toUInt32(max(date)) from {} where market='{}' and code='{}'".format(
         tablename[0], tablename[1], tablename[2]))
@@ -188,17 +196,17 @@ def get_last_krecord(connect, tablename):
     注：ClickHouse 中 amount 直接按元存储，此处不做换算（KRecord 中为万元）
     """
     try:
-        a = connect.query(
-            "select toUInt32(date), open, high, low, close, amount, volume from {} where market='{}' and code='{}' order by date desc limit 1".format(tablename[0], tablename[1], tablename[2]), settings={'optimize_skip_merged_partitions': 1})
-        a = a.result_rows
-        # hku_info(f"{tablename} {a}")
+        sql = ("select toUInt32(date), open, high, low, close, amount, volume from {} "
+               "where market='{}' and code='{}' order by date desc limit 1").format(*tablename)
+        a = connect.query(sql, settings={'optimize_skip_merged_partitions': 1}).result_rows
         if not a:
             return None
         if is_f64_kline_table(tablename[0]):
             return (from_ch_timestamp(a[0][0]).ymdhm, float(a[0][1]), float(a[0][2]),
                     float(a[0][3]), float(a[0][4]), float(a[0][5]), float(a[0][6]))
-        return (from_ch_timestamp(a[0][0]).ymdhm, a[0][1]*0.001, a[0][2]*0.001, a[0][3]*0.001, a[0][4]*0.001, float(a[0][5]), a[0][6]*0.001)
-    except:
+        return (from_ch_timestamp(a[0][0]).ymdhm, a[0][1]*0.001, a[0][2]*0.001, a[0][3]*0.001,
+                a[0][4]*0.001, float(a[0][5]), a[0][6]*0.001)
+    except Exception:
         return None
 
 
@@ -383,8 +391,24 @@ def getNewDate(index_type, olddate):
         return None
 
 
-@hku_catch(ret={'week': [], 'month': [], 'quarter': [], 'halfyear': [], 'year': [], 'min15': [], 'min30': [], 'min60': [], 'hour2': []}, trace=True)
-def update_extern_data(connect, market, code, data_type):
+def _ordered_base_rows(rows, intraday):
+    """Read an ordered series once per timestamp. Never collapse conflicting rows."""
+    previous = None
+    out = []
+    for row in rows:
+        if previous is not None and row[0] <= previous[0]:
+            if row == previous:
+                continue
+            raise ValueError(f"out-of-order or conflicting K bar at {row[0]}")
+        previous = row
+        if (intraday and (row[0] + 28800) % 86400 == 13 * 3600 and
+                row[5] == row[6] == 0 and row[1] == row[2] == row[3] == row[4]):
+            continue
+        out.append(row)
+    return out
+
+
+def update_extern_data(connect, market, code, data_type, *, refresh=None):
     """更新周线、月线、15分钟线等扩展数据索引"""
     if data_type.lower() == 'day':
         index_list = ('week', 'month', 'quarter', 'halfyear', 'year')
@@ -407,15 +431,15 @@ def update_extern_data(connect, market, code, data_type):
         index_last_date = get_lastdatetime(connect, index_table)
 
         # 获取当前日期大于等于索引表最大日期的基础表日期列表
-        if index_last_date is None:
-            sql = f"select toUInt32(date), open, high, low, close, amount, volume from {base_table[0]} where market='{base_table[1]}' and code='{base_table[2]}' order by date asc"
-        else:
+        sql = (f"select toUInt32(date), open, high, low, close, amount, volume from {base_table[0]} "
+               f"where market='{base_table[1]}' and code='{base_table[2]}'")
+        if index_last_date is not None:
             index_last_date = index_last_date.ymdhm
             start_date, _ = getNewDate(index_type, index_last_date)
-            start_date = to_ch_timestamp(Datetime(start_date))
-            sql = f"select toUInt32(date), open, high, low, close, amount, volume from {base_table[0]} where market='{base_table[1]}' and code='{base_table[2]}' and date>={start_date} order by date asc"
+            sql += f" and date>={to_ch_timestamp(Datetime(start_date))}"
+        sql += " order by date asc"
         a = connect.query(sql, settings={'optimize_skip_merged_partitions': 1})
-        base_list = a.result_rows
+        base_list = _ordered_base_rows(a.result_rows, data_type.lower() != "day")
 
         last_start_date = 199012010000
         last_end_date = 199012010000
@@ -426,7 +450,11 @@ def update_extern_data(connect, market, code, data_type):
             current_date = from_ch_timestamp(base_list[x][0]).ymdhm
             if current_date <= last_end_date:
                 continue
-            last_start_date, last_end_date = getNewDate(index_type, current_date)
+            start, end = getNewDate(index_type, current_date)
+            if not start <= current_date <= end:
+                # A record outside the session must not consume the next valid period.
+                continue
+            last_start_date, last_end_date = start, end
 
             base_record_list = []
             start_ix = x
@@ -456,11 +484,14 @@ def update_extern_data(connect, market, code, data_type):
                 count += base_record_list[i][6]
 
             last_timestamp = to_ch_timestamp(Datetime(last_end_date))
+            item = (index_table[1], index_table[2], last_timestamp, open_price,
+                    high_price, low_price, close_price, amount, count)
             if last_end_date != index_last_date:
-                insert_buffer.append((index_table[1], index_table[2], last_timestamp, open_price,
-                                      high_price, low_price, close_price, amount, count))
+                insert_buffer.append(item)
+            elif refresh is not None:
+                refresh(index_type, item)
 
-        if len(insert_buffer) > 200000:
+        if refresh is None and len(insert_buffer) > 200000:
             hku_info(f"写入 {market} {index_table[0]} 扩展数据: {len(insert_buffer)} ...")
             ic = connect.create_insert_context(table=index_table[0],
                                                data=insert_buffer)
@@ -480,7 +511,6 @@ if __name__ == '__main__':
     host = dev_config.get(db, 'host')
     port = dev_config.getint(db, 'port')
 
-    import clickhouse_connect
     client = clickhouse_connect.get_client(
         host=host, username=user, password=password)
 

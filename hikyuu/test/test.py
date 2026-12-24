@@ -50,6 +50,8 @@ import Attribution
 import Report
 import test_common_sql
 import test_pytdx_weight
+import test_pytdx_clickhouse
+import test_pytdx_funds
 
 if __name__ == "__main__":
 
@@ -126,6 +128,8 @@ if __name__ == "__main__":
     suite.addTest(TradeManagerSnapshot.suite())
     suite.addTest(test_common_sql.suite())
     suite.addTest(test_pytdx_weight.suite())
+    suite.addTest(unittest.defaultTestLoader.loadTestsFromModule(test_pytdx_clickhouse))
+    suite.addTest(unittest.defaultTestLoader.loadTestsFromModule(test_pytdx_funds))
 
     unittest.TextTestRunner(verbosity=2).run(suite)
     # unittest.main()
