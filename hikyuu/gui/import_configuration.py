@@ -1,0 +1,552 @@
+"""Hikyuu GUI configuration load, display and persistence."""
+import os
+import sys
+import shutil
+import queue
+import datetime
+from configparser import ConfigParser
+
+from hikyuu import is_valid_license, view_license
+from hikyuu.gui.i18n import tr
+from hikyuu.data import hku_config_template
+from hikyuu.util import hku_catch, hku_warn_if
+
+
+class EmittingStream:
+    """输出重定向至 tkinter 日志区（跨线程写入队列，由主线程消费）。"""
+
+    def __init__(self):
+        self.queue = queue.Queue()
+
+    def write(self, text):
+        self.queue.put(str(text))
+
+    def flush(self):
+        pass
+
+
+# 界面无对应控件的 [hikyuu] 键一律沿用旧 hikyuu.ini，有控件的键以当前界面为准
+_GUI_HIKYUU_KEYS = ('tmpdir', 'datadir', 'lazy_preload')
+
+
+def _restore_manual_hikyuu_keys(template, old_hikyuu):
+    """回填旧 hikyuu.ini 中手工调整的键：模板已有行（含注释行）原地替换，模板未包含的键追附到 [hikyuu] 段尾"""
+    values = {k: v.replace('{', '{{').replace('}', '}}')
+              for k, v in old_hikyuu.items() if k not in _GUI_HIKYUU_KEYS}
+    lines = template.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.strip() == '[hikyuu]'), -1)
+    if start < 0:
+        return template
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith('[')), len(lines))
+    known = set()
+    for i in range(start + 1, end):
+        stripped = lines[i].lstrip(';').strip()
+        if '=' not in stripped:
+            continue
+        key = stripped.split('=', 1)[0].strip()
+        if not key or ' ' in key:
+            continue
+        known.add(key)
+        if key in values:
+            lines[i] = '%s = %s' % (key, values[key])
+    extra = ['%s = %s' % (k, v) for k, v in values.items() if k not in known]
+    if extra:
+        insert_at = end
+        while insert_at > start + 1 and not lines[insert_at - 1].strip():
+            insert_at -= 1
+        lines[insert_at:insert_at] = extra
+    return '\n'.join(lines)
+
+
+class ImportConfiguration:
+    def getUserConfigDir(self):
+        return os.path.expanduser('~') + '/.hikyuu'
+
+    def getHikyuuConfigFileName(self):
+        return self.getUserConfigDir() + '/hikyuu.ini'
+
+    @hku_catch()
+    def saveConfig(self):
+        if not os.path.lexists(self.getUserConfigDir()):
+            os.mkdir(self.getUserConfigDir())
+
+        current_config = self.getCurrentConfig()
+        filename = self.getUserConfigDir() + '/importdata-gui.ini'
+        with open(filename, 'w', encoding='utf-8') as f:
+            current_config.write(f)
+        filename = self.getHikyuuConfigFileName()
+        old_config = ConfigParser()
+        if os.path.exists(filename):
+            old_config.read(filename, encoding='utf-8')
+        # 界面无对应控件的 [hikyuu] 键一律沿用旧 hikyuu.ini
+        old_hikyuu = {}
+        if old_config.has_section('hikyuu'):
+            old_hikyuu = dict(old_config.items('hikyuu', raw=True))
+        old_reload_time = old_hikyuu.get('reload_time', "00:00")
+        old_quotation_server = old_hikyuu.get('quotation_server', 'ipc:///tmp/hikyuu_real.ipc')
+        old_shm_ipc_dir = old_hikyuu.get('shm_ipc_dir', os.path.expanduser('~') + '/.hikyuu/ipc')
+
+        if current_config.getboolean('hdf5', 'enable', fallback=True):
+            data_dir = current_config['hdf5']['dir']
+            if not os.path.lexists(data_dir + '/tmp'):
+                try:
+                    os.mkdir(data_dir + '/tmp')
+                except Exception:
+                    pass
+            template = _restore_manual_hikyuu_keys(hku_config_template.hdf5_template, old_hikyuu)
+            # 此处不能使用 utf-8 参数，否则导致Windows下getBlock无法找到板块分类
+            with open(filename, 'w', encoding='utf-8') as f:
+                f.write(
+                    template.format(
+                        dir=data_dir, reload_time=old_reload_time,
+                        shm_ipc_dir=old_shm_ipc_dir,
+                        lazy_preload=current_config.getboolean('lazy_preload', 'enable', fallback=False),
+                        quotation_server=old_quotation_server,
+                        day=current_config.getboolean('preload', 'day', fallback=True),
+                        week=current_config.getboolean('preload', 'week', fallback=False),
+                        month=current_config.getboolean('preload', 'month', fallback=False),
+                        quarter=current_config.getboolean('preload', 'quarter', fallback=False),
+                        halfyear=current_config.getboolean('preload', 'halfyear', fallback=False),
+                        year=current_config.getboolean('preload', 'year', fallback=False),
+                        min1=current_config.getboolean('preload', 'min', fallback=False),
+                        min5=current_config.getboolean('preload', 'min5', fallback=False),
+                        min15=current_config.getboolean('preload', 'min15', fallback=False),
+                        min30=current_config.getboolean('preload', 'min30', fallback=False),
+                        min60=current_config.getboolean('preload', 'min60', fallback=False),
+                        hour2=current_config.getboolean('preload', 'hour2', fallback=False),
+                        timeline=current_config.getboolean('preload', 'timeline', fallback=False),
+                        trans=current_config.getboolean('preload', 'trans', fallback=False),
+                        day_max=current_config.getint('preload', 'day_max', fallback=100000),
+                        week_max=current_config.getint('preload', 'week_max', fallback=100000),
+                        month_max=current_config.getint('preload', 'month_max', fallback=100000),
+                        quarter_max=current_config.getint('preload', 'quarter_max', fallback=100000),
+                        halfyear_max=current_config.getint('preload', 'halfyear_max', fallback=100000),
+                        year_max=current_config.getint('preload', 'year_max', fallback=100000),
+                        min1_max=current_config.getint('preload', 'min_max', fallback=4096),
+                        min5_max=current_config.getint('preload', 'min5_max', fallback=4096),
+                        min15_max=current_config.getint('preload', 'min15_max', fallback=4096),
+                        min30_max=current_config.getint('preload', 'min30_max', fallback=4096),
+                        min60_max=current_config.getint('preload', 'min60_max', fallback=4096),
+                        hour2_max=current_config.getint('preload', 'hour2_max', fallback=4096),
+                        timeline_max=current_config.getint('preload', 'timeline_max', fallback=4096),
+                        trans_max=current_config.getint('preload', 'trans_max', fallback=4096)
+                    )
+                )
+
+        elif current_config.getboolean('mysql', 'enable', fallback=True):
+            data_dir = current_config['mysql']['tmpdir']
+            if not os.path.lexists(data_dir + '/tmp'):
+                try:
+                    os.mkdir(data_dir + '/tmp')
+                except Exception:
+                    pass
+            template = _restore_manual_hikyuu_keys(hku_config_template.mysql_template, old_hikyuu)
+            with open(filename, 'w', encoding="utf-8") as f:
+                f.write(
+                    template.format(
+                        dir=data_dir,
+                        reload_time=old_reload_time,
+                        shm_ipc_dir=old_shm_ipc_dir,
+                        lazy_preload=current_config.getboolean('lazy_preload', 'enable', fallback=False),
+                        quotation_server=old_quotation_server,
+                        host=current_config['mysql']['host'],
+                        port=current_config['mysql']['port'],
+                        usr=current_config['mysql']['usr'],
+                        pwd=current_config['mysql']['pwd'],
+                        day=current_config.getboolean('preload', 'day', fallback=True),
+                        week=current_config.getboolean('preload', 'week', fallback=False),
+                        month=current_config.getboolean('preload', 'month', fallback=False),
+                        quarter=current_config.getboolean('preload', 'quarter', fallback=False),
+                        halfyear=current_config.getboolean('preload', 'halfyear', fallback=False),
+                        year=current_config.getboolean('preload', 'year', fallback=False),
+                        min1=current_config.getboolean('preload', 'min', fallback=False),
+                        min5=current_config.getboolean('preload', 'min5', fallback=False),
+                        min15=current_config.getboolean('preload', 'min15', fallback=False),
+                        min30=current_config.getboolean('preload', 'min30', fallback=False),
+                        min60=current_config.getboolean('preload', 'min60', fallback=False),
+                        hour2=current_config.getboolean('preload', 'hour2', fallback=False),
+                        timeline=current_config.getboolean('preload', 'timeline', fallback=False),
+                        trans=current_config.getboolean('preload', 'trans', fallback=False),
+                        day_max=current_config.getint('preload', 'day_max', fallback=100000),
+                        week_max=current_config.getint('preload', 'week_max', fallback=100000),
+                        month_max=current_config.getint('preload', 'month_max', fallback=100000),
+                        quarter_max=current_config.getint('preload', 'quarter_max', fallback=100000),
+                        halfyear_max=current_config.getint('preload', 'halfyear_max', fallback=100000),
+                        year_max=current_config.getint('preload', 'year_max', fallback=100000),
+                        min1_max=current_config.getint('preload', 'min_max', fallback=4096),
+                        min5_max=current_config.getint('preload', 'min5_max', fallback=4096),
+                        min15_max=current_config.getint('preload', 'min15_max', fallback=4096),
+                        min30_max=current_config.getint('preload', 'min30_max', fallback=4096),
+                        min60_max=current_config.getint('preload', 'min60_max', fallback=4096),
+                        hour2_max=current_config.getint('preload', 'hour2_max', fallback=4096),
+                        timeline_max=current_config.getint('preload', 'timeline_max', fallback=4096),
+                        trans_max=current_config.getint('preload', 'trans_max', fallback=4096)
+                    )
+                )
+        elif current_config.getboolean('clickhouse', 'enable', fallback=True):
+            data_dir = current_config['clickhouse']['tmpdir']
+            if not os.path.lexists(data_dir + '/tmp'):
+                try:
+                    os.mkdir(data_dir + '/tmp')
+                except Exception:
+                    pass
+            template = _restore_manual_hikyuu_keys(hku_config_template.clickhouse_template, old_hikyuu)
+            with open(filename, 'w', encoding="utf-8") as f:
+                f.write(
+                    template.format(
+                        dir=data_dir,
+                        reload_time=old_reload_time,
+                        shm_ipc_dir=old_shm_ipc_dir,
+                        lazy_preload=current_config.getboolean('lazy_preload', 'enable', fallback=False),
+                        quotation_server=old_quotation_server,
+                        host=current_config['clickhouse']['host'],
+                        port=current_config['clickhouse']['port'],
+                        usr=current_config['clickhouse']['usr'],
+                        pwd=current_config['clickhouse']['pwd'],
+                        day=current_config.getboolean('preload', 'day', fallback=True),
+                        week=current_config.getboolean('preload', 'week', fallback=False),
+                        month=current_config.getboolean('preload', 'month', fallback=False),
+                        quarter=current_config.getboolean('preload', 'quarter', fallback=False),
+                        halfyear=current_config.getboolean('preload', 'halfyear', fallback=False),
+                        year=current_config.getboolean('preload', 'year', fallback=False),
+                        min1=current_config.getboolean('preload', 'min', fallback=False),
+                        min5=current_config.getboolean('preload', 'min5', fallback=False),
+                        min15=current_config.getboolean('preload', 'min15', fallback=False),
+                        min30=current_config.getboolean('preload', 'min30', fallback=False),
+                        min60=current_config.getboolean('preload', 'min60', fallback=False),
+                        hour2=current_config.getboolean('preload', 'hour2', fallback=False),
+                        timeline=current_config.getboolean('preload', 'timeline', fallback=False),
+                        trans=current_config.getboolean('preload', 'trans', fallback=False),
+                        day_max=current_config.getint('preload', 'day_max', fallback=100000),
+                        week_max=current_config.getint('preload', 'week_max', fallback=100000),
+                        month_max=current_config.getint('preload', 'month_max', fallback=100000),
+                        quarter_max=current_config.getint('preload', 'quarter_max', fallback=100000),
+                        halfyear_max=current_config.getint('preload', 'halfyear_max', fallback=100000),
+                        year_max=current_config.getint('preload', 'year_max', fallback=100000),
+                        min1_max=current_config.getint('preload', 'min_max', fallback=4096),
+                        min5_max=current_config.getint('preload', 'min5_max', fallback=4096),
+                        min15_max=current_config.getint('preload', 'min15_max', fallback=4096),
+                        min30_max=current_config.getint('preload', 'min30_max', fallback=4096),
+                        min60_max=current_config.getint('preload', 'min60_max', fallback=4096),
+                        hour2_max=current_config.getint('preload', 'hour2_max', fallback=4096),
+                        timeline_max=current_config.getint('preload', 'timeline_max', fallback=4096),
+                        trans_max=current_config.getint('preload', 'trans_max', fallback=4096)
+                    )
+                )
+
+        try:
+            if not data_dir and not os.path.lexists(data_dir):
+                os.makedirs(data_dir)
+        except Exception:
+            pass
+
+        try:
+            if not data_dir and not os.path.lexists(data_dir + '/block'):
+                current_dir = os.path.dirname(os.path.abspath(__file__))
+                dirname, _ = os.path.split(current_dir)
+                dirname = os.path.join(dirname, 'config/block')
+                shutil.copytree(dirname, data_dir + '/block')
+                os.remove(data_dir + '/block/__init__.py')
+        except Exception:
+            pass
+
+    def initUI(self):
+        # 读取配置文件放在 output 重定向之前，防止配置文件读取失败没有提示
+        # 读取保存的配置文件信息，如果不存在，则使用默认配置
+        this_dir = self.getUserConfigDir()
+        import_config = ConfigParser()
+        if os.path.exists(this_dir + '/importdata-gui.ini'):
+            import_config.read(this_dir + '/importdata-gui.ini', encoding='utf-8')
+
+        self.use_download = 'pytdx'
+        self._is_sched_import_running = False
+        self._is_collect_running = False
+        self._stream = None
+        if self._capture_output:
+            self._stream = EmittingStream()
+            sys.stdout = self._stream
+            # python构建时丢失stderr通道，导致安装后的hikyuutdx执行时，
+            # logging总是报 'NoneType' object has no attribute 'write'
+            if sys.stderr:
+                sys.stderr = self._stream
+        self.log_textEdit.setMaximumBlockCount(1000)
+
+        self.tabWidget.setCurrentIndex(0)
+
+        # 捐赠说明为运行时动态文案，语言切换后需在 _set_donation_text 中重设
+        self._set_donation_text()
+
+        self.label_license.setText(view_license())
+
+        self.import_detail_textEdit.clear()
+        self.reset_progress_bar()
+        self.day_start_dateEdit.setMinimumDate(datetime.date(1990, 12, 19))
+        self.day_start_dateEdit.setDate(datetime.date(1990, 12, 19))
+        today = datetime.date.today()
+        self.min_start_dateEdit.setDate(today - datetime.timedelta(90))
+        self.min5_start_dateEdit.setDate(today - datetime.timedelta(90))
+        self.min_start_dateEdit.setMinimumDate(datetime.date(1990, 12, 19))
+        self.min5_start_dateEdit.setMinimumDate(datetime.date(1990, 12, 19))
+        self.trans_start_dateEdit.setDate(today - datetime.timedelta(7))
+        self.time_start_dateEdit.setDate(today - datetime.timedelta(7))
+        self.trans_start_dateEdit.setMinimumDate(today - datetime.timedelta(90))
+        self.time_start_dateEdit.setMinimumDate(today - datetime.timedelta(300))
+        self.collect_status_label.setText(tr("已停止"))
+
+        # 初始化导入行情数据类型配置
+        self.import_stock_checkBox.setChecked(import_config.getboolean('quotation', 'stock', fallback=True))
+        self.import_fund_checkBox.setChecked(import_config.getboolean('quotation', 'fund', fallback=True))
+        self.import_future_checkBox.setChecked(import_config.getboolean('quotation', 'future', fallback=False))
+
+        # 初始化导入K线类型配置
+        self.import_day_checkBox.setChecked(import_config.getboolean('ktype', 'day', fallback=True))
+        self.import_min_checkBox.setChecked(import_config.getboolean('ktype', 'min', fallback=True))
+        self.import_min5_checkBox.setChecked(import_config.getboolean('ktype', 'min5', fallback=True))
+        self.import_trans_checkBox.setChecked(import_config.getboolean('ktype', 'trans', fallback=False))
+        self.import_time_checkBox.setChecked(import_config.getboolean('ktype', 'time', fallback=False))
+        # self.trans_max_days_spinBox.setValue(import_config.getint('ktype', 'trans_max_days', fallback=70))
+        # self.time_max_days_spinBox.setValue(import_config.getint('ktype', 'time_max_days', fallback=70))
+
+        # 初始化权息与财务数据设置
+        self.import_weight_checkBox.setChecked(import_config.getboolean('weight', 'enable', fallback=True))
+        self.import_history_finance_checkBox.setChecked(import_config.getboolean('finance', 'enable', fallback=True))
+        self.import_block_checkBox.setChecked(import_config.getboolean('block', 'enable', fallback=True))
+
+        # 初始化通道信目录配置
+        tdx_enable = import_config.getboolean('tdx', 'enable', fallback=False)
+        tdx_dir = import_config.get('tdx', 'dir', fallback='d:/TdxW_HuaTai')
+        self.tdx_radioButton.setChecked(tdx_enable)
+        self.tdx_dir_lineEdit.setEnabled(tdx_enable)
+        self.select_tdx_dir_pushButton.setEnabled(tdx_enable)
+        self.tdx_dir_lineEdit.setText(tdx_dir)
+        if tdx_enable:
+            self.use_download = 'tdx'
+
+        # 初始化pytdx配置及显示
+        use_pytdx_download = import_config.getboolean('pytdx', 'enable', fallback=True)
+        self.pytdx_radioButton.setChecked(use_pytdx_download)
+        if use_pytdx_download:
+            self.use_download = 'pytdx'
+        self.use_tdx_number_spinBox.setValue(import_config.getint('pytdx', 'use_tdx_number', fallback=10))
+
+        self.on_tdx_or_pytdx_toggled()
+
+        # 初始化hdf5设置
+        hdf5_enable = import_config.getboolean('hdf5', 'enable', fallback=True)
+        self.enable_hdf55_radioButton.setChecked(hdf5_enable)
+        hdf5_dir = import_config.get(
+            'hdf5', 'dir', fallback="c:/stock" if sys.platform == "win32" else os.path.expanduser('~') + "/stock"
+        )
+        self.hdf5_dir_lineEdit.setText(hdf5_dir)
+        self.hdf5_dir_lineEdit.setEnabled(hdf5_enable)
+
+        # 初始化MYSQL设置
+        mysql_enable = import_config.getboolean('mysql', 'enable', fallback=False)
+        if hdf5_enable:
+            mysql_enable = False
+        self.enable_mysql_radioButton.setChecked(mysql_enable)
+        self.mysql_tmpdir_lineEdit.setText(import_config.get('mysql', 'tmpdir', fallback='d:/stock'))
+        self.mysql_tmpdir_pushButton.setEnabled(mysql_enable)
+        mysql_ip = import_config.get('mysql', 'host', fallback='127.0.0.1')
+        self.mysql_ip_lineEdit.setText(mysql_ip)
+        self.mysql_ip_lineEdit.setEnabled(mysql_enable)
+        mysql_port = import_config.get('mysql', 'port', fallback='3306')
+        self.mysql_port_lineEdit.setText(mysql_port)
+        self.mysql_port_lineEdit.setEnabled(mysql_enable)
+        mysql_usr = import_config.get('mysql', 'usr', fallback='root')
+        self.mysql_usr_lineEdit.setText(mysql_usr)
+        self.mysql_usr_lineEdit.setEnabled(mysql_enable)
+        mysql_pwd = import_config.get('mysql', 'pwd', fallback='')
+        self.mysql_pwd_lineEdit.setText(mysql_pwd)
+        self.mysql_pwd_lineEdit.setEnabled(mysql_enable)
+        self.mysql_test_pushButton.setEnabled(mysql_enable)
+
+        # 初始化clickhouse设置
+        clickhouse_enable = import_config.getboolean('clickhouse', 'enable', fallback=False)
+        if (not is_valid_license()) or hdf5_enable or mysql_enable:
+            clickhouse_enable = False
+        self.enable_clickhouse_radioButton.setChecked(clickhouse_enable)
+        self.enable_clickhouse_radioButton.setEnabled(is_valid_license())
+        self.clickhouse_tmpdir_lineEdit.setText(import_config.get('clickhouse', 'tmpdir', fallback='d:/stock'))
+        self.clickhouse_tmpdir_pushButton.setEnabled(clickhouse_enable)
+        clickhouse_ip = import_config.get('clickhouse', 'host', fallback='127.0.0.1')
+        self.clickhouse_ip_lineEdit.setText(clickhouse_ip)
+        self.clickhouse_ip_lineEdit.setEnabled(clickhouse_enable)
+        clickhouse_port = import_config.get('clickhouse', 'port', fallback='9000')
+        self.clickhouse_port_lineEdit.setText(clickhouse_port)
+        self.clickhouse_port_lineEdit.setEnabled(clickhouse_enable)
+        clickhouse_http_port = import_config.get('clickhouse', 'http_port', fallback='8123')
+        self.clickhouse_http_port_lineEdit.setText(clickhouse_http_port)
+        self.clickhouse_http_port_lineEdit.setEnabled(clickhouse_enable)
+        clickhouse_usr = import_config.get('clickhouse', 'usr', fallback='default')
+        self.clickhouse_usr_lineEdit.setText(clickhouse_usr)
+        self.clickhouse_usr_lineEdit.setEnabled(clickhouse_enable)
+        clickhouse_pwd = import_config.get('clickhouse', 'pwd', fallback='test')
+        self.clickhouse_pwd_lineEdit.setText(clickhouse_pwd)
+        self.clickhouse_pwd_lineEdit.setEnabled(clickhouse_enable)
+        self.clickhouse_test_pushButton.setEnabled(clickhouse_enable)
+
+        self.sched_import_timeEdit.setTime(
+            datetime.time.fromisoformat(import_config.get('schec', 'time', fallback='18:00'))
+        )
+
+        # 初始化定时采集设置
+        self.quotation_server = import_config.get(
+            'collect', 'quotation_server', fallback='ipc:///tmp/hikyuu_real.ipc')
+        hku_warn_if(len(self.quotation_server) < 3, "Invalid quotation server addr!")
+        if self.quotation_server[:3] == "ipc":
+            self.quotation_server = 'ipc:///tmp/hikyuu_real.ipc'
+        interval_time = import_config.getint('collect', 'interval', fallback=60 * 60)
+        self.collect_sample_spinBox.setValue(interval_time)
+        use_zhima_proxy = import_config.getboolean('collect', 'use_zhima_proxy', fallback=False)
+        self.collect_use_zhima_checkBox.setChecked(use_zhima_proxy)
+        # data_source = import_config.get('collect', 'source', fallback='qq')
+        self.collect_source_comboBox.setCurrentIndex(0)
+        self.collect_phase1_start_timeEdit.setTime(
+            datetime.time.fromisoformat(import_config.get('collect', 'phase1_start', fallback='09:00'))
+        )
+        self.collect_phase1_last_timeEdit.setTime(
+            datetime.time.fromisoformat(import_config.get('collect', 'phase1_end', fallback='12:05'))
+        )
+        self.collect_phase2_start_timeEdit.setTime(
+            datetime.time.fromisoformat(import_config.get('collect', 'phase2_start', fallback='13:00'))
+        )
+        self.collect_phase2_last_timeEdit.setTime(
+            datetime.time.fromisoformat(import_config.get('collect', 'phase2_end', fallback='15:05'))
+        )
+
+        # 预加载设置
+        self.lazy_checkBox.setChecked(import_config.getboolean('lazy_preload', 'enable', fallback=False))
+        self.lazy_checkBox.setEnabled(is_valid_license())
+        self.preload_day_checkBox.setChecked(import_config.getboolean('preload', 'day', fallback=True))
+        self.preload_week_checkBox.setChecked(import_config.getboolean('preload', 'week', fallback=False))
+        self.preload_month_checkBox.setChecked(import_config.getboolean('preload', 'month', fallback=False))
+        self.preload_quarter_checkBox.setChecked(import_config.getboolean('preload', 'quarter', fallback=False))
+        self.preload_halfyear_checkBox.setChecked(import_config.getboolean('preload', 'halfyear', fallback=False))
+        self.preload_year_checkBox.setChecked(import_config.getboolean('preload', 'year', fallback=False))
+        self.preload_min1_checkBox.setChecked(import_config.getboolean('preload', 'min', fallback=False))
+        self.preload_min5_checkBox.setChecked(import_config.getboolean('preload', 'min5', fallback=False))
+        self.preload_min15_checkBox.setChecked(import_config.getboolean('preload', 'min15', fallback=False))
+        self.preload_min30_checkBox.setChecked(import_config.getboolean('preload', 'min30', fallback=False))
+        self.preload_min60_checkBox.setChecked(import_config.getboolean('preload', 'min60', fallback=False))
+        self.preload_hour2_checkBox.setChecked(import_config.getboolean('preload', 'hour2', fallback=False))
+        self.preload_timeline_checkBox.setChecked(import_config.getboolean('preload', 'timeline', fallback=False))
+        self.preload_trans_checkBox.setChecked(import_config.getboolean('preload', 'trans', fallback=False))
+        self.preload_day_spinBox.setValue(import_config.getint('preload', 'day_max', fallback=100000))
+        self.preload_week_spinBox.setValue(import_config.getint('preload', 'week_max', fallback=100000))
+        self.preload_month_spinBox.setValue(import_config.getint('preload', 'month_max', fallback=100000))
+        self.preload_quarter_spinBox.setValue(import_config.getint('preload', 'quarter_max', fallback=100000))
+        self.preload_halfyear_spinBox.setValue(import_config.getint('preload', 'halfyear_max', fallback=100000))
+        self.preload_year_spinBox.setValue(import_config.getint('preload', 'year_max', fallback=100000))
+        self.preload_min1_spinBox.setValue(import_config.getint('preload', 'min_max', fallback=5120))
+        self.preload_min5_spinBox.setValue(import_config.getint('preload', 'min5_max', fallback=5120))
+        self.preload_min15_spinBox.setValue(import_config.getint('preload', 'min15_max', fallback=5120))
+        self.preload_min30_spinBox.setValue(import_config.getint('preload', 'min30_max', fallback=5120))
+        self.preload_min60_spinBox.setValue(import_config.getint('preload', 'min60_max', fallback=5120))
+        self.preload_hour2_spinBox.setValue(import_config.getint('preload', 'hour2_max', fallback=5120))
+        self.preload_timeline_spinBox.setValue(import_config.getint('preload', 'timeline_max', fallback=5120))
+        self.preload_trans_spinBox.setValue(import_config.getint('preload', 'trans_max', fallback=5120))
+
+    def getCurrentConfig(self):
+        import_config = ConfigParser()
+        # 语言偏好：与“保存设置”一同持久化，避免重建 ini 时丢失 [gui] 段
+        import_config['gui'] = {'language': self.language_comboBox.currentData() or 'auto'}
+        import_config['quotation'] = {
+            'stock': self.import_stock_checkBox.isChecked(),
+            'fund': self.import_fund_checkBox.isChecked(),
+            'future': self.import_future_checkBox.isChecked()
+        }
+        import_config['ktype'] = {
+            'day': self.import_day_checkBox.isChecked(),
+            'min': self.import_min_checkBox.isChecked(),
+            'min5': self.import_min5_checkBox.isChecked(),
+            'trans': self.import_trans_checkBox.isChecked(),
+            'time': self.import_time_checkBox.isChecked(),
+            'day_start_date': self.day_start_dateEdit.date().strftime('%Y-%m-%d'),
+            'min_start_date': self.min_start_dateEdit.date().strftime('%Y-%m-%d'),
+            'min5_start_date': self.min5_start_dateEdit.date().strftime('%Y-%m-%d'),
+            'trans_start_date': self.trans_start_dateEdit.date().strftime('%Y-%m-%d'),
+            'time_start_date': self.time_start_dateEdit.date().strftime('%Y-%m-%d')
+        }
+        import_config['weight'] = {
+            'enable': self.import_weight_checkBox.isChecked(),
+        }
+        import_config['finance'] = {
+            'enable': self.import_history_finance_checkBox.isChecked(),
+        }
+        import_config['block'] = {
+            'enable': self.import_block_checkBox.isChecked(),
+        }
+        import_config['tdx'] = {'enable': self.tdx_radioButton.isChecked(), 'dir': self.tdx_dir_lineEdit.text()}
+        import_config['pytdx'] = {
+            'enable': self.pytdx_radioButton.isChecked(),
+            'use_tdx_number': self.use_tdx_number_spinBox.value()
+        }
+        import_config['hdf5'] = {
+            'enable': self.enable_hdf55_radioButton.isChecked(),
+            'dir': self.hdf5_dir_lineEdit.text()
+        }
+        import_config['mysql'] = {
+            'enable': self.enable_mysql_radioButton.isChecked(),
+            'tmpdir': self.mysql_tmpdir_lineEdit.text(),
+            'host': self.mysql_ip_lineEdit.text(),
+            'port': self.mysql_port_lineEdit.text(),
+            'usr': self.mysql_usr_lineEdit.text(),
+            'pwd': self.mysql_pwd_lineEdit.text()
+        }
+        import_config['clickhouse'] = {
+            'enable': is_valid_license() and self.enable_clickhouse_radioButton.isChecked(),
+            'tmpdir': self.clickhouse_tmpdir_lineEdit.text(),
+            'host': self.clickhouse_ip_lineEdit.text(),
+            'http_port': self.clickhouse_http_port_lineEdit.text(),
+            'port': self.clickhouse_port_lineEdit.text(),
+            'usr': self.clickhouse_usr_lineEdit.text(),
+            'pwd': self.clickhouse_pwd_lineEdit.text()
+        }
+        import_config['sched'] = {
+            'time': self.sched_import_timeEdit.toString(),
+        }
+        import_config['collect'] = {
+            'quotation_server': self.quotation_server,
+            'interval': self.collect_sample_spinBox.value(),
+            'source': self.collect_source_comboBox.currentText(),
+            'use_zhima_proxy': self.collect_use_zhima_checkBox.isChecked(),
+            'phase1_start': self.collect_phase1_start_timeEdit.toString(),
+            'phase1_end': self.collect_phase1_last_timeEdit.toString(),
+            'phase2_start': self.collect_phase2_start_timeEdit.toString(),
+            'phase2_end': self.collect_phase2_last_timeEdit.toString(),
+        }
+        import_config['lazy_preload'] = {
+            'enable': self.lazy_checkBox.isChecked(),
+        }
+        import_config['preload'] = {
+            'day': self.preload_day_checkBox.isChecked(),
+            'week': self.preload_week_checkBox.isChecked(),
+            'month': self.preload_month_checkBox.isChecked(),
+            'quarter': self.preload_quarter_checkBox.isChecked(),
+            'halfyear': self.preload_halfyear_checkBox.isChecked(),
+            'year': self.preload_year_checkBox.isChecked(),
+            'min': self.preload_min1_checkBox.isChecked(),
+            'min5': self.preload_min5_checkBox.isChecked(),
+            'min15': self.preload_min15_checkBox.isChecked(),
+            'min30': self.preload_min30_checkBox.isChecked(),
+            'min60': self.preload_min60_checkBox.isChecked(),
+            'hour2': self.preload_hour2_checkBox.isChecked(),
+            'timeline': self.preload_timeline_checkBox.isChecked(),
+            'trans': self.preload_trans_checkBox.isChecked(),
+            'day_max': self.preload_day_spinBox.value(),
+            'week_max': self.preload_week_spinBox.value(),
+            'month_max': self.preload_month_spinBox.value(),
+            'quarter_max': self.preload_quarter_spinBox.value(),
+            'halfyear_max': self.preload_halfyear_spinBox.value(),
+            'year_max': self.preload_year_spinBox.value(),
+            'min_max': self.preload_min1_spinBox.value(),
+            'min5_max': self.preload_min5_spinBox.value(),
+            'min15_max': self.preload_min15_spinBox.value(),
+            'min30_max': self.preload_min30_spinBox.value(),
+            'min60_max': self.preload_min60_spinBox.value(),
+            'hour2_max': self.preload_hour2_spinBox.value(),
+            'timeline_max': self.preload_timeline_spinBox.value(),
+            'trans_max': self.preload_trans_spinBox.value()
+        }
+        return import_config
