@@ -22,7 +22,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-import logging
 import sqlite3
 import datetime
 import mysql.connector
@@ -40,7 +39,8 @@ from hikyuu.gui.data.ImportZhBond10Task import ImportZhBond10Task
 from pytdx.hq import TdxHq_API
 from hikyuu.data.common_pytdx import search_best_tdx, apply_pytdx_setup_cmd3
 
-from hikyuu.data.common import *
+from hikyuu.data.common import MARKET, g_market_list
+from hikyuu.util import hku_catch, hku_check
 from hikyuu.data.common_sqlite3 import import_new_holidays as sqlite_import_new_holidays
 from hikyuu.data.common_sqlite3 import create_database as sqlite_create_database
 from hikyuu.data.pytdx_to_h5 import import_index_name as sqlite_import_index_name
@@ -71,11 +71,9 @@ class UsePytdxImportToH5Thread(HkuThread):
         self.hosts = []
         self.tasks = []
 
-        self.quotations = []
-        if self.config['quotation']['stock']:
-            self.quotations.append('stock')
-        if self.config['quotation']['fund']:
-            self.quotations.append('fund')
+        self.quotations = [kind for kind in ('stock', 'fund')
+                           if self.config.getboolean('quotation', kind, fallback=False)]
+        self.directory_issues = []
 
         self.queue = Queue()
 
@@ -95,6 +93,11 @@ class UsePytdxImportToH5Thread(HkuThread):
 
     def init_task(self):
         config = self.config
+        # An empty scope means every category to get_stktype_list. Do not
+        # hand it to a quotation task if both boxes were explicitly disabled.
+        if not self.quotations and any(config.getboolean('ktype', key, fallback=False)
+                                       for key in ('day', 'min', 'min5', 'time', 'trans')):
+            raise ValueError("请至少选择股票或基金，未发起行情请求")
         dest_dir = config['hdf5']['dir']
 
         self.tasks = []
@@ -234,6 +237,7 @@ class UsePytdxImportToH5Thread(HkuThread):
                 cur_host += 1
 
     def run(self):
+        self.directory_issues = []
         try:
             self.init_task()
             self._run()
@@ -241,19 +245,16 @@ class UsePytdxImportToH5Thread(HkuThread):
             self.logger.error(str(e))
             self.send_message(['THREAD', 'FAILURE', str(e)])
         else:
-            self.logger.info('导入完毕')
-            self.send_message(['THREAD', 'FINISHED'])
+            if self.directory_issues:
+                detail = '\n'.join(self.directory_issues)
+                self.logger.warning('导入部分完成，证券名单待核实\n%s', detail)
+                self.send_message(['THREAD', 'PARTIAL', detail])
+            else:
+                self.logger.info('导入完毕')
+                self.send_message(['THREAD', 'FINISHED'])
 
     @hku_catch(trace=True, re_raise=True)
     def _run(self):
-        hdf5_import_progress = {}
-        trans_progress = {}
-        time_progress = {}
-        for market in g_market_list:
-            hdf5_import_progress[market] = {'DAY': 0, '1MIN': 0, '5MIN': 0}
-            trans_progress[market] = 0
-            time_progress[market] = 0
-
         # 正在导入代码表
         self.logger.info('导入股票代码表')
         self.send_message(['INFO', tr('导入股票代码表')])
@@ -291,31 +292,39 @@ class UsePytdxImportToH5Thread(HkuThread):
             import_index_name = clickhouse_import_index_name
             import_stock_name = clickhouse_import_stock_name
 
-        create_database(connect)
+        pytdx_api = None
+        try:
+            create_database(connect)
+            apply_pytdx_setup_cmd3(self.hosts[0][4])
+            pytdx_api = TdxHq_API()
+            hku_check(pytdx_api.connect(self.hosts[0][2], self.hosts[0][3]),
+                      "failed connect pytdx {}:{}", self.hosts[0][2], self.hosts[0][3])
+            self.logger.info("导入交易所休假日历")
+            import_new_holidays(connect)
+            is_clickhouse = import_stock_name is clickhouse_import_stock_name
+            if 'stock' in self.quotations:
+                count = import_index_name(connect)
+                self.logger.info("指数数量: {}".format(count))
+                if is_clickhouse and not count:
+                    self.directory_issues.append("指数名单不可用，保留原状态")
 
-        apply_pytdx_setup_cmd3(self.hosts[0][4])
-        pytdx_api = TdxHq_API()
-        hku_check(pytdx_api.connect(self.hosts[0][2], self.hosts[0][3]),
-                  "failed connect pytdx {}:{}", self.hosts[0][2],
-                  self.hosts[0][3])
+            for market in g_market_list:
+                if not self.quotations or ('stock' not in self.quotations and market == MARKET.BJ):
+                    continue
+                opts = {'issues': self.directory_issues} if is_clickhouse else {}
+                count = import_stock_name(connect, pytdx_api, market, self.quotations, **opts)
+                if count > 0:
+                    self.logger.info("{} 新增证券数: {}".format(market, count))
+                    self.send_message(['INFO', tr("{} 新增证券数：{}").format(market, count)])
+        finally:
+            try:
+                if pytdx_api is not None:
+                    pytdx_api.disconnect()
+            finally:
+                connect.close()
 
-        self.logger.info("导入交易所休假日历")
-        import_new_holidays(connect)
-
-        count = import_index_name(connect)
-        self.logger.info("指数数量: {}".format(count))
-
-        for market in g_market_list:
-            count = import_stock_name(connect, pytdx_api, market,
-                                      self.quotations)
-            if count > 0:
-                self.logger.info("{} 新增股票数: {}".format(market, count))
-                self.send_message([
-                    'INFO',
-                    tr("{} 新增股票数：{}").format(market, count)
-                ])
-        pytdx_api.disconnect()
-        connect.close()
+        for issue in self.directory_issues:
+            self.send_message(['INFO', issue])
 
         self.process_list.clear()
         for task in self.tasks:
@@ -323,13 +332,71 @@ class UsePytdxImportToH5Thread(HkuThread):
             self.process_list.append(p)
             p.start()
 
+        self._drain()
+
+    def _drain(self):
+        hdf5_import_progress = {}
+        trans_progress = {}
+        time_progress = {}
+        for market in g_market_list:
+            hdf5_import_progress[market] = {'DAY': 0, '1MIN': 0, '5MIN': 0}
+            trans_progress[market] = 0
+            time_progress[market] = 0
+
+        failures = []
+        deferred = []
+        received = set()
+        data_types = (ImportPytdxToH5, ImportPytdxTimeToH5, ImportPytdxTransToH5)
+        data_tasks = [t for t in self.tasks if isinstance(t, data_types)]
+        tasks_by_key = {(t.task_name, t.market, t.ktype): t for t in data_tasks}
+        expected = set(tasks_by_key)
+        if len(expected) != len(data_tasks):
+            raise RuntimeError("行情子任务重复")
+        detail_progress = {'IMPORT_TIME': time_progress, 'IMPORT_TRANS': trans_progress}
         finished_count = len(self.tasks)
         market_count = len(g_market_list)
+
+        def advance(taskname, market, kind, value):
+            if taskname == 'IMPORT_KDATA':
+                hdf5_import_progress[market][kind] = value
+                current = sum(v[kind] for v in hdf5_import_progress.values())
+            else:
+                detail_progress[taskname][market] = value
+                current = sum(detail_progress[taskname].values())
+            self.send_message([taskname, kind, current // market_count])
+
         while finished_count > 0 and not self._stop_event.is_set():
             try:
                 message = self.queue.get(timeout=10)
                 taskname, market, ktype, progress, total = message
+                quote = taskname in ('IMPORT_KDATA', 'IMPORT_TRANS', 'IMPORT_TIME')
+                if quote:
+                    key = taskname, market, ktype
+                    if key not in expected or key in received:
+                        raise RuntimeError(f"{market} {ktype} 收到重复或不匹配的回执")
                 if progress is None:
+                    if quote:
+                        if (not isinstance(total, dict) or type(total.get("ok")) is not bool
+                                or type(total.get("written")) is not int or total["written"] < 0
+                                or not isinstance(total.get("detail", ""), str)):
+                            raise RuntimeError(f"{market} {ktype} 收到无效回执")
+                        received.add(key)
+                        if total.get("ok") is not True:
+                            tasks_by_key[key].status = 'failed'
+                            failures.append(total.get("detail") or f"{market} {ktype} 导入失败")
+                            self.send_message(["INFO", failures[-1]])
+                            finished_count -= 1
+                            continue
+                        if total.get("detail"):
+                            self.send_message(["INFO", total["detail"]])
+                        if total.get("pending"):
+                            tasks_by_key[key].status = 'pending'
+                            deferred.append((taskname, market, ktype, total))
+                            finished_count -= 1
+                            continue
+                        tasks_by_key[key].status = 'finished'
+                        total = total["written"]
+                        advance(taskname, market, ktype, 100)
                     finished_count -= 1
                     if taskname in ('IMPORT_KDATA', 'IMPORT_TRANS',
                                     'IMPORT_TIME'):
@@ -351,27 +418,8 @@ class UsePytdxImportToH5Thread(HkuThread):
                     self.send_message([taskname, market, total])
                 elif taskname == 'IMPORT_FINANCE':
                     self.send_message([taskname, progress])
-                elif taskname == 'IMPORT_KDATA':
-                    hdf5_import_progress[market][ktype] = progress
-                    current_progress = 0
-                    for market in g_market_list:
-                        current_progress += hdf5_import_progress[market][ktype]
-                    current_progress = current_progress // market_count
-                    self.send_message([taskname, ktype, current_progress])
-                elif taskname == 'IMPORT_TRANS':
-                    trans_progress[market] = progress
-                    current_progress = 0
-                    for market in g_market_list:
-                        current_progress += trans_progress[market]
-                    current_progress = current_progress // market_count
-                    self.send_message([taskname, ktype, current_progress])
-                elif taskname == 'IMPORT_TIME':
-                    time_progress[market] = progress
-                    current_progress = 0
-                    for market in g_market_list:
-                        current_progress += time_progress[market]
-                    current_progress = current_progress // market_count
-                    self.send_message([taskname, ktype, current_progress])
+                elif quote:
+                    advance(taskname, market, ktype, max(0, min(99, progress)))
                 elif taskname == 'IMPORT_BLOCKINFO':
                     self.send_message([taskname, market, ktype])
                 else:
@@ -384,20 +432,24 @@ class UsePytdxImportToH5Thread(HkuThread):
                             ok = True
                             break
                     if not ok:
-                        for task in self.tasks:
-                            self.logger.info(
-                                f"task ({task.__class__.__name__}) status: {task.status}!"
-                            )
-                        for p in self.process_list:
-                            self.logger.info(
-                                f"Process exit code: {p.exitcode}")
-                        finished_count = 0
-                        self.logger.error(
-                            "All process is finished, but some tasks are running!"
-                        )
-
-            except Exception as e:
-                self.logger.error(str(e))
+                        raise RuntimeError(f"导入子进程已退出，缺少 {finished_count} 份回执")
+        if finished_count or expected != received:
+            raise RuntimeError("导入中断，回执未收齐")
+        for taskname, market, ktype, receipt in deferred:
+            from hikyuu.data.pytdx_ch_detail import late_check
+            task = tasks_by_key[taskname, market, ktype]
+            try:
+                late_check(self.config, market, ktype, receipt["pending"])
+            except Exception as exc:
+                task.status = 'failed'
+                failures.append(str(exc))
+                self.send_message(["INFO", failures[-1]])
+            else:
+                task.status = 'finished'
+                advance(taskname, market, ktype, 100)
+                self.send_message([taskname, 'FINISHED', market, ktype, receipt['written']])
+        if failures:
+            raise RuntimeError("部分导入失败 " + " | ".join(failures))
 
 
 class_logger(UsePytdxImportToH5Thread)

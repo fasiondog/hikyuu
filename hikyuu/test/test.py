@@ -52,6 +52,7 @@ import test_common_sql
 import test_pytdx_weight
 import test_pytdx_clickhouse
 import test_pytdx_funds
+import test_pytdx_import_tasks
 
 if __name__ == "__main__":
 
@@ -130,6 +131,7 @@ if __name__ == "__main__":
     suite.addTest(test_pytdx_weight.suite())
     suite.addTest(unittest.defaultTestLoader.loadTestsFromModule(test_pytdx_clickhouse))
     suite.addTest(unittest.defaultTestLoader.loadTestsFromModule(test_pytdx_funds))
+    suite.addTest(unittest.defaultTestLoader.loadTestsFromModule(test_pytdx_import_tasks))
 
     unittest.TextTestRunner(verbosity=2).run(suite)
     # unittest.main()

@@ -30,17 +30,8 @@ from hikyuu.data.common_pytdx import apply_pytdx_setup_cmd3
 from hikyuu.data.pytdx_to_h5 import import_trans as h5_import_trans
 from hikyuu.data.pytdx_to_mysql import import_trans as mysql_import_trans
 from hikyuu.data.pytdx_to_clickhouse import import_trans as clickhouse_import_trans
-from hikyuu.util import *
-
-
-class ProgressBar:
-    def __init__(self, src):
-        self.src = src
-
-    def __call__(self, cur, total):
-        progress = (cur + 1) * 100 // total
-        # hku_info(f"{self.src.market} 分笔数据: {progress}%")
-        self.src.queue.put([self.src.task_name, self.src.market, 'TRANS', progress, 0])
+from hikyuu.util import capture_multiprocess_all_logger
+from hikyuu.gui.data.pytdx_detail_result import ProgressBar, run_detail  # noqa: F401
 
 
 class ImportPytdxTransToH5:
@@ -58,12 +49,10 @@ class ImportPytdxTransToH5:
         self.dest_dir = dest_dir
         self.max_days = int(max_days)
         self.setup_cmd3_version = setup_cmd3_version
+        self.ktype = 'TRANS'
         self.status = "no run"
 
-    @hku_catch(trace=True)
-    def __call__(self):
-        self.status = "running"
-        capture_multiprocess_all_logger(self.log_queue)
+    def _open(self):
         if self.config.getboolean('hdf5', 'enable', fallback=True):
             sqlite_file = "{}/stock.db".format(self.config['hdf5']['dir'])
             connect = sqlite3.connect(sqlite_file, timeout=1800)
@@ -82,29 +71,15 @@ class ImportPytdxTransToH5:
                 'username': self.config['clickhouse']['usr'],
                 'password': self.config['clickhouse']['pwd'],
                 'host': self.config['clickhouse']['host'],
-                'port': self.config['clickhouse']['http_port']
+                'port': int(self.config['clickhouse']['http_port']),
+                'send_receive_timeout': 60
             }
             import clickhouse_connect
             connect = clickhouse_connect.get_client(**db_config)
             import_trans = clickhouse_import_trans
+        else:
+            raise ValueError("未选择行情数据库")
+        return connect, import_trans
 
-        count = 0
-        try:
-            progress = ProgressBar(self)
-            api = TdxHq_API()
-            hku_info("导入 {} 分笔数据 from {}", self.market, self.ip)
-            apply_pytdx_setup_cmd3(self.setup_cmd3_version)
-            hku_check(api.connect(self.ip, self.port), "failed connect pytdx {}:{}", self.ip, self.port)
-            count = import_trans(
-                connect, self.market, self.quotations, api, self.dest_dir, max_days=self.max_days, progress=progress
-            )
-            self.logger.info("导入 {} 分笔记录数: {}".format(self.market, count))
-            api.disconnect()
-        except Exception as e:
-            self.logger.error(e)
-        finally:
-            api.close()
-            connect.close()
-
-        self.queue.put([self.task_name, self.market, 'TRANS', None, count])
-        self.status = "finished"
+    def __call__(self):
+        run_detail(self, TdxHq_API, apply_pytdx_setup_cmd3, capture_multiprocess_all_logger)

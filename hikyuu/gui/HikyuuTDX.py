@@ -412,6 +412,8 @@ class MyMainWindow(tk.Tk, Ui_MainWindow, ImportConfiguration):
 
         msg_name, msg_task_name = msg[:2]
         if msg_name == 'ESCAPE_TIME':
+            if not self.import_running:
+                return
             self.escape_time = msg_task_name
             self.import_status_label.setText(
                 tr("耗时：{:>.2f} 秒 （{:>.2f}分钟） {}").format(
@@ -427,13 +429,19 @@ class MyMainWindow(tk.Tk, Ui_MainWindow, ImportConfiguration):
                 if status == 'FAILURE':
                     self.import_status_label.setText(tr("耗时：{:>.2f} 秒 导入异常！").format(self.escape_time))
                     self.import_detail_textEdit.append(msg[3])
+                elif status == 'PARTIAL':
+                    self.import_status_label.setText(tr("耗时：{:>.2f} 秒 导入部分完成").format(self.escape_time))
                 self.hdf5_import_thread.terminate()
                 self.hdf5_import_thread = None
                 self.escape_time_thread.stop()
                 self.escape_time_thread = None
                 self.start_import_pushButton.setEnabled(True)
-                self.import_detail_textEdit.append(tr("导入完毕！"))
-                self.hdf5_weight_label.setText(tr("导入完毕!"))
+                self.import_running = False
+                outcome = tr("导入完毕！") if status == "FINISHED" else tr("导入失败，请查看详情")
+                if status == 'PARTIAL':
+                    outcome = tr("导入部分完成，证券名单待核实")
+                self.import_detail_textEdit.append(outcome)
+                self.hdf5_weight_label.setText(outcome)
                 if can_upgrade():
                     release_info = get_latest_version_info()
                     self.import_detail_textEdit.append("========================================================")
@@ -453,7 +461,6 @@ class MyMainWindow(tk.Tk, Ui_MainWindow, ImportConfiguration):
                                 tr("您的授权即将到期，截止日期：{}!").format(expire_date))
                             self.import_detail_textEdit.append(
                                 "========================================================")
-                self.import_running = False
 
             elif msg_task_name == 'IMPORT_KDATA':
                 ktype, progress = msg[2:4]

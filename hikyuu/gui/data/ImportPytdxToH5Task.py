@@ -30,15 +30,20 @@ from hikyuu.data.common_pytdx import apply_pytdx_setup_cmd3
 from hikyuu.data.pytdx_to_h5 import import_data as h5_import_data
 from hikyuu.data.pytdx_to_mysql import import_data as mysql_import_data
 from hikyuu.data.pytdx_to_clickhouse import import_data as clickhouse_import_data
-from hikyuu.util import *
+from hikyuu.util import capture_multiprocess_all_logger
+from hikyuu.data.pytdx_bar_checks import PartialImport
 
 
 class ProgressBar:
     def __init__(self, src):
         self.src = src
+        self.last = -1
 
     def __call__(self, cur, total):
-        progress = (cur + 1) * 100 // total
+        progress = min(99, (cur + 1) * 100 // max(1, total))
+        if progress == self.last:
+            return
+        self.last = progress
         # hku_info(f"{self.src.market} {self.src.ktype} 数据: {progress}%")
         self.src.queue.put([self.src.task_name, self.src.market, self.src.ktype, progress, 0])
 
@@ -61,10 +66,7 @@ class ImportPytdxToH5:
         self.setup_cmd3_version = setup_cmd3_version
         self.status = "no run"
 
-    @hku_catch(trace=True)
-    def __call__(self):
-        self.status = "running"
-        capture_multiprocess_all_logger(self.log_queue)
+    def _open(self):
         if self.config.getboolean('hdf5', 'enable', fallback=True):
             sqlite_file = "{}/stock.db".format(self.config['hdf5']['dir'])
             connect = sqlite3.connect(sqlite_file, timeout=1800)
@@ -93,24 +95,44 @@ class ImportPytdxToH5:
             import_data = clickhouse_import_data
             self.logger.debug('use clickhouse import kdata')
 
-        count = 0
-        try:
-            progress = ProgressBar(self)
-            api = TdxHq_API()
-            hku_info("导入 {} {} 数据 from {}", self.market, self.ktype, self.ip)
-            apply_pytdx_setup_cmd3(self.setup_cmd3_version)
-            hku_check(api.connect(self.ip, self.port), "failed connect pytdx: {}:{}", self.ip, self.port)
-            count = import_data(
-                connect, self.market, self.ktype, self.quotations, api, self.dest_dir, self.startDatetime, progress
-            )
-            self.logger.info("导入 {} {} 记录数: {}".format(self.market, self.ktype, count))
-            api.disconnect()
-        except Exception as e:
-            self.logger.error("ImportPytdxToH5Task failed! {}".format(e))
-            # self.queue.put([self.task_name, self.market, self.ktype, str(e), count])
-        finally:
-            api.close()
-            connect.close()
+        else:
+            raise ValueError("未选择行情数据库")
+        return connect, import_data
 
-        self.queue.put([self.task_name, self.market, self.ktype, None, count])
-        self.status = "finished"
+    def __call__(self):
+        self.status = "running"
+        api = connect = None
+        result = dict(ok=False, written=0, detail="子进程未正常结束")
+        phase = "初始化"
+        try:
+            capture_multiprocess_all_logger(self.log_queue)
+            phase = "连接行情库"
+            connect, import_data = self._open()
+            phase = "连接行情服务器"
+            api = TdxHq_API()
+            apply_pytdx_setup_cmd3(self.setup_cmd3_version)
+            if not api.connect(self.ip, self.port):
+                raise ConnectionError("连接失败")
+            phase = "导入与写入"
+            count = import_data(
+                connect, self.market, self.ktype, self.quotations, api,
+                self.dest_dir, self.startDatetime, ProgressBar(self))
+            if type(count) is not int or count < 0:
+                raise ValueError("导入返回值无效")
+            result = dict(ok=True, written=count, detail=getattr(api, "_bar_summary", ""))
+        except PartialImport as exc:
+            result.update(written=exc.written, detail=str(exc))
+        except Exception as exc:
+            result["detail"] = f"{self.market} {self.ktype} {phase}失败 {type(exc).__name__}"
+        finally:
+            for item in (api, connect):
+                if item is not None:
+                    try:
+                        item.close()
+                    except Exception as exc:
+                        result["ok"] = False
+                        result["detail"] += " 关闭连接失败 " + type(exc).__name__
+            self.status = "finished" if result["ok"] else "failed"
+            self.queue.put([self.task_name, self.market, self.ktype, None, result])
+            if not result["ok"]:
+                self.logger.error(result["detail"])

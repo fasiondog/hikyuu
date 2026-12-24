@@ -7,8 +7,6 @@ import sys
 import time
 from configparser import ConfigParser
 
-from hikyuu.data.weight_to_sqlite import qianlong_import_weight
-from hikyuu.data.common_pytdx import search_best_tdx
 from hikyuu.data.hku_config_template import generate_default_config
 
 from hikyuu.gui.data.UseTdxImportToH5Thread import UseTdxImportToH5Thread
@@ -47,6 +45,7 @@ class HKUImportDataCMD:
         self.info_type = {'DAY': '日线数据', '1MIN': '一分钟线', '5MIN': '五分钟线', 'TRANS': '历史分笔', 'TIME': '分时数据'}
         self.start_import_time = time.time()
         self.details = []
+        self.failed = False
 
     def time_escaped(self, unit='min'):
         if unit.lower() == 'min':
@@ -75,10 +74,14 @@ class HKUImportDataCMD:
 
             elif msg_task_name == 'THREAD':
                 status = msg[2]
-                if status == 'FAILURE':
+                self.failed = status != 'FINISHED'
+                if self.failed:
                     self.details.append(msg[3])
-                print("\n导入完毕, 共耗时 {:>.2f} 分钟".format(self.time_escaped()))
-                if not self.ignore_kdata:
+                title = "导入失败" if self.failed else "导入完毕"
+                if status == 'PARTIAL':
+                    title = "导入部分完成，证券名单待核实"
+                print("\n{}, 共耗时 {:>.2f} 分钟".format(title, self.time_escaped()))
+                if self.failed or not self.ignore_kdata:
                     print('\n=========================================================')
                     print("导入详情:")
                     for info in self.details:
@@ -161,10 +164,8 @@ class HKUImportDataCMD:
 def main(ignore_kdata=False):
     x = HKUImportDataCMD(ignore_kdata=ignore_kdata)
     x.start_import_data()
+    return 1 if x.failed or x.import_running else 0
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 1 and sys.argv[1] == '--ignore-kdata':
-        main(ignore_kdata=True)
-    else:
-        main(ignore_kdata=False)
+    sys.exit(main(ignore_kdata=len(sys.argv) > 1 and sys.argv[1] == '--ignore-kdata'))
