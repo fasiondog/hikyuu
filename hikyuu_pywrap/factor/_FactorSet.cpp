@@ -101,15 +101,15 @@ void export_FactorSet(py::module& m) {
             return self.getAllValues(query, align, fill_null, tovalue, align_dates);
         },
         py::arg("query"), py::arg("align") = false, py::arg("fill_null") = false,
-        py::arg("tovalue") = true, py::arg("align_dates") = DatetimeList{},
-        R"(get_all_values(self, query[, align=False[, fill_null=False[, tovalue=True[, align_dates=DatetimeList()]]]])
+        py::arg("tovalue") = false, py::arg("align_dates") = DatetimeList{},
+        R"(get_all_values(self, query[, align=False[, fill_null=False[, tovalue=False[, align_dates=DatetimeList()]]]])
     
     Get the calculation results of all the factors with the specified query parameters
 
     :param Query query: the query parameters
     :param bool align: whether to align the dates (e.g. by the specified align_dates or the default trading calendar), defaulting to False
     :param bool fill_null: whether to fill the empty values, defaulting to False
-    :param bool tovalue: whether to convert to the values, defaulting to True
+    :param bool tovalue: whether to convert to the values, defaulting to False
     :param DatetimeList align_dates: the aligned date list, defaulting to empty
     :return: the list of the calculation results of all the factors
     :rtype: list)")
@@ -117,7 +117,7 @@ void export_FactorSet(py::module& m) {
       .def(
         "get_values",
         [](FactorSet& self, const py::object& stks, const KQuery& query, bool align = false,
-           bool fill_null = false, bool tovalue = true, bool check = false,
+           bool fill_null = false, bool tovalue = false, bool check = false,
            const DatetimeList& align_dates = DatetimeList{}) {
             // The conversion touches Python objects, it must run before the GIL is released
             StockList stock_list = get_stock_list_from_python(stks);
