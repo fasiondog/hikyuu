@@ -117,10 +117,9 @@ namespace detail {
  * Cross-section Spearman rank correlation over one day's factor and return values.
  *
  * Non-finite pairs (NaN or ±Inf) are dropped before ranking (a stock with a missing factor
- * or return on day t is excluded from that day's cross-section), matching ISpearman. Returns
- * 0.0 when a valid cross-section collapses to zero variance ("no discrimination means no
- * predictive power"), so a downstream MA does not spread NaN. Null is returned when fewer
- * than two valid pairs remain.
+ * or return on day t is excluded from that day's cross-section), matching ISpearman. Null is
+ * returned when fewer than two valid pairs remain or when a valid cross-section collapses to
+ * zero variance (a constant factor or return has no defined rank correlation).
  */
 HKU_API Indicator::value_t cross_section_spearman(const Indicator::value_t* a,
                                                   const Indicator::value_t* b, size_t n);

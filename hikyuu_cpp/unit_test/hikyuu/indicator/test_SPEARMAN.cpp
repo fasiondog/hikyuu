@@ -265,14 +265,16 @@ TEST_CASE("test_SPEARMAN_with_ties") {
     CHECK_EQ(result.discard(), 4);
     CHECK_EQ(result[4], doctest::Approx(-0.25));
 
-    /** @arg The zero variance degeneration: a is all equal (all the ranks are 3), so 0.0 is
-     * returned the buggy simplified formula gives 0.5 (mistaking "no discrimination" for a
-     * correlation) */
+    /** @arg The zero variance degeneration: a is all equal (all the ranks are 3), so Null is
+     * returned and updateDiscard() rescans past it (discard == size); the buggy simplified
+     * formula gives 0.5, mistaking "no discrimination" for a correlation */
     PriceList za{5., 5., 5., 5., 5.};
     PriceList zb{1., 2., 3., 4., 5.};
     result = SPEARMAN(PRICELIST(za), PRICELIST(zb), za.size());
-    CHECK_EQ(result.discard(), 4);
-    CHECK_EQ(result[4], doctest::Approx(0.0));
+    CHECK_EQ(result.discard(), 5);
+    for (size_t i = 0; i < result.size(); ++i) {
+        CHECK_UNARY(std::isnan(result[i]));
+    }
 
     /** @arg A two-way tie + the NaN filter (act_count < n): verify that, after the act_count==n
      * branch is removed, the calculation on the valid pairs only is still correct. The window n=7,

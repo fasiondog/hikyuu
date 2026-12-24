@@ -205,7 +205,7 @@ Indicator::value_t cross_section_spearman(const Indicator::value_t* a, const Ind
         cov += dr * ds;
     }
     if (var_r == 0.0 || var_s == 0.0)
-        return 0.0;
+        return Null<Indicator::value_t>();
     double rho = cov / std::sqrt(var_r * var_s);
     return std::max(-1.0, std::min(1.0, rho));
 }

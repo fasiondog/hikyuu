@@ -53,7 +53,7 @@ TEST_CASE("test_TS_IC_base") {
     }
 }
 
-/** @par Test point: a constant factor gives zero variance -> pearson Null, spearman 0 */
+/** @par Test point: a constant factor gives zero variance -> Null for both pearson and spearman */
 TEST_CASE("test_TS_IC_constant_factor") {
     StockManager& sm = StockManager::instance();
     KData ref_k = sm["sh000001"].getKData(KQuery(-100));
@@ -63,12 +63,15 @@ TEST_CASE("test_TS_IC_constant_factor") {
     /** @arg pearson on a zero-variance factor yields Null everywhere */
     Indicator pearson = TS_IC(zero, 2, 1, false)(ref_k);
     CHECK_EQ(pearson.discard(), pearson.size());
+    for (size_t i = 0; i < pearson.size(); ++i) {
+        CHECK_UNARY(std::isnan(pearson[i]));
+    }
 
-    /** @arg spearman on tied ranks yields 0 for every computed window */
+    /** @arg spearman on a zero-variance factor yields Null everywhere */
     Indicator spearman = TS_IC(zero, 2, 1, true)(ref_k);
-    REQUIRE_LT(spearman.discard(), spearman.size());  // the loop below must actually run
-    for (size_t i = spearman.discard(); i < spearman.size(); ++i) {
-        CHECK_EQ(spearman[i], doctest::Approx(0.0));
+    CHECK_EQ(spearman.discard(), spearman.size());
+    for (size_t i = 0; i < spearman.size(); ++i) {
+        CHECK_UNARY(std::isnan(spearman[i]));
     }
 }
 

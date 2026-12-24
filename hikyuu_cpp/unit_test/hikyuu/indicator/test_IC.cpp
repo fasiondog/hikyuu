@@ -101,6 +101,26 @@ TEST_CASE("test_IC") {
     CHECK_EQ(result[3], doctest::Approx(0.4));
     CHECK_EQ(result[99], doctest::Approx(0.5));
 
+    /** @arg A constant factor gives zero variance -> Null for both spearman and pearson */
+    Indicator zero = CLOSE() - CLOSE();
+    result = IC(zero, stks, 1)(ref_k);
+    CHECK_EQ(result.discard(), result.size());
+    for (size_t i = 0; i < result.size(); ++i) {
+        CHECK_UNARY(std::isnan(result[i]));
+    }
+    result = IC(zero, stks, 1, false)(ref_k);
+    CHECK_EQ(result.discard(), result.size());
+    for (size_t i = 0; i < result.size(); ++i) {
+        CHECK_UNARY(std::isnan(result[i]));
+    }
+
+    /** @arg strict mode on a constant factor also yields Null everywhere */
+    result = IC(zero, stks, 1, true, true)(ref_k);
+    CHECK_EQ(result.discard(), result.size());
+    for (size_t i = 0; i < result.size(); ++i) {
+        CHECK_UNARY(std::isnan(result[i]));
+    }
+
     // The strict mode
     result = IC(CLOSE(), stks, 1, true, true)(ref_k);
     CHECK_EQ(result.name(), "IC");

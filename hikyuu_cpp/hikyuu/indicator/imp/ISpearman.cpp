@@ -61,6 +61,7 @@ void ISpearman::_calculate(const Indicator &ind) {
                 detail::cross_section_spearman(srca_full + startPos, srcb_full + startPos, win);
           },
           100);
+        updateDiscard();
         return;
     }
 
@@ -71,6 +72,7 @@ void ISpearman::_calculate(const Indicator &ind) {
     }
 
     _increment_calculate(ind, m_discard);
+    updateDiscard();
 }
 
 bool ISpearman::supportIncrementCalculate() const {
