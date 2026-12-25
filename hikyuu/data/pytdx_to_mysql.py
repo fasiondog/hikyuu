@@ -513,7 +513,7 @@ def import_data(
     if total > 0 and progress:
         progress(total, total)
 
-    if 0 < failed_count < failed_limit and is_valid_license():
+    if failed_count > 0 and is_valid_license():
         # 删除最后记录
         ktype_dict = {
             'DAY': 'DAY',

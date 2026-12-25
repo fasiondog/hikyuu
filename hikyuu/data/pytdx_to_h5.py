@@ -446,7 +446,7 @@ def import_data(connect, market, ktype, quotations, api, dest_dir, startDate=199
     connect.commit()
     h5file.close()
 
-    if 0 < failed_count < failed_limit and is_valid_license():
+    if failed_count > 0 and is_valid_license():
         # 删除最后记录
         ktype_dict = {
             'DAY': 'DAY',

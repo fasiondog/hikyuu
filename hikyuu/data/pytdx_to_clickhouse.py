@@ -540,7 +540,7 @@ def import_data(
                 update_data[index_type].clear()
         update_data.clear()
 
-    if 0 < failed_count < failed_limit and is_valid_license():
+    if failed_count > 0 and is_valid_license():
         # 删除最后记录
         ktype_dict = {
             'DAY': 'DAY',
