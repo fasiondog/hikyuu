@@ -110,20 +110,7 @@ def import_stock_name(connect, api, market, quotations=None):
     :param market: 'SH' | 'SZ'
     :param quotations: 待导入的行情类别，空为导入全部 'stock' | 'fund' | 'bond' | None
     """
-    deSet = set()  # 记录退市证券
-    if market == MARKET.SH:
-        df = ak.stock_info_sh_delist()
-        l = df[['公司代码', '公司简称']].to_dict(orient='records') if not df .empty else []
-        for stock in l:
-            code = str(stock['公司代码'])
-            deSet.add(code)
-    elif market == MARKET.SZ:
-        for t in ['暂停上市公司', '终止上市公司']:
-            df = ak.stock_info_sz_delist(t)
-            l = df[['证券代码', '证券简称']].to_dict(orient='records') if not df.empty else []
-            for stock in l:
-                code = str(stock['证券代码'])
-                deSet.add(code)
+    deSet = get_delist_stock_list(market)  # 记录退市证券
 
     newStockDict = {}
     stk_list = get_stk_code_name_list(market)
@@ -140,22 +127,6 @@ def import_stock_name(connect, api, market, quotations=None):
         code = str(stock["code"])
         if code not in deSet:
             newStockDict[code] = stock["name"]
-
-    # 基金代码表较库内有效基金数缩水过大时，视为数据源异常，库内基金不因列表缺失被误判退市
-    fund_types = (STOCKTYPE.FUND, STOCKTYPE.ETF)
-    if fund_requested:
-        a = connect.query(
-            f"select count() from hku_base.stock where market='{market}' and valid=1 and type in {fund_types}"
-        )
-        db_fund_count = a.result_rows[0][0]
-        if len(fund_list) * 5 < db_fund_count * 4:
-            hku_warn("{} 基金代码表数量异常({})，不足库内有效基金数({})的80%，本次不失效库内基金", market, len(fund_list),
-                     db_fund_count)
-            a = connect.query(
-                f"select code, name from hku_base.stock where market='{market}' and valid=1 and type in {fund_types}"
-            )
-            for code, name in a.result_rows:
-                newStockDict.setdefault(str(code), str(name))
 
     # 号码前缀
     codepre_list = get_codepre_list(connect, market, quotations)

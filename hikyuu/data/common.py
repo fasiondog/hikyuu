@@ -93,13 +93,38 @@ def get_stktype_list(quotations=None):
     return tuple(result)
 
 
-@hku_catch(ret=[], trace=True)
+g_downloads_path = os.path.join(os.path.expanduser('~'), '.hikyuu', 'downloads')
+
+
+def _save_local_cache(filepath, data):
+    """保存数据到本地缓存文件（先写进程唯一的临时文件再替换，避免写入中断或并发写损坏缓存）"""
+    tmp_file = f"{filepath}.{os.getpid()}.tmp"
+    try:
+        os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        with open(tmp_file, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(tmp_file, filepath)
+    except OSError as e:
+        hku_warn("保存本地缓存失败! {}: {}", filepath, str(e))
+        try:
+            if os.path.exists(tmp_file):
+                os.remove(tmp_file)
+        except OSError:
+            pass
+
+
+def _load_local_cache(filepath):
+    """读取本地缓存文件，文件不存在或内容损坏时返回 None"""
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
 @timeout(30)
-def get_stk_code_name_list(market: str) -> list:
-    """
-    获取指定证券交易所股票代码与名称列表
-    :return: 代码名称对组成的列表：[{'code': 'code1': 'name': 'name1'}, ...]
-    """
+def _fetch_stk_code_name_list(market: str) -> list:
+    """从网络获取指定证券交易所股票代码与名称列表"""
     # 获取深圳股票代码表
     if market == MARKET.SZ:
         ind_list = ["A股列表", "B股列表"]
@@ -129,16 +154,46 @@ def get_stk_code_name_list(market: str) -> list:
         hku_info("获取北京证券交易所股票数量: {}", len(df) if df is not None else 0)
         return df[['code', 'name']].to_dict(orient='records') if df is not None else []
 
+    return []
+
 
 @hku_catch(ret=[], trace=True)
-@timeout(60)
-def get_index_code_name_list() -> list:
+def get_stk_code_name_list(market: str) -> list:
     """
-    获取所有股票指数代码名称列表
-    从新浪获取，多次频繁调用会被封禁IP，需10分钟后再试
+    获取指定证券交易所股票代码与名称列表
+    先尝试从网络获取并保存到本地缓存，网络异常时直接从本地缓存获取
 
-    :return: [{'market_code': 'SHxxx'}, ...]
+    :return: 代码名称对组成的列表：[{'code': 'code1': 'name': 'name1'}, ...]
     """
+    cache_file = os.path.join(g_downloads_path, 'namelist', f'stock_{market}.json')
+    try:
+        stk_list = _fetch_stk_code_name_list(market)
+    except Exception as e:
+        hku_error("获取 {} 股票代码表失败! {}", market, str(e))
+        stk_list = []
+
+    if stk_list:
+        baseline = _load_local_cache(cache_file)
+        # 本地缓存为空（首次运行）时无基线可比，直接接受抓取结果；
+        # 有基线时较上次结果缩水超过20%（数据源异常时只返回部分数据）视为异常，沿用上次结果
+        if baseline and len(stk_list) * 5 < len(baseline) * 4:
+            hku_warn("获取 {} 股票代码表数量异常缩水({} -> {})，疑似数据源不完整，沿用上次结果", market,
+                     len(baseline), len(stk_list))
+            return baseline
+        _save_local_cache(cache_file, stk_list)
+        return stk_list
+
+    cached = _load_local_cache(cache_file)
+    if cached:
+        hku_warn("获取 {} 股票代码表失败，使用本地缓存: {}", market, cache_file)
+        return cached
+
+    return []
+
+
+@timeout(60)
+def _fetch_index_code_name_list() -> list:
+    """从网络获取所有股票指数代码名称列表"""
     for name in ('index_zh_spot_sina', 'stock_zh_index_spot_sina',
                  'index_zh_spot_em', 'stock_zh_index_spot_em', 'stock_zh_index_spot'):
         if hasattr(ak, name):
@@ -152,38 +207,82 @@ def get_index_code_name_list() -> list:
     return ret
 
 
+@hku_catch(ret=[], trace=True)
+def get_index_code_name_list() -> list:
+    """
+    获取所有股票指数代码名称列表
+    先尝试从网络获取并保存到本地缓存，网络异常时直接从本地缓存获取
+    从新浪获取，多次频繁调用会被封禁IP，需10分钟后再试
+
+    :return: [{'market_code': 'SHxxx'}, ...]
+    """
+    cache_file = os.path.join(g_downloads_path, 'namelist', 'index.json')
+    try:
+        index_list = _fetch_index_code_name_list()
+    except Exception as e:
+        hku_error("获取指数代码表失败! {}", str(e))
+        index_list = []
+
+    if index_list:
+        _save_local_cache(cache_file, index_list)
+        return index_list
+
+    cached = _load_local_cache(cache_file)
+    if cached:
+        hku_warn("获取指数代码表失败，使用本地缓存: {}", cache_file)
+        return cached
+
+    return []
+
+
+@timeout(30)
+def _fetch_delist_stock_list(market: str) -> list:
+    """从网络获取指定证券交易所退市股票代码列表"""
+    de_list = []
+    if market == MARKET.SH:
+        df = ak.stock_info_sh_delist()
+        if not df.empty:
+            de_list = [str(code) for code in df['公司代码']]
+    elif market == MARKET.SZ:
+        for t in ['暂停上市公司', '终止上市公司']:
+            df = ak.stock_info_sz_delist(t)
+            if not df.empty:
+                de_list.extend(str(code) for code in df['证券代码'])
+    return de_list
+
+
+@hku_catch(ret=set(), trace=True)
+def get_delist_stock_list(market: str) -> set:
+    """
+    获取指定证券交易所退市股票代码集合
+    先尝试从网络获取并保存到本地缓存，网络异常时直接从本地缓存获取
+    """
+    if market not in (MARKET.SH, MARKET.SZ):
+        return set()
+
+    cache_file = os.path.join(g_downloads_path, 'namelist', f'stock_{market}_delist.json')
+    try:
+        de_list = _fetch_delist_stock_list(market)
+    except Exception as e:
+        hku_error("获取 {} 退市股票列表失败! {}", market, str(e))
+        de_list = []
+
+    if de_list:
+        _save_local_cache(cache_file, de_list)
+        return set(de_list)
+
+    cached = _load_local_cache(cache_file)
+    if cached is not None:
+        hku_warn("获取 {} 退市股票列表失败，使用本地缓存: {}", market, cache_file)
+        return set(cached)
+
+    return set()
+
+
 g_fund_code_name_list = {}
 for market in g_market_list:
     g_fund_code_name_list[market] = []
 g_last_get_fund_code_name_list_date = datetime.date(1990, 12, 9)
-
-# 基金代码表基线缓存文件：持久化上次完整抓取结果，使缩水检测跨进程、跨天生效
-g_fund_code_cache_file = os.path.join(os.path.expanduser('~'), '.hikyuu', 'fund_code_name_cache.json')
-
-
-def _load_fund_code_cache():
-    """启动时加载上次抓取的基金代码表基线"""
-    try:
-        with open(g_fund_code_cache_file, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-        for m, items in data.items():
-            if m in g_fund_code_name_list and items:
-                g_fund_code_name_list[m] = [dict(code=code, name=name) for code, name in items.items()]
-    except (OSError, ValueError):
-        pass
-
-
-def _save_fund_code_cache():
-    try:
-        data = {m: {v['code']: v['name'] for v in g_fund_code_name_list[m]}
-                for m in g_market_list if g_fund_code_name_list[m]}
-        with open(g_fund_code_cache_file, 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False)
-    except OSError:
-        pass
-
-
-_load_fund_code_cache()
 
 # 数据源漏收但仍在交易的基金，固定补入基金代码表
 g_extra_fund_list = {
@@ -191,18 +290,9 @@ g_extra_fund_list = {
 }
 
 
-@hku_catch(ret=[], trace=True)
 @timeout(60)
-def get_fund_code_name_list(market: str) -> list:
-    """
-    获取基金代码名称列表 (来源: 同花顺 ETF/LOF + 上交所 ETF + 新浪封闭式基金)
-    """
-    # 保证一天只获取一次基金代码表，防止对数据源的频繁访问
-    global g_last_get_fund_code_name_list_date
-    now = datetime.date.today()
-    if now <= g_last_get_fund_code_name_list_date:
-        return g_fund_code_name_list[market]
-
+def _fetch_fund_code_name_list() -> dict:
+    """从网络获取各市场基金代码名称列表 (来源: 同花顺 ETF/LOF + 上交所 ETF + 新浪封闭式基金)"""
     new_list = {m: {} for m in g_market_list}
     for ind in ('ETF', 'LOF'):
         try:
@@ -238,33 +328,72 @@ def get_fund_code_name_list(market: str) -> list:
         hku_error("获取新浪封闭式基金列表失败! {}", str(e))
 
     if not any(new_list.values()):
-        hku_error("获取基金列表失败，暂用上次结果")
-        return g_fund_code_name_list[market]
+        return new_list
 
     # 补入数据源漏收的基金
     for m, extra in g_extra_fund_list.items():
         for code, name in extra.items():
             new_list[m].setdefault(code, name)
 
-    # 逐市场替换，避免某个市场的数据源失败时把原列表清空；
-    # 较基线缩水过大（净值类数据源在未发布完成时段会只返回部分数据）视为异常，沿用上次结果
-    for m in g_market_list:
-        if not new_list[m]:
-            continue
-        old_list = g_fund_code_name_list[m]
-        old_count = len(old_list)
-        if old_count and len(new_list[m]) * 5 < old_count * 4:
-            hku_warn("获取 {} 基金列表数量异常缩水({} -> {})，疑似数据源不完整，沿用上次结果", m, old_count,
-                     len(new_list[m]))
-            continue
-        # 与基线合并补齐（部分数据源存在覆盖缺口），基金代码只增不减，避免正常交易的基金被误判退市
-        for item in old_list:
-            new_list[m].setdefault(item['code'], item['name'])
-        g_fund_code_name_list[m] = [dict(code=code, name=name) for code, name in new_list[m].items()]
-    g_last_get_fund_code_name_list_date = now
-    _save_fund_code_cache()
-    hku_info("获取基金列表数量: {}", len(g_fund_code_name_list[market]))
-    return g_fund_code_name_list[market]
+    return new_list
+
+
+@hku_catch(ret=[], trace=True)
+def get_fund_code_name_list(market: str) -> list:
+    """
+    获取基金代码名称列表 (来源: 同花顺 ETF/LOF + 上交所 ETF + 新浪封闭式基金)
+    先尝试从网络获取并保存到本地缓存，网络异常时直接从本地缓存获取
+    """
+    # 保证一天只获取一次基金代码表，防止对数据源的频繁访问；
+    # 内存为空时（如当日抓取仅部分市场成功）回退本地缓存
+    global g_last_get_fund_code_name_list_date
+    now = datetime.date.today()
+    cache_file = os.path.join(g_downloads_path, 'namelist', f'fund_{market}.json')
+    if now <= g_last_get_fund_code_name_list_date:
+        if g_fund_code_name_list[market]:
+            return g_fund_code_name_list[market]
+        cached = _load_local_cache(cache_file)
+        if cached:
+            hku_warn("获取 {} 基金列表失败，使用本地缓存: {}", market, cache_file)
+            g_fund_code_name_list[market] = cached
+            return cached
+        return g_fund_code_name_list[market]
+
+    try:
+        new_list = _fetch_fund_code_name_list()
+    except Exception as e:
+        hku_error("获取基金列表失败! {}", str(e))
+        new_list = {}
+
+    if any(new_list.values()):
+        for m in g_market_list:
+            if not new_list[m]:
+                continue
+            m_cache_file = os.path.join(g_downloads_path, 'namelist', f'fund_{m}.json')
+            baseline = g_fund_code_name_list[m] or _load_local_cache(m_cache_file)
+            # 本地缓存为空（首次运行）时无基线可比，直接接受抓取结果；
+            # 有基线时较上次结果缩水超过20%（净值类数据源在未发布完成时段会只返回部分数据）视为异常，沿用上次结果
+            if baseline and len(new_list[m]) * 5 < len(baseline) * 4:
+                hku_warn("获取 {} 基金列表数量异常缩水({} -> {})，疑似数据源不完整，沿用上次结果", m,
+                         len(baseline), len(new_list[m]))
+                if not g_fund_code_name_list[m]:
+                    g_fund_code_name_list[m] = baseline
+                continue
+            g_fund_code_name_list[m] = [dict(code=code, name=name) for code, name in new_list[m].items()]
+            _save_local_cache(m_cache_file, g_fund_code_name_list[m])
+        g_last_get_fund_code_name_list_date = now
+
+    if g_fund_code_name_list[market]:
+        hku_info("获取基金列表数量: {}", len(g_fund_code_name_list[market]))
+        return g_fund_code_name_list[market]
+
+    cached = _load_local_cache(cache_file)
+    if cached:
+        hku_warn("获取基金列表失败，使用本地缓存: {}", cache_file)
+        g_fund_code_name_list[market] = cached
+        return cached
+
+    return []
 
 
 @hku_catch(ret=[], trace=True)
