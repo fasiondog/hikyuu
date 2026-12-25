@@ -30,6 +30,7 @@ import datetime
 import json
 import os
 import math
+import shutil
 from hikyuu.util import *
 
 
@@ -94,6 +95,11 @@ def get_stktype_list(quotations=None):
 
 
 g_downloads_path = os.path.join(os.path.expanduser('~'), '.hikyuu', 'downloads')
+g_default_namelist_path = os.path.join(os.path.dirname(__file__), 'default_namelist')
+
+# 抓取数量低于基线的 80% 视为异常缩水；基线为包内默认快照时仅防严重残缺（低于 50%）
+NAMELIST_SHRINK_RATIO = 0.8
+NAMELIST_DEFAULT_SHRINK_RATIO = 0.5
 
 
 def _save_local_cache(filepath, data):
@@ -120,6 +126,39 @@ def _load_local_cache(filepath):
             return json.load(f)
     except (OSError, ValueError):
         return None
+
+
+def _ensure_local_cache(cache_file):
+    """本地缓存不存在或已损坏时，从安装包附带的默认列表复制一份"""
+    default_file = os.path.join(g_default_namelist_path, os.path.basename(cache_file))
+    if not os.path.exists(default_file):
+        return
+    if os.path.exists(cache_file):
+        if _load_local_cache(cache_file) is not None:
+            return
+        hku_warn("本地缓存损坏，使用默认列表重建: {}", cache_file)
+    tmp_file = f"{cache_file}.{os.getpid()}.tmp"
+    try:
+        os.makedirs(os.path.dirname(cache_file), exist_ok=True)
+        shutil.copyfile(default_file, tmp_file)
+        os.replace(tmp_file, cache_file)
+        hku_info("复制默认列表到本地缓存: {}", cache_file)
+    except OSError as e:
+        hku_warn("复制默认列表失败! {}: {}", cache_file, str(e))
+        try:
+            if os.path.exists(tmp_file):
+                os.remove(tmp_file)
+        except OSError:
+            pass
+
+
+def _is_default_cache(cache_file):
+    """缓存内容是否与安装包附带的默认列表一致（即基线来自默认快照而非真实抓取）"""
+    default_file = os.path.join(g_default_namelist_path, os.path.basename(cache_file))
+    default_data = _load_local_cache(default_file)
+    if default_data is None:
+        return False
+    return _load_local_cache(cache_file) == default_data
 
 
 @timeout(30)
@@ -166,6 +205,7 @@ def get_stk_code_name_list(market: str) -> list:
     :return: 代码名称对组成的列表：[{'code': 'code1': 'name': 'name1'}, ...]
     """
     cache_file = os.path.join(g_downloads_path, 'namelist', f'stock_{market}.json')
+    _ensure_local_cache(cache_file)
     try:
         stk_list = _fetch_stk_code_name_list(market)
     except Exception as e:
@@ -175,8 +215,10 @@ def get_stk_code_name_list(market: str) -> list:
     if stk_list:
         baseline = _load_local_cache(cache_file)
         # 本地缓存为空（首次运行）时无基线可比，直接接受抓取结果；
-        # 有基线时较上次结果缩水超过20%（数据源异常时只返回部分数据）视为异常，沿用上次结果
-        if baseline and len(stk_list) * 5 < len(baseline) * 4:
+        # 有基线时较上次结果缩水超过20%（数据源异常时只返回部分数据）视为异常，沿用上次结果。
+        # 基线为包内默认快照时仅防严重残缺（缩水超过50%），避免快照过时误判。
+        ratio = NAMELIST_DEFAULT_SHRINK_RATIO if _is_default_cache(cache_file) else NAMELIST_SHRINK_RATIO
+        if baseline and len(stk_list) < len(baseline) * ratio:
             hku_warn("获取 {} 股票代码表数量异常缩水({} -> {})，疑似数据源不完整，沿用上次结果", market,
                      len(baseline), len(stk_list))
             return baseline
@@ -217,6 +259,7 @@ def get_index_code_name_list() -> list:
     :return: [{'market_code': 'SHxxx'}, ...]
     """
     cache_file = os.path.join(g_downloads_path, 'namelist', 'index.json')
+    _ensure_local_cache(cache_file)
     try:
         index_list = _fetch_index_code_name_list()
     except Exception as e:
@@ -261,6 +304,7 @@ def get_delist_stock_list(market: str) -> set:
         return set()
 
     cache_file = os.path.join(g_downloads_path, 'namelist', f'stock_{market}_delist.json')
+    _ensure_local_cache(cache_file)
     try:
         de_list = _fetch_delist_stock_list(market)
     except Exception as e:
@@ -349,6 +393,7 @@ def get_fund_code_name_list(market: str) -> list:
     global g_last_get_fund_code_name_list_date
     now = datetime.date.today()
     cache_file = os.path.join(g_downloads_path, 'namelist', f'fund_{market}.json')
+    _ensure_local_cache(cache_file)
     if now <= g_last_get_fund_code_name_list_date:
         if g_fund_code_name_list[market]:
             return g_fund_code_name_list[market]
@@ -370,10 +415,18 @@ def get_fund_code_name_list(market: str) -> list:
             if not new_list[m]:
                 continue
             m_cache_file = os.path.join(g_downloads_path, 'namelist', f'fund_{m}.json')
-            baseline = g_fund_code_name_list[m] or _load_local_cache(m_cache_file)
+            _ensure_local_cache(m_cache_file)
+            # 内存基线为真实抓取结果；磁盘基线若为包内默认快照，仅防严重残缺（缩水超过50%），
+            # 避免快照过时误判
+            baseline = g_fund_code_name_list[m]
+            is_default = False
+            if not baseline:
+                baseline = _load_local_cache(m_cache_file)
+                is_default = bool(baseline) and _is_default_cache(m_cache_file)
             # 本地缓存为空（首次运行）时无基线可比，直接接受抓取结果；
             # 有基线时较上次结果缩水超过20%（净值类数据源在未发布完成时段会只返回部分数据）视为异常，沿用上次结果
-            if baseline and len(new_list[m]) * 5 < len(baseline) * 4:
+            ratio = NAMELIST_DEFAULT_SHRINK_RATIO if is_default else NAMELIST_SHRINK_RATIO
+            if baseline and len(new_list[m]) < len(baseline) * ratio:
                 hku_warn("获取 {} 基金列表数量异常缩水({} -> {})，疑似数据源不完整，沿用上次结果", m,
                          len(baseline), len(new_list[m]))
                 if not g_fund_code_name_list[m]:
