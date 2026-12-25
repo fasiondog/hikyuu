@@ -47,7 +47,25 @@ class StreamTests(unittest.TestCase):
         for kind in ['1MIN', '5MIN']:
             self.db = Client()
             self.assertEqual(self.run_pages([[bar()]], kind)[:2], (1, True))
-            self.assertEqual(self.db.rows[0][3], int(2.01 * 1000))
+            self.assertEqual(self.db.rows[0][3], 2010)
+
+    def test_exact_prices_and_only_reproducible_legacy_anchors(self):
+        for price, expected in [(2.01, 2010), (2.03, 2030), (4.02, 4020), (8.03, 8030), (1.001, 1001)]:
+            self.db = Client()
+            first = bar(open=price, high=price, low=price, close=price)
+            self.run_pages([[first]])
+            self.assertEqual(self.db.rows[0][3:7], (expected,) * 4)
+            old = self.db.rows[0]
+            self.db.rows[0] = (*old[:3], *((expected + 1,) * 4), *old[-2:])
+            self.assertFalse(self.run_pages([[first, bar(40)]])[1])
+            legacy = (*old[:3], *((int(price*1000),) * 4), *old[-2:])
+            self.db.rows[0] = legacy
+            self.assertEqual(self.run_pages([[first, bar(40)]])[:2], (1, True))
+            self.assertEqual(self.db.rows[0], legacy)
+
+    def test_reject_fractional_milli(self):
+        self.assertFalse(self.run_pages([[bar(open=2.0011)]])[1])
+        self.assertEqual(self.db.rows, [])
 
     def test_page_overlap_and_bounded_writes(self):
         def pages():
@@ -100,7 +118,7 @@ class StreamTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, '20250103'):
                 stream.details(self.db, self.api, 'SZ', [STOCK], 'timeline', 2, None)
         self.assertEqual(len(self.db.rows), 240)
-        self.assertEqual(self.db.rows[0][2:4], (to_ch_timestamp(Datetime(202501020930)), int(2.01 * 1000)))
+        self.assertEqual(self.db.rows[0][2:4], (to_ch_timestamp(Datetime(202501020930)), 2010))
         self.assertEqual(self.db.rows[-1][2], to_ch_timestamp(Datetime(202501021459)))
 
     def test_trade_overflow_and_lost_reply(self):

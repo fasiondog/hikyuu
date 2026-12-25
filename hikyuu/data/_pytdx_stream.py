@@ -37,6 +37,25 @@ def _uint(value, scale=1, bits=32, minimum=0):
     return int(value * scale)
 
 
+def _milli(price):
+    """TDX represents prices as integers. Only undo floating-point decoding error."""
+    _uint(price, 1000, minimum=1)
+    value = price * 1000
+    exact = round(value)
+    if exact >= 2**32 or abs(exact - value) > 2 * math.ulp(value):
+        raise ValueError('行情价格精度超过千分之一')
+    return exact
+
+
+def _matches(anchor, row):
+    if anchor == row:
+        return True
+    # Old blocks used int(decoded_price * 1000). Accept only that deterministic
+    # encoding of the whole OHLC tuple. Keep the stored row unchanged.
+    old = tuple(int((p / 1000) * 1000) for p in row[1:5])
+    return anchor == (row[0], *old, *row[5:])
+
+
 def _bar(row, exchange, code, kind, cutoff):
     _identity(row, exchange, code)
     hour, minute = (0, 0) if kind == 'DAY' else (row['hour'], row['minute'])
@@ -49,7 +68,7 @@ def _bar(row, exchange, code, kind, cutoff):
     if not 199001010000 <= at <= cutoff:
         raise ValueError('行情日期越界')
     prices = tuple(row[k] for k in ('open', 'high', 'low', 'close'))
-    stored = tuple(_uint(p, 1000, minimum=1) for p in prices)
+    stored = tuple(_milli(p) for p in prices)
     op, high, low, close = prices
     if not low <= min(op, close) <= max(op, close) <= high:
         raise ValueError('开收盘价超出高低价')
@@ -125,7 +144,7 @@ def bars(db, api, market, kind, stock, start):
                 rows = rows[1:]
             previous = rows[-1]
             if anchor and previous[0] >= floor:
-                if anchor not in rows:
+                if not any(_matches(anchor, row) for row in rows if row[0] == floor):
                     raise ValueError('上次入库记录核对不符')
                 anchor = None
         except Exception as exc:
@@ -166,7 +185,7 @@ def _detail_day(api, exchange, market, code, day, kind):
     result, previous, second = [], -1, 0
     for pos, row in enumerate(rows):
         _identity(row, exchange, code, day)
-        price, vol = _uint(row['price'], 1000, minimum=1), _uint(row['vol'])
+        price, vol = _milli(row['price']), _uint(row['vol'])
         if kind == 'timeline':
             result.append((market, code, start + 60 * _CLOCK[pos], price, vol))
             continue
