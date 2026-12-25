@@ -52,9 +52,14 @@ def _index_high(db, market, code, day, row):
     end = stamp + 899 * 60
     line = db.query('SELECT toUInt32(date),price,vol FROM hku_data.timeline ' + key,
                     parameters=dict(params, stamp=end)).result_rows
-    price = int(close * 1000)  # Same conversion as the historic database writer.
+    # Proofs must agree. Permit only the exact wire integer or its old float truncation.
+    milli = Decimal(str(close)) * 1000
+    if milli != int(milli):
+        raise ValueError('收盘价精度异常')
+    encodings = {int(milli), int(close * 1000)}
     if (len(daily) != 1 or len(line) != 1 or daily[0][0] != stamp or line[0][0] != end
-            or not daily[0][1] >= daily[0][3] == price == line[0][1] >= daily[0][2] > 0
+            or daily[0][3] not in encodings
+            or not daily[0][1] >= daily[0][3] == line[0][1] >= daily[0][2] > 0
             or daily[0][4] < row['amount'] or line[0][2] <= 0):
         raise ValueError('收盘价缺少一致的日线和分时依据')
     return dict(row, high=close)

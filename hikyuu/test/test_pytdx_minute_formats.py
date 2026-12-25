@@ -58,12 +58,12 @@ class MinuteTests(unittest.TestCase):
             self.assertEqual(self.quotes.get_security_bars(kind, 0, '000001', 0, 800), normal)
         self.db.query.assert_not_called()
 
-    def index(self, price=4126.80, high=4126.79, delta=0, proof=True):
+    def index(self, price=4126.80, high=4126.79, delta=0, proof=True, stored_price=None):
         row = dict(year=2026, month=12, day=23, hour=15, minute=0, open=high, high=high, low=high,
                    close=price, amount=10, vol=10)
         self.api.get_index_bars.return_value = [row]
         stamp = to_ch_timestamp(Datetime(202612230000))
-        stored = int(price * 1000)
+        stored = stored_price if stored_price is not None else int(price * 1000)
         self.db.query.side_effect = [
             SimpleNamespace(result_rows=[(stamp, stored+5, stored-11, stored, 120)] if proof else []),
             SimpleNamespace(result_rows=[(stamp+899*60, stored+delta, 100)])]
@@ -72,6 +72,13 @@ class MinuteTests(unittest.TestCase):
     def test_index_close_uses_storage_precision(self):
         for price, high in [(4126.80, 4126.79), (2.01, 2.00), (2.03, 2.02), (4.02, 4.01), (8.03, 8.02)]:
             self.assertEqual(self.index(price, high)[0]['high'], price)
+
+    def test_exact_decimal_storage_and_reproducible_old_encoding(self):
+        # For 2.01 both 2009 (old writer) and 2010 (integer protocol) are possible.
+        self.assertEqual(self.index(2.01, 2.00, stored_price=2010)[0]['high'], 2.01)
+        for stored in [2008, 2011]:
+            with self.assertRaises(ValueError):
+                self.index(2.01, 2.00, stored_price=stored)
 
     def test_missing_proof_one_unit_disagreement_or_large_error(self):
         for kwargs in [dict(proof=False), dict(delta=1), dict(delta=-1), dict(high=4126.77)]:
