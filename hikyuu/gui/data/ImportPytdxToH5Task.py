@@ -29,6 +29,7 @@ from pytdx.hq import TdxHq_API
 from hikyuu.data.common_pytdx import apply_pytdx_setup_cmd3
 from hikyuu.data.pytdx_to_h5 import import_data as h5_import_data
 from hikyuu.data.pytdx_to_mysql import import_data as mysql_import_data
+from hikyuu.data._pytdx_minute_formats import MinuteQuotes
 from hikyuu.data.pytdx_to_clickhouse import import_data as clickhouse_import_data
 from hikyuu.util import *
 
@@ -100,6 +101,8 @@ class ImportPytdxToH5:
             hku_info("导入 {} {} 数据 from {}", self.market, self.ktype, self.ip)
             apply_pytdx_setup_cmd3(self.setup_cmd3_version)
             hku_check(api.connect(self.ip, self.port), "failed connect pytdx: {}:{}", self.ip, self.port)
+            if import_data is clickhouse_import_data and self.ktype in ('1MIN', '5MIN'):
+                api = MinuteQuotes(api, connect)
             count = import_data(
                 connect, self.market, self.ktype, self.quotations, api, self.dest_dir, self.startDatetime, progress
             )
