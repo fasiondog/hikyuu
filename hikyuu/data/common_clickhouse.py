@@ -177,6 +177,10 @@ def is_f64_kline_table(tablename):
 
 @hku_catch(ret=None)
 def get_lastdatetime(connect, tablename):
+    return _lastdatetime(connect, tablename)
+
+
+def _lastdatetime(connect, tablename):
     tmp = connect.command("select toUInt32(max(date)) from {} where market='{}' and code='{}'".format(
         tablename[0], tablename[1], tablename[2]))
     return None if tmp == 0 else from_ch_timestamp(tmp)
@@ -386,6 +390,13 @@ def getNewDate(index_type, olddate):
 @hku_catch(ret={'week': [], 'month': [], 'quarter': [], 'halfyear': [], 'year': [], 'min15': [], 'min30': [], 'min60': [], 'hour2': []}, trace=True)
 def update_extern_data(connect, market, code, data_type):
     """更新周线、月线、15分钟线等扩展数据索引"""
+    return _update_extern_data(connect, market, code, data_type)
+
+
+def _update_extern_data(connect, market, code, data_type, refresh=None):
+    # Keep legacy exception handling for existing callers. A failed read during
+    # an append must not be interpreted as an empty table.
+    latest = _lastdatetime if refresh is not None else get_lastdatetime
     if data_type.lower() == 'day':
         index_list = ('week', 'month', 'quarter', 'halfyear', 'year')
         base_table = get_table(connect, market, code, 'day')
@@ -397,14 +408,14 @@ def update_extern_data(connect, market, code, data_type):
     for index_type in index_list:
         index_data[index_type] = []
 
-    base_lastdate = get_lastdatetime(connect, base_table)
+    base_lastdate = latest(connect, base_table)
     if base_lastdate is None:
         return index_data
 
     for index_type in index_list:
         hku_debug("{}{} update {} index".format(market, code, index_type))
         index_table = get_table(connect, market, code, index_type)
-        index_last_date = get_lastdatetime(connect, index_table)
+        index_last_date = latest(connect, index_table)
 
         # 获取当前日期大于等于索引表最大日期的基础表日期列表
         if index_last_date is None:
@@ -456,9 +467,12 @@ def update_extern_data(connect, market, code, data_type):
                 count += base_record_list[i][6]
 
             last_timestamp = to_ch_timestamp(Datetime(last_end_date))
+            row = (index_table[1], index_table[2], last_timestamp, open_price,
+                   high_price, low_price, close_price, amount, count)
             if last_end_date != index_last_date:
-                insert_buffer.append((index_table[1], index_table[2], last_timestamp, open_price,
-                                      high_price, low_price, close_price, amount, count))
+                insert_buffer.append(row)
+            elif refresh is not None:
+                refresh(connect, index_table[0], row)
 
         if len(insert_buffer) > 200000:
             hku_info(f"写入 {market} {index_table[0]} 扩展数据: {len(insert_buffer)} ...")
