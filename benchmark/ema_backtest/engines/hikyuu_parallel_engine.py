@@ -43,7 +43,9 @@ def _build_proto(hk, cost):
     return proto
 
 
-def prepare(max_stocks, cost=False, curve=False, perf=False):
+def prepare(max_stocks, cost=False, curve=False, perf=False, dividends=False):
+    # hikyuu's TradeManager always applies ex-rights/ex-dividend events; the flag only
+    # controls the comparison engines.
     t0 = time.perf_counter()
     hk, stocks, kdata_list, calendar, meta = C.load_universe(max_stocks)
     load_sec = time.perf_counter() - t0
@@ -73,12 +75,17 @@ def prepare(max_stocks, cost=False, curve=False, perf=False):
 
 def run_once(prepared):
     hk = prepared["hk"]
-    hk.parallel_run_sys_np(
+    # Native curve output: parallel_run_sys_np directly returns the per-account daily
+    # total-assets curve as a structured numpy ndarray (datetime, total_assets,
+    # system_index), built inside the timed call without FundsRecord objects.
+    curves = hk.parallel_run_sys_np(
         prepared["sys_list"],
         prepared["query"],
         reset=True,
         reset_all=False,
     )
+    if prepared.get("curve", False):
+        prepared["curve_stats"] = curves
     if prepared.get("perf", False):
         # Performance scenario: per-account full-key Performance statistics inside the
         # timed region, mirroring the hikyuu serial engine's statistics loop
@@ -127,6 +134,7 @@ def main():
         cost=args.cost,
         curve=args.curve,
         perf=args.perf,
+        dividends=args.dividends,
     )
     payload = C.common_result_fields(
         meta,
@@ -141,6 +149,7 @@ def main():
     import hikyuu
 
     payload["hikyuu_version"] = hikyuu.__version__
+    payload["engine_dividends"] = True
 
     if args.mode == "speed":
         warmup(prepared)

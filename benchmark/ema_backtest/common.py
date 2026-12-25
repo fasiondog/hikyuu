@@ -45,6 +45,19 @@ def all_in_percent(cost):
     return 1.0 / (1.0 + COMMISSION_RATE) if cost else 1.0
 
 
+def execution_prices(open_px, high_px, low_px, cost):
+    """T+1 open execution price arrays: proportional slippage, 0.01 tick, [low, high] clamp."""
+    import numpy as np
+
+    rate = SLIPPAGE_RATE if cost else 0.0
+
+    def _price(raw):
+        rounded = np.floor(raw * 100.0 + 0.5 + 1e-9) / 100.0
+        return np.minimum(np.maximum(rounded, low_px), high_px)
+
+    return _price(open_px * (1.0 + rate)), _price(open_px * (1.0 - rate))
+
+
 def stock_weight_events(hk, stock, start=None, end=None):
     """Nonzero ex-rights/ex-dividend events of one stock in the test window.
 
@@ -63,6 +76,120 @@ def stock_weight_events(hk, stock, start=None, end=None):
         events.append((str(weight.datetime), bonus, gift, suogu))
     events.sort(key=lambda item: item[0])
     return events
+
+
+def load_dividend_events(hk, stocks, enabled):
+    """Per-stock ex-rights/ex-dividend event lists with datetime.date keys.
+
+    Returns None when emulation is disabled (raw bars), otherwise one event list per stock.
+    """
+    import datetime
+
+    if not enabled:
+        return None
+    result = []
+    for stock in stocks:
+        events = []
+        for date_text, bonus, gift, suogu in stock_weight_events(hk, stock):
+            event_date = datetime.date.fromisoformat(str(date_text)[:10])
+            events.append((event_date, bonus, gift, suogu))
+        result.append(events)
+    return result
+
+
+def round_ex(value, ndigits=2):
+    """Round half away from zero like hikyuu roundEx (default account precision 2)."""
+    import math
+
+    factor = 10.0 ** ndigits
+    scaled = value * factor
+    if ndigits < 0:
+        eps = min(abs(scaled) * 2.220446049250313e-16 * 4.0, 0.25)
+    else:
+        eps = min(1e-10 * factor, 1e-6)
+    if scaled >= 0.0:
+        return math.floor(scaled + 0.5 + eps) / factor
+    return math.ceil(scaled - 0.5 - eps) / factor
+
+
+def new_dividend_state():
+    return {"ptr": 0, "entry_date": None}
+
+
+def apply_dividend_events(cash, qty, state, events, today):
+    """Apply hikyuu TradeManager::updateWithWeight events in (entry_date, today].
+
+    The event frontier advances every bar (flat periods included) so events dated on or
+    before the entry date are skipped; events dated on the entry day itself never apply
+    to a new position bought at that day's open, while an event dated on the sell day is
+    applied to the old position before the all-out sale (hikyuu updates before selling).
+    """
+    import math
+
+    if not events or state is None:
+        return cash, qty
+    i = state["ptr"]
+    n = len(events)
+    entry_date = state.get("entry_date")
+    while i < n and events[i][0] <= today:
+        event_date, bonus, gift, suogu = events[i]
+        i += 1
+        if entry_date is None or event_date <= entry_date or qty <= 0.0:
+            continue
+        if bonus != 0.0:
+            amount = round_ex(qty * bonus * 0.1, 2)
+            if amount != 0.0:
+                cash = round_ex(cash + amount, 2)
+        if gift != 0.0:
+            qty += (qty / 10.0) * gift
+        if suogu > 0.0:
+            old_qty = qty
+            scaled = old_qty * suogu
+            if scaled < old_qty:
+                qty = float(math.ceil(scaled))
+            elif scaled > old_qty:
+                qty = float(math.floor(scaled))
+    state["ptr"] = i
+    return cash, qty
+
+
+def dividend_entry(state, today):
+    if state is not None:
+        state["entry_date"] = today
+
+
+def dividend_exit(state):
+    if state is not None:
+        state["entry_date"] = None
+
+
+def ledger_buy_cash(cash, price, qty, cost):
+    """Hikyuu TradeManager buy cash update: 0.01 money/fee/cash rounding."""
+    money = round_ex(price * qty, 2)
+    fee = round_ex(price * qty * COMMISSION_RATE, 2) if cost else 0.0
+    return round_ex(cash - money - fee, 2)
+
+
+def ledger_buy(cash, price, pct, min_lot, max_shares, cost):
+    """Hikyuu TradeManager buy sizing/cash ledger: lot floor, 0.01 cash/money/fee rounding."""
+    qty = int(cash * pct / price / min_lot) * min_lot
+    if max_shares:
+        qty = min(qty, max_shares)
+    if qty <= 0:
+        return cash, 0
+    return ledger_buy_cash(cash, price, qty, cost), qty
+
+
+def ledger_sell(cash, qty, price, cost):
+    """Hikyuu TradeManager sell cash ledger with 0.01 money/fee/cash rounding."""
+    money = round_ex(price * qty, 2)
+    fee = round_ex(price * qty * COMMISSION_RATE, 2) if cost else 0.0
+    cash = round_ex(cash + money - fee, 2)
+    return cash
+
+
+def ledger_equity(cash, qty, last_close):
+    return round_ex(cash + qty * last_close, 2)
 
 
 INIT_CASH = 1_000_000.0
@@ -326,5 +453,10 @@ def parse_engine_args(description):
         "--perf",
         action="store_true",
         help="collect final performance statistics inside the timed region",
+    )
+    parser.add_argument(
+        "--dividends",
+        action="store_true",
+        help="emulate hikyuu ex-rights/ex-dividend handling in non-hikyuu engines",
     )
     return parser.parse_args()

@@ -21,7 +21,7 @@ def _to_bt_df(kd):
     return df
 
 
-def prepare(max_stocks, cost=False, curve=False, perf=False):
+def prepare(max_stocks, cost=False, curve=False, perf=False, dividends=False):
     t0 = time.perf_counter()
     hk, stocks, kdata_list, _calendar, meta = C.load_universe(max_stocks)
     load_sec = time.perf_counter() - t0
@@ -32,19 +32,22 @@ def prepare(max_stocks, cost=False, curve=False, perf=False):
     max_shares = [C.max_order_shares(st) for st in stocks]
     import pandas as pd
 
-    events = [
-        [
-            (pd.Timestamp(date_text).date(), bonus, gift, suogu)
-            for date_text, bonus, gift, suogu in C.stock_weight_events(hk, st)
+    events = None
+    if dividends:
+        events = [
+            [
+                (pd.Timestamp(date_text).date(), bonus, gift, suogu)
+                for date_text, bonus, gift, suogu in C.stock_weight_events(hk, st)
+            ]
+            for st in stocks
         ]
-        for st in stocks
-    ]
     convert_sec = time.perf_counter() - t1
     return {
         "dfs": dfs,
         "sizes": sizes,
         "max_shares": max_shares,
         "events": events,
+        "dividends": bool(dividends),
         "cost": bool(cost),
         "curve": bool(curve),
         "perf": bool(perf),
@@ -93,7 +96,6 @@ def _make_strategy(bt):
         params = (
             ("fast", C.EMA_FAST),
             ("slow", C.EMA_SLOW),
-            ("record_curve", False),
             ("cost", False),
             ("min_lot", C.LOT_SIZE),
             ("max_shares", None),
@@ -107,7 +109,6 @@ def _make_strategy(bt):
             self.pending = None
             self.fills = 0
             self.round_trips = 0
-            self.equity_curve = []
             self.event_ptr = 0
             self.buy_date = None
 
@@ -191,9 +192,6 @@ def _make_strategy(bt):
             return min(max(_round_tick(raw), lo), hi)
 
         def next(self):
-            # Asset-curve scenario: record the daily account equity inside the timed run
-            if self.p.record_curve:
-                self.equity_curve.append(self.broker.getvalue())
             if self.pending is not None or self.order is not None or len(self) < 2:
                 return
             fast0, slow0 = self.fast[0], self.slow[0]
@@ -292,16 +290,23 @@ def _run_df(
     cerebro.adddata(bt.feeds.PandasData(dataname=df, openinterest=None))
     cerebro.addstrategy(
         strategy_cls,
-        record_curve=curve,
         cost=bool(cost),
         min_lot=min_lot,
         max_shares=max_shares,
         events=events,
     )
+    if curve:
+        # Asset-curve scenario: backtrader's native Value observer records the broker
+        # portfolio value every bar inside cerebro.run().
+        cerebro.addobserver(bt.observers.Value)
     if perf:
-        # Performance scenario: the trade statistics analyzer accumulates during run
-        # (event-driven, inside the timed region) and the result is materialized after
+        # Performance scenario: backtrader's native analyzers accumulate the returns,
+        # trade, drawdown, Sharpe and return statistics inside cerebro.run().
+        cerebro.addanalyzer(bt.analyzers.PyFolio, _name="pf")
         cerebro.addanalyzer(bt.analyzers.TradeAnalyzer, _name="ta")
+        cerebro.addanalyzer(bt.analyzers.DrawDown, _name="dd")
+        cerebro.addanalyzer(bt.analyzers.SharpeRatio, _name="sharpe")
+        cerebro.addanalyzer(bt.analyzers.Returns, _name="returns")
     cerebro.broker.setcash(C.INIT_CASH)
     if cost:
         cerebro.broker.setcommission(commission=C.COMMISSION_RATE)
@@ -315,9 +320,18 @@ def _run_df(
     else:
         cerebro.broker.setcommission(commission=0.0)
     strategy = cerebro.run()[0]
+    if curve:
+        # Materialize the observer line into the per-account curve inside the timed region
+        obs = strategy.observers.getbyname("value")
+        strategy.bench_curve = [
+            float(v) for v in obs.lines.value.get(size=len(obs.lines.value))
+        ]
     if perf:
-        # Materialize the final trade statistics inside the timed region
-        strategy.bench_perf = dict(strategy.analyzers.ta.get_analysis())
+        # Materialize the analyzer results inside the timed region
+        strategy.bench_perf = {
+            name: strategy.analyzers.getbyname(name).get_analysis()
+            for name in ("pf", "ta", "dd", "sharpe", "returns")
+        }
     return cerebro, strategy
 
 
@@ -386,6 +400,7 @@ def main():
         cost=args.cost,
         curve=args.curve,
         perf=args.perf,
+        dividends=args.dividends,
     )
     payload = C.common_result_fields(
         meta,
@@ -400,6 +415,7 @@ def main():
     import backtrader as bt
 
     payload["backtrader_version"] = bt.__version__
+    payload["engine_dividends"] = bool(args.dividends)
 
     if args.mode == "speed":
         warmup(prepared)

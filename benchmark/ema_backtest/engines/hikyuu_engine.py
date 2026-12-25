@@ -49,7 +49,9 @@ def _build_sys(hk, kd, cost=False):
     return sys_
 
 
-def prepare(max_stocks, cost=False, curve=False, perf=False):
+def prepare(max_stocks, cost=False, curve=False, perf=False, dividends=False):
+    # hikyuu's TradeManager always applies ex-rights/ex-dividend events; the flag only
+    # controls the comparison engines.
     t0 = time.perf_counter()
     hk, stocks, kdata_list, calendar, meta = C.load_universe(max_stocks)
     load_sec = time.perf_counter() - t0
@@ -127,6 +129,7 @@ def main():
         cost=args.cost,
         curve=args.curve,
         perf=args.perf,
+        dividends=args.dividends,
     )
     payload = C.common_result_fields(
         meta,
@@ -141,6 +144,7 @@ def main():
     import hikyuu
 
     payload["hikyuu_version"] = hikyuu.__version__
+    payload["engine_dividends"] = True
 
     if args.mode == "speed":
         warmup(prepared)

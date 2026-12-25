@@ -56,7 +56,7 @@ def _load_events_by_code(hk, stocks):
     return result
 
 
-def prepare(max_stocks, cost=False, curve=False, perf=False):
+def prepare(max_stocks, cost=False, curve=False, perf=False, dividends=False):
     t0 = time.perf_counter()
     hk, stocks, kdata_list, _calendar, meta = C.load_universe(max_stocks)
     load_sec = time.perf_counter() - t0
@@ -79,7 +79,7 @@ def prepare(max_stocks, cost=False, curve=False, perf=False):
         max_arr[:, j] = cap
     size_panel = pd.DataFrame(size_arr, index=close.index, columns=close.columns)
     max_size_panel = pd.DataFrame(max_arr, index=close.index, columns=close.columns)
-    events_by_code = _load_events_by_code(hk, stocks)
+    events_by_code = _load_events_by_code(hk, stocks) if dividends else []
     convert_sec = time.perf_counter() - t1
     return {
         "frames": frames,
@@ -90,6 +90,7 @@ def prepare(max_stocks, cost=False, curve=False, perf=False):
         "codes": meta["codes"],
         "dates_by_code": dates_by_code,
         "events_by_code": events_by_code,
+        "dividends": bool(dividends),
         "cost": bool(cost),
         "curve": bool(curve),
         "perf": bool(perf),
@@ -103,7 +104,7 @@ def _round_tick(value):
 
 
 def _execution_price(open_, high, low, entries, exits, cost):
-    base = _round_tick(open_)
+    base = _round_tick(open_).clip(lower=low, upper=high)
     if not cost:
         return base
     buy = _round_tick(open_ * (1.0 + C.SLIPPAGE_RATE))
@@ -235,9 +236,12 @@ def _portfolio_once(vbt, prepared):
     # A-share tick rounding (0.01) and slippage clamped to [low, high], applied explicitly so
     # vectorbt/native slippage does not bypass the unified tick rule.
     price = _execution_price(open_, high, low, entries, exits, cost)
-    close_arg, price_arg, fees_arg = _dividend_arrays(
-        prepared, close, price, entries, exits, cost
-    )
+    if prepared.get("dividends", False):
+        close_arg, price_arg, fees_arg = _dividend_arrays(
+            prepared, close, price, entries, exits, cost
+        )
+    else:
+        close_arg, price_arg, fees_arg = close, price, fees
 
     pf = vbt.Portfolio.from_signals(
         close_arg,
@@ -309,6 +313,7 @@ def main():
         cost=args.cost,
         curve=args.curve,
         perf=args.perf,
+        dividends=args.dividends,
     )
     payload = C.common_result_fields(
         meta,
@@ -323,6 +328,7 @@ def main():
     import vectorbt as vbt
 
     payload["vectorbt_version"] = vbt.__version__
+    payload["engine_dividends"] = bool(args.dividends)
 
     if args.mode == "speed":
         warmup(prepared)

@@ -16,11 +16,11 @@ import vectorbt_engine as ve  # noqa: E402
 FIELDS = ve.FIELDS
 
 
-def prepare(max_stocks, cost=False, curve=False, perf=False):
+def prepare(max_stocks, cost=False, curve=False, perf=False, dividends=False):
     import pandas as pd
 
     prepared_panel, meta, load_sec, convert_sec = ve.prepare(
-        max_stocks, cost=cost, curve=curve, perf=perf
+        max_stocks, cost=cost, curve=curve, perf=perf, dividends=dividends
     )
     frames = prepared_panel["frames"]
     per_stock = [
@@ -35,6 +35,7 @@ def prepare(max_stocks, cost=False, curve=False, perf=False):
         "max_shares": prepared_panel["max_shares"],
         "dates_list": dates_list,
         "events_by_code": prepared_panel.get("events_by_code"),
+        "dividends": bool(dividends),
         "cost": bool(cost),
         "curve": bool(curve),
         "perf": bool(perf),
@@ -50,6 +51,7 @@ def _portfolio_once(
     max_shares=None,
     dates=None,
     events=None,
+    dividends=False,
 ):
     import numpy as np
     import pandas as pd
@@ -75,7 +77,7 @@ def _portfolio_once(
     close_arg = close
     price_arg = price
     fees_arg = fees
-    if dates is not None and events:
+    if dividends and dates is not None and events:
         close_arr = close.to_numpy(dtype=float).copy()
         price_arr = price.to_numpy(dtype=float).copy()
         fees_arr = np.full(close_arr.shape, fees) if cost else None
@@ -126,6 +128,7 @@ def run_once(prepared):
     perf = prepared.get("perf", False)
     dates_list = prepared.get("dates_list") or [None] * len(prepared["per_stock"])
     events_list = prepared.get("events_by_code") or [None] * len(prepared["per_stock"])
+    dividends = prepared.get("dividends", False)
     out = []
     perf_list = []
     caps = prepared.get("max_shares") or [None] * len(prepared["per_stock"])
@@ -141,6 +144,7 @@ def run_once(prepared):
             max_shares=cap,
             dates=dates,
             events=events,
+            dividends=dividends,
         )
         if perf:
             # Performance scenario: the full metrics table per stock inside the timed
@@ -188,6 +192,7 @@ def warmup(prepared):
         max_shares=caps[0],
         dates=dates_list[0],
         events=events_list[0],
+        dividends=prepared.get("dividends", False),
     )
 
 
@@ -198,6 +203,7 @@ def main():
         cost=args.cost,
         curve=args.curve,
         perf=args.perf,
+        dividends=args.dividends,
     )
     payload = C.common_result_fields(
         meta,
@@ -212,6 +218,7 @@ def main():
     import vectorbt as vbt
 
     payload["vectorbt_version"] = vbt.__version__
+    payload["engine_dividends"] = bool(args.dividends)
 
     if args.mode == "speed":
         warmup(prepared)
