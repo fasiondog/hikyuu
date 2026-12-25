@@ -1185,8 +1185,10 @@ def _render_report_header(results, part=None, sizes=None):
         "All engines use a linear proportional convention: "
         + "; ".join(commission_clauses)
         + "; no minimum commission, no separate stamp duty/transfer fee.",
-        "- All engines use EMA (recursive exponential moving average, which cannot use prefix sums/rolling windows like MA) "
-        "with the same mathematical convention: seeded with the first close, recursively computed with `alpha = 2 / (n + 1)` "
+        "- Indicator choice and EMA convention: EMA is used instead of MA because MA can be computed with "
+        "sliding-window/prefix-sum shortcuts, which would distort the compute-performance comparison; EMA is "
+        "recursive and cannot use such shortcuts. All engines share the same mathematical convention: seeded with "
+        "the first close, recursively computed with `alpha = 2 / (n + 1)` "
         f"({ema_details_text}), "
         "and crossovers are strictly above/below (previous bar `fast < slow` and current `fast > slow` buys, otherwise sells).",
         f"- A-share rounding and trading units: order quantity is rounded to A-share 1 lot = {C.LOT_SIZE} shares; "
