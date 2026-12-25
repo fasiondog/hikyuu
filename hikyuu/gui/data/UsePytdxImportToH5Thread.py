@@ -22,7 +22,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-import logging
 import sqlite3
 import datetime
 import mysql.connector
@@ -40,7 +39,8 @@ from hikyuu.gui.data.ImportZhBond10Task import ImportZhBond10Task
 from pytdx.hq import TdxHq_API
 from hikyuu.data.common_pytdx import search_best_tdx, apply_pytdx_setup_cmd3
 
-from hikyuu.data.common import *
+from hikyuu.data.common import g_market_list
+from hikyuu.util import hku_catch, hku_check
 from hikyuu.data.common_sqlite3 import import_new_holidays as sqlite_import_new_holidays
 from hikyuu.data.common_sqlite3 import create_database as sqlite_create_database
 from hikyuu.data.pytdx_to_h5 import import_index_name as sqlite_import_index_name
@@ -72,9 +72,9 @@ class UsePytdxImportToH5Thread(HkuThread):
         self.tasks = []
 
         self.quotations = []
-        if self.config['quotation']['stock']:
+        if self.config.getboolean('quotation', 'stock', fallback=False):
             self.quotations.append('stock')
-        if self.config['quotation']['fund']:
+        if self.config.getboolean('quotation', 'fund', fallback=False):
             self.quotations.append('fund')
 
         self.queue = Queue()
@@ -246,14 +246,6 @@ class UsePytdxImportToH5Thread(HkuThread):
 
     @hku_catch(trace=True, re_raise=True)
     def _run(self):
-        hdf5_import_progress = {}
-        trans_progress = {}
-        time_progress = {}
-        for market in g_market_list:
-            hdf5_import_progress[market] = {'DAY': 0, '1MIN': 0, '5MIN': 0}
-            trans_progress[market] = 0
-            time_progress[market] = 0
-
         # 正在导入代码表
         self.logger.info('导入股票代码表')
         self.send_message(['INFO', tr('导入股票代码表')])
@@ -317,87 +309,90 @@ class UsePytdxImportToH5Thread(HkuThread):
         pytdx_api.disconnect()
         connect.close()
 
+        self._start_tasks(create_database is clickhouse_create_database)
+
+    def _start_tasks(self, clickhouse):
         self.process_list.clear()
-        for task in self.tasks:
-            p = Process(target=task)
-            self.process_list.append(p)
-            p.start()
+        # Only ClickHouse minute workers may need independent DAY/TIME evidence.
+        minutes = [t for t in self.tasks if clickhouse and isinstance(t, ImportPytdxToH5)
+                   and t.ktype in ('1MIN', '5MIN')]
+        for tasks in ([t for t in self.tasks if t not in minutes], minutes):
+            if self._stop_event.is_set():
+                raise RuntimeError('导入已中断')
+            if tasks:
+                self._run_batch(tasks)
 
-        finished_count = len(self.tasks)
-        market_count = len(g_market_list)
-        while finished_count > 0 and not self._stop_event.is_set():
+    def _run_batch(self, tasks):
+        processes = []
+        pending, progress, failures = {}, {}, []
+        for task in tasks:
+            if isinstance(task, (ImportPytdxToH5, ImportPytdxTimeToH5, ImportPytdxTransToH5)):
+                key = task.task_name, task.market, task.ktype
+                if key in pending:
+                    raise RuntimeError(f'行情任务重复 {key}')
+                pending[key] = task
+                progress.setdefault(task.ktype, {})[task.market] = 0
+        for task in tasks:
+            process = Process(target=task)
+            process.start()
+            processes.append(process)
+            self.process_list.append(process)
+
+        remaining = len(tasks)
+        while remaining and not self._stop_event.is_set():
             try:
-                message = self.queue.get(timeout=10)
-                taskname, market, ktype, progress, total = message
-                if progress is None:
-                    finished_count -= 1
-                    if taskname in ('IMPORT_KDATA', 'IMPORT_TRANS',
-                                    'IMPORT_TIME'):
-                        self.send_message(
-                            [taskname, 'FINISHED', market, ktype, total])
-                    elif taskname == 'IMPORT_BLOCKINFO':
-                        self.send_message([taskname, ktype, total])
-                    elif taskname == 'IMPORT_ZH_BOND10':
-                        self.send_message([taskname, ktype])
-                    elif taskname == 'IMPORT_WEIGHT':
-                        pass
-                    else:
-                        self.send_message([taskname, 'FINISHED'])
-                    continue
-
-                if taskname == 'IMPORT_WEIGHT':
-                    if market == 'INFO':
-                        self.send_message(['INFO', ktype])
-                    self.send_message([taskname, market, total])
-                elif taskname == 'IMPORT_FINANCE':
-                    self.send_message([taskname, progress])
-                elif taskname == 'IMPORT_KDATA':
-                    hdf5_import_progress[market][ktype] = progress
-                    current_progress = 0
-                    for market in g_market_list:
-                        current_progress += hdf5_import_progress[market][ktype]
-                    current_progress = current_progress // market_count
-                    self.send_message([taskname, ktype, current_progress])
-                elif taskname == 'IMPORT_TRANS':
-                    trans_progress[market] = progress
-                    current_progress = 0
-                    for market in g_market_list:
-                        current_progress += trans_progress[market]
-                    current_progress = current_progress // market_count
-                    self.send_message([taskname, ktype, current_progress])
-                elif taskname == 'IMPORT_TIME':
-                    time_progress[market] = progress
-                    current_progress = 0
-                    for market in g_market_list:
-                        current_progress += time_progress[market]
-                    current_progress = current_progress // market_count
-                    self.send_message([taskname, ktype, current_progress])
-                elif taskname == 'IMPORT_BLOCKINFO':
-                    self.send_message([taskname, market, ktype])
-                else:
-                    self.logger.error("Unknow task: {}".format(taskname))
+                taskname, market, ktype, percent, count = self.queue.get(timeout=0.5)
             except queue.Empty:
-                if finished_count > 0:
-                    ok = False
-                    for p in self.process_list:
-                        if p.is_alive():
-                            ok = True
-                            break
-                    if not ok:
-                        for task in self.tasks:
-                            self.logger.info(
-                                f"task ({task.__class__.__name__}) status: {task.status}!"
-                            )
-                        for p in self.process_list:
-                            self.logger.info(
-                                f"Process exit code: {p.exitcode}")
-                        finished_count = 0
-                        self.logger.error(
-                            "All process is finished, but some tasks are running!"
-                        )
+                if all(not p.is_alive() for p in processes):
+                    failures.append(f'缺少 {remaining} 条任务回执 {list(pending)}')
+                    break
+                continue
 
-            except Exception as e:
-                self.logger.error(str(e))
+            if taskname in ('IMPORT_KDATA', 'IMPORT_TRANS', 'IMPORT_TIME'):
+                key = taskname, market, ktype
+                if key not in pending:
+                    failures.append(f'行情回执重复或与请求不符 {key}')
+                    continue
+                values = progress[ktype]
+                if percent is None or percent == 'FAILED':
+                    remaining -= 1
+                    task = pending.pop(key)
+                    if percent == 'FAILED':
+                        task.status = 'failed'
+                        failures.append(str(count))
+                        self.send_message(['INFO', str(count)])
+                        continue
+                    task.status = 'finished'
+                    values[market] = 100
+                    self.send_message([taskname, 'FINISHED', market, ktype, count])
+                else:
+                    values[market] = max(values[market], min(99, percent))
+                self.send_message([taskname, ktype, sum(values.values()) // len(values)])
+            elif percent is None:
+                remaining -= 1
+                if taskname == 'IMPORT_BLOCKINFO':
+                    self.send_message([taskname, ktype, count])
+                elif taskname == 'IMPORT_ZH_BOND10':
+                    self.send_message([taskname, ktype])
+                elif taskname != 'IMPORT_WEIGHT':
+                    self.send_message([taskname, 'FINISHED'])
+            elif taskname == 'IMPORT_WEIGHT':
+                if market == 'INFO':
+                    self.send_message(['INFO', ktype])
+                self.send_message([taskname, market, count])
+            elif taskname == 'IMPORT_FINANCE':
+                self.send_message([taskname, percent])
+            elif taskname == 'IMPORT_BLOCKINFO':
+                self.send_message([taskname, market, ktype])
+
+        if self._stop_event.is_set():
+            raise RuntimeError('导入已中断')
+        for process in processes:
+            process.join()
+            if process.exitcode:
+                failures.append(f'导入进程异常退出 {process.exitcode}')
+        if pending or failures:
+            raise RuntimeError('；'.join(failures) or f'行情回执缺失 {list(pending)}')
 
 
 class_logger(UsePytdxImportToH5Thread)

@@ -24,13 +24,14 @@
 
 import logging
 import sqlite3
+from hikyuu.gui.data._pytdx_status import run_worker
 import mysql.connector
 from pytdx.hq import TdxHq_API
 from hikyuu.data.common_pytdx import apply_pytdx_setup_cmd3
 from hikyuu.data.pytdx_to_h5 import import_data as h5_import_data
 from hikyuu.data.pytdx_to_mysql import import_data as mysql_import_data
 from hikyuu.data.pytdx_to_clickhouse import import_data as clickhouse_import_data
-from hikyuu.util import *
+from hikyuu.util import capture_multiprocess_all_logger, hku_check, hku_info
 
 
 class ProgressBar:
@@ -38,8 +39,7 @@ class ProgressBar:
         self.src = src
 
     def __call__(self, cur, total):
-        progress = (cur + 1) * 100 // total
-        # hku_info(f"{self.src.market} {self.src.ktype} 数据: {progress}%")
+        progress = max(0, min(99, (cur + 1) * 100 // total)) if total else 0
         self.src.queue.put([self.src.task_name, self.src.market, self.src.ktype, progress, 0])
 
 
@@ -61,9 +61,10 @@ class ImportPytdxToH5:
         self.setup_cmd3_version = setup_cmd3_version
         self.status = "no run"
 
-    @hku_catch(trace=True)
     def __call__(self):
-        self.status = "running"
+        run_worker(self)
+
+    def _import(self):
         capture_multiprocess_all_logger(self.log_queue)
         if self.config.getboolean('hdf5', 'enable', fallback=True):
             sqlite_file = "{}/stock.db".format(self.config['hdf5']['dir'])
@@ -93,7 +94,7 @@ class ImportPytdxToH5:
             import_data = clickhouse_import_data
             self.logger.debug('use clickhouse import kdata')
 
-        count = 0
+        api = None
         try:
             progress = ProgressBar(self)
             api = TdxHq_API()
@@ -105,12 +106,10 @@ class ImportPytdxToH5:
             )
             self.logger.info("导入 {} {} 记录数: {}".format(self.market, self.ktype, count))
             api.disconnect()
-        except Exception as e:
-            self.logger.error("ImportPytdxToH5Task failed! {}".format(e))
-            # self.queue.put([self.task_name, self.market, self.ktype, str(e), count])
+            return count
         finally:
-            api.close()
-            connect.close()
-
-        self.queue.put([self.task_name, self.market, self.ktype, None, count])
-        self.status = "finished"
+            try:
+                if api is not None:
+                    api.close()
+            finally:
+                connect.close()
