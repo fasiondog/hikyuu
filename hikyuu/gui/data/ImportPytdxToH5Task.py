@@ -89,7 +89,9 @@ class ImportPytdxToH5:
                 'send_receive_timeout': 60,
             }
             import clickhouse_connect
-            connect = clickhouse_connect.get_client(**db_config)
+            from hikyuu.data._pytdx_pending import PendingBars
+            connect = PendingBars(clickhouse_connect.get_client(**db_config), db_config, self.market,
+                                  self.ktype, self.startDatetime, self.quotations)
             import_data = clickhouse_import_data
             self.logger.debug('use clickhouse import kdata')
 
