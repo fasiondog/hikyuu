@@ -109,6 +109,9 @@ Built-in Selectors
     :param ScoresFilter filter: the cross-sectional scores filter; None (the default) means a fresh built-in ``SCFilter_IgnoreNan()`` (never shared between selectors)
     :return: the SE selector instance
 
+    .. note::
+        An explicit non-None ``filter`` (or a call to ``set_scores_filter``) **replaces** the default ``SCFilter_IgnoreNan()`` entirely instead of chaining after it. For example, with only ``filter=SCFilter_Group(n, i)``, NaN scores from indicator warmup or missing data also take part in grouping and get traded. Chain ``SCFilter_IgnoreNan()`` explicitly with ``|`` to keep NaN scores out, e.g. ``filter=SCFilter_IgnoreNan() | SCFilter_Group(n, i)``.
+
     .. code-block:: python
     
         # From an Indicator list

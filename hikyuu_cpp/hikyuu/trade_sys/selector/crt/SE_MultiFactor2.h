@@ -25,6 +25,9 @@ SelectorPtr HKU_API SE_MultiFactor2();
  * @brief Stock selection algorithm based on MultiFactor
  * @param mf the MultiFactor instance
  * @param filter the score filter
+ * @note An explicit filter replaces the default SCFilter_IgnoreNan() entirely instead of chaining
+ *       after it; chain SCFilter_IgnoreNan() with | (e.g. SCFilter_IgnoreNan() |
+ *       SCFilter_Group(n, i)) if NaN scores must also be excluded.
  * @return SelectorPtr
  * @ingroup Selector
  */
@@ -49,6 +52,8 @@ SelectorPtr HKU_API SE_MultiFactor2(const MFPtr& mf,
  * @param mode "MF_ICIRWeight" | "MF_ICWeight" | "MF_EqualWeight", the name of the factor
  *             synthesis algorithm
  * @param filter the score filter
+ * @note An explicit filter replaces the default SCFilter_IgnoreNan() entirely instead of chaining
+ *       after it; chain SCFilter_IgnoreNan() with | if NaN scores must also be excluded.
  * @return SelectorPtr
  * @ingroup Selector
  */
@@ -72,6 +77,8 @@ SelectorPtr HKU_API SE_MultiFactor2(const FactorSet& factorset, int ic_n = 5,
  * @param mode "MF_ICIRWeight" | "MF_ICWeight" | "MF_EqualWeight", the name of the factor
  *             synthesis algorithm
  * @param filter the score filter
+ * @note An explicit filter replaces the default SCFilter_IgnoreNan() entirely instead of chaining
+ *       after it; chain SCFilter_IgnoreNan() with | if NaN scores must also be excluded.
  * @return SelectorPtr
  * @ingroup Selector
  */

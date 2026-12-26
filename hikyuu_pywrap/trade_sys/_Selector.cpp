@@ -513,6 +513,7 @@ void export_Selector(py::module& m) {
 
     // The filter default must be None: a py::arg default of SCFilter_IgnoreNan() is evaluated
     // once at module load and then shared by every call that keeps the default.
+    // Any non-None filter replaces SCFilter_IgnoreNan instead of chaining after it.
     m.def(
       "SE_MultiFactor2",
       [](const MFPtr& mf, const py::object& filter) {
@@ -526,8 +527,14 @@ void export_Selector(py::module& m) {
     Create a multi-factor scoring based selector
 
     :param MultiFactorBase mf: the multi-factor composition algorithm
-    :param ScoresFilterBase filter: the scores filter; when None (the default), the built-in
-        SCFilter_IgnoreNan is used)");
+    :param ScoresFilterBase filter: the scores filter; when None (the default), a fresh
+        SCFilter_IgnoreNan() is used
+
+    .. note::
+        A non-None filter replaces the default SCFilter_IgnoreNan() entirely instead of chaining
+        after it. To keep NaN scores excluded while filtering or grouping, chain it explicitly,
+        e.g. ``filter=SCFilter_IgnoreNan() | SCFilter_Group(n, i)``. The same applies to
+        ``set_scores_filter``.)");
     // Add the overloads supporting the FactorSet and the Indicator sequence
     m.def(
       "SE_MultiFactor2",
@@ -562,7 +569,7 @@ void export_Selector(py::module& m) {
 
     - Specify the MF directly:
       :param MultiFactorBase mf: the directly specified multi-factor composition algorithm
-      :param ScoresFilterBase filter: the scores filter
+      :param ScoresFilterBase filter: the scores filter; None (the default) uses a fresh SCFilter_IgnoreNan()
 
     - Use a FactorSet:
       :param FactorSet input: the factor set
@@ -571,7 +578,7 @@ void export_Selector(py::module& m) {
       :param Stock ref_stk: the reference security, used for the date alignment; when unspecified, the merged calendar of the constituents' markets is used
       :param bool spearman: use spearman to calculate the correlation coefficient by default, otherwise pearson
       :param str mode: "MF_ICIRWeight" | "MF_ICWeight" | "MF_EqualWeight" the factor composition algorithm name
-      :param ScoresFilterBase filter: the scores filter
+      :param ScoresFilterBase filter: the scores filter; None (the default) uses a fresh SCFilter_IgnoreNan()
 
     - Use an Indicator sequence:
       :param sequence(Indicator) input: the original factor list
@@ -580,7 +587,13 @@ void export_Selector(py::module& m) {
       :param Stock ref_stk: the reference security, used for the date alignment; when unspecified, the merged calendar of the constituents' markets is used
       :param bool spearman: use spearman to calculate the correlation coefficient by default, otherwise pearson
       :param str mode: "MF_ICIRWeight" | "MF_ICWeight" | "MF_EqualWeight" the factor composition algorithm name
-      :param ScoresFilterBase filter: the scores filter
+      :param ScoresFilterBase filter: the scores filter; None (the default) uses a fresh SCFilter_IgnoreNan()
+
+    .. note::
+        A non-None filter replaces the default SCFilter_IgnoreNan() entirely instead of chaining
+        after it. To keep NaN scores excluded while filtering or grouping, chain it explicitly,
+        e.g. ``filter=SCFilter_IgnoreNan() | SCFilter_Group(n, i)``. The same applies to
+        ``set_scores_filter``.
 
     .. code-block:: python
     

@@ -11,6 +11,8 @@ se.set_scores_filter(SCFilter_IgnoreNan()|SCFilter_Group(10, 0)|SCFilter_Price(
 
 SCFilter generates a new Filter with the | operator, and the filtering of the score records is performed in order.
 
+> Note: the default score filter of `SE_MultiFactor2` is `SCFilter_IgnoreNan()`, but passing a non-None `filter` at construction or calling `set_scores_filter` **replaces** it rather than chaining after it. Where NaN scores (e.g. from indicator warmup or suspension gaps) must be excluded when grouping or applying other filters, chain `SCFilter_IgnoreNan() | SCFilter_Group(...)` explicitly.
+
 The | operator returns an independent combined Filter: both operands are copied, never modified and never shared as part of the combination. So the same named filter can be safely reused in multiple combinations, and changing an original filter afterwards does not affect combinations already built, e.g.:
 
 ```python

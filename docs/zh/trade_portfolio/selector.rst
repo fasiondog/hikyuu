@@ -103,6 +103,9 @@
     :param ScoresFilter filter: 评分过滤器；默认 None 表示使用内置的 ``SCFilter_IgnoreNan()``（每次调用新建，实例不共享）
     :return: SE选择器实例
 
+    .. note::
+        显式传入非 None 的 ``filter``（或调用 ``set_scores_filter``）会**整体替换**默认的 ``SCFilter_IgnoreNan()``，而不是接在它后面。例如只传 ``filter=SCFilter_Group(n, i)`` 时，指标预热期或缺失值产生的 NaN 评分也会参与分组并交易；需要继续剔除 NaN 时，请用 ``|`` 自行串联，如 ``filter=SCFilter_IgnoreNan() | SCFilter_Group(n, i)``。
+
     .. code-block:: python
     
         # 使用Indicator列表

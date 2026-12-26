@@ -10,6 +10,8 @@ se.set_scores_filter(SCFilter_IgnoreNan()|SCFilter_Group(10, 0)|SCFilter_Price(
 
 SCFilter 通过 | 操作符生成新的 Filter，且对评分记录的过滤是按顺序进行的。
 
+> 注意：`SE_MultiFactor2` 默认的评分过滤器是 `SCFilter_IgnoreNan()`，但构造时传入非 None 的 `filter` 或调用 `set_scores_filter` 会**替换**它（而非串联）。分组等场景如需剔除 NaN 评分（如指标预热期、停牌缺失值），需显式组合 `SCFilter_IgnoreNan() | SCFilter_Group(...)`。
+
 `|` 返回一个独立的组合 Filter：左右操作数均会被拷贝，既不会被修改也不会被复用为组合结果的一部分。因此同一个具名过滤器可安全地用于多个组合，组合生成后再修改原过滤器也不会影响已生成的组合，如：
 
 ```python
