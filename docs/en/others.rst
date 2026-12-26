@@ -170,9 +170,9 @@ Miscellaneous Functions
 
 .. py:function:: parallel_run_sys(sys_list, query[, reset=False, reset_all=False]) -> List[FundsList]
 
-    Run multiple systems in parallel, and return a list of FundsList, the assets of each account (within the query time range)
+    Run multiple trading systems or portfolios (e.g. ``PF_Simple``) in parallel, and return a list of FundsList, the assets of each account (within the query time range)
 
-    :param sys_list: the system list
+    :param sys_list: the system or portfolio list
     :param query: the query condition
     :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
     :param bool reset_all: forcibly reset all the parts
@@ -197,15 +197,6 @@ Miscellaneous Functions
     :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
     :param bool reset_all: forcibly reset all the parts
     :param bool wide: whether to return the wide format instead of the long format
-
-.. py:function:: parallel_run_pf(pf_list, query[, force=False]) -> List[FundsList]
-
-    Execute multiple portfolio strategies in parallel, and return a list of FundsList, the assets of each account (within the query time range)
-
-    :param list pf_list: the portfolio list
-    :param Query query: the query condition
-    :param bool force: force recalculating
-
 
 .. py:function:: multi_regression(stk, query, *inds) -> list
 

@@ -148,7 +148,7 @@ public:
      *  @param resetAll whether to force a full reset before running
      *  @note when ktype is not the daily line, consistent with master, adjust_mode is required to
      * be query/day (the calendar axis is a daily line sequence). */
-    void run(const KQuery& query, bool reset = true, bool resetAll = false);
+    virtual void run(const KQuery& query, bool reset = true, bool resetAll = false) override;
 
     virtual MomentResult runMoment(const Datetime& datetime) override;
     virtual MomentResult runMomentOnOpen(const Datetime& datetime) override;

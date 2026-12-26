@@ -206,7 +206,7 @@ public:
      *              execution
      * @param resetAll force resetting all the parts
      */
-    void run(const KQuery& query, bool reset = true, bool resetAll = false);
+    virtual void run(const KQuery& query, bool reset = true, bool resetAll = false);
 
     /**
      * @brief Run the system strategy

@@ -152,6 +152,32 @@ class MiscTest(unittest.TestCase):
         for funds in result:
             self.assertGreater(len(funds), 0)
 
+    def test_parallel_run_sys_portfolio(self):
+        # PF_Simple portfolios (MultiSystem) run through parallel_run_sys just like pf.run
+        q = Query(Datetime(20110104), Datetime(20111206), Query.DAY)
+        stks = [sm['sh600000'], sm['sz000002'], sm['sh600004']]
+
+        def build_pf():
+            tm = crtTM(Datetime(20110104), 1000000)
+            proto = SYS_Simple(tm=crtTM(), mm=MM_Nothing(), sg=SG_AllwaysBuy())
+            proto.set_param("buy_delay", False)
+            proto.set_param("sell_delay", False)
+            se = SE_Fixed(stks, proto)
+            return PF_Simple(tm=tm, af=AF_EqualWeight(), se=se, adjust_cycle=1)
+
+        pf_par, pf_seq = build_pf(), build_pf()
+        fl_par = parallel_run_sys([pf_par], q, reset=True)
+        pf_seq.run(q)
+        fl_par2 = parallel_run_sys([pf_par], q, reset=True)
+        self.assertEqual(len(fl_par), 1)
+        self.assertEqual(len(fl_par[0]), len(fl_par2[0]))
+        for a, b in zip(fl_par[0], fl_par2[0]):
+            self.assertAlmostEqual(a.total_assets, b.total_assets, places=6)
+        tm_par, tm_seq = pf_par.tm, pf_seq.tm
+        self.assertEqual(len(tm_par.get_trade_list()), len(tm_seq.get_trade_list()))
+        self.assertGreater(len(tm_par.get_trade_list()), 1)
+        self.assertEqual(parallel_run_sys([], q, reset=True), [])
+
     def test_parallel_run_sys_np_result(self):
         import numpy as np
 

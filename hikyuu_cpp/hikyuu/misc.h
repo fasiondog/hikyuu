@@ -16,8 +16,8 @@
 namespace hku {
 
 /**
- * @brief Run the systems in parallel
- * @param system_list system list
+ * @brief Run the systems or portfolios (MultiSystem/PF) in parallel
+ * @param system_list system or portfolio list
  * @param query query condition for running the systems
  * @param reset whether to reset according to the shared attribute of the system parts before
  *              execution

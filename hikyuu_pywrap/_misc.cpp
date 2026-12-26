@@ -149,9 +149,9 @@ void export_misc(py::module& m) {
       py::arg("sys_list"), py::arg("query"), py::arg("reset") = false, py::arg("reset_all") = false,
       R"(parallel_run_sys(sys_list, query[, reset=False, reset_all=False])
 
-  Run multiple systems in parallel, and return a list of FundsList, the assets of each account (within the query time range)
+  Run multiple systems or portfolios (e.g. PF_Simple) in parallel, and return a list of FundsList, the assets of each account (within the query time range)
 
-  :param sys_list: the system list
+  :param sys_list: the system or portfolio list
   :param query: the query condition
   :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
   :param bool reset_all: forcibly reset all the parts
@@ -261,7 +261,7 @@ void export_misc(py::module& m) {
   fields ``datetime`` (datetime64[ms]) and ``total_assets`` (float64, shape ``(len(sys_list),)``,
   columns ordered by sys_list); missing dates are NaN.
 
-  :param sys_list: the system list
+  :param sys_list: the system or portfolio list
   :param query: the query condition
   :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
   :param bool reset_all: forcibly reset all the parts
@@ -422,7 +422,7 @@ void export_misc(py::module& m) {
   dates), one column per system (labelled by ``market_code`` when available, otherwise
   ``sys_name`` or the system index), and ``total_assets`` values; missing dates are NaN.
 
-  :param sys_list: the system list
+  :param sys_list: the system or portfolio list
   :param query: the query condition
   :param bool reset: whether to reset according to the sharing attributes of the system parts before executing
   :param bool reset_all: forcibly reset all the parts
