@@ -206,6 +206,9 @@ def guess_day_n_step(last_datetime):
         if step > 800:
             n = 1
             step = 800
+    elif n > 81:
+        # start 在协议中为 uint16，n * 800 不能超过 65535
+        n = 81
     return (n, step)
 
 
@@ -221,8 +224,9 @@ def guess_1min_n_step(last_datetime):
     step = 800
     if n < 1:
         step = (today - datetime.date(last_y, last_m, last_d)).days * 240 + 1
-    elif n > 99:
-        n = 99
+    elif n > 81:
+        # start 在协议中为 uint16，n * 800 不能超过 65535
+        n = 81
 
     return (n, step)
 
@@ -239,8 +243,9 @@ def guess_5min_n_step(last_datetime):
     step = 800
     if n < 1:
         step = (today - datetime.date(last_y, last_m, last_d)).days * 48 + 1
-    elif n > 99:
-        n = 99
+    elif n > 81:
+        # start 在协议中为 uint16，n * 800 不能超过 65535
+        n = 81
 
     return (n, step)
 
@@ -294,6 +299,9 @@ def import_one_stock_data(
         bar_list = get_bars(pytdx_kline_type, pytdx_market, code, n * 800, step)
         n -= 1
         if bar_list is None:
+            if not getattr(api, "connected", True):
+                hku_error(f"fetch data from tdx error! {market}{code} {ktype} 所有服务器均连接失败")
+                return (0, False, Datetime(last_datetime))
             # print(code, "invalid!!")
             continue
 
@@ -501,12 +509,24 @@ def import_data(
         this_count, success, lastdate = import_one_stock_data(
             connect, api, market, ktype, stock, startDate
         )
+        # 数据校验失败时切换候选服务器重试该股票
+        retry_count = getattr(api, "host_count", 1) - 1
+        while not success and retry_count > 0 and getattr(api, "connected", True):
+            retry_count -= 1
+            if not api.rotate():
+                break
+            hku_warn(f"{market}{stock[1]} {ktype} 数据校验失败，切换服务器重试")
+            this_count, success, lastdate = import_one_stock_data(
+                connect, api, market, ktype, stock, startDate
+            )
         if not success:
+            # 仅数据校验失败才计入失败股票，连接失效不触发最后记录清理
+            if not getattr(api, "connected", True):
+                break
             failed_count += 1
             failed_list.append((market, stock[1], lastdate))
-        if failed_count >= failed_limit:
-            # hku_error(f"{market} {ktype} 连续失败20个股票，已停止导入, 建议重新导入")
-            break
+            if failed_count >= failed_limit:
+                break
         add_record_count += this_count
         if ktype in ("DAY", "5MIN"):
             if ktype == "DAY":
@@ -555,8 +575,11 @@ def import_data(
                 ch_importer.remove(r[0], r[1], nktype, r[2].start_of_day())
             hku_warn(f"已清理 {market} {failed_count} 个失败股票的最后记录，建议重新导入")
 
-    if failed_count >= failed_limit:
-        hku_error(f"{market} {ktype} 连续失败20个股票，已停止导入, 建议重新导入")
+    if failed_count >= failed_limit or not getattr(api, "connected", True):
+        if failed_count >= failed_limit:
+            hku_error(f"{market} {ktype} 连续失败20个股票，已停止导入, 建议重新导入")
+        else:
+            hku_error(f"{market} {ktype} 所有通达信服务器连接失败，已停止导入, 建议重新导入")
         return add_record_count
 
     # 导入完成后检查重复数据（仅警告，不删除）- 在 OPTIMIZE 之前执行
@@ -684,6 +707,9 @@ def import_on_stock_trans(connect, api, market, stock_record, max_days):
 
     for cur_date in date_list:
         buf = pytdx_get_day_trans(api, pytdx_market, code, cur_date)
+        if not getattr(api, "connected", True):
+            hku_error(f"{market}{code} 所有服务器均连接失败，中止分笔导入")
+            break
         if not buf:
             continue
 
@@ -749,6 +775,10 @@ def import_trans(
                 connect.insert(context=ic, settings={"prefer_warmed_unmerged_parts_seconds": 86400})
                 buf.clear()
                 # hku_info(f"写入 {market} {table[0]} 分笔数据: {len(buf)} ...")
+
+        if not getattr(api, "connected", True):
+            hku_error(f"{market} 所有通达信服务器连接失败，已停止导入")
+            break
 
         if progress:
             progress(i, total)
@@ -851,6 +881,9 @@ def import_on_stock_time(connect, api, market, stock_record, max_days):
 
     for cur_date in date_list:
         buf = api.get_history_minute_time_data(pytdx_market, code, cur_date)
+        if not getattr(api, "connected", True):
+            hku_error(f"{market}{code} 所有服务器均连接失败，中止分时导入")
+            break
         if buf is None or len(buf) != 240:
             # print(cur_date, "获取的分时线长度不为 240!", stock_record[1], stock_record[2])
             continue
@@ -908,6 +941,10 @@ def import_time(connect, market, quotations, api, dest_dir, max_days=9000, progr
                 connect.insert(context=ic, settings={"prefer_warmed_unmerged_parts_seconds": 86400})
                 buf.clear()
                 # hku_info(f"写入 {market} {table[0]} 分时数据: {len(buf)} ...")
+
+        if not getattr(api, "connected", True):
+            hku_error(f"{market} 所有通达信服务器连接失败，已停止导入")
+            break
 
         if progress:
             progress(i, total)

@@ -93,6 +93,11 @@ class UsePytdxImportToH5Thread(HkuThread):
     def send_message(self, msg):
         self.message.emit([self.msg_name] + msg)
 
+    def _hosts_for_task(self, host):
+        """以分配的 host 为起点轮转 host 列表，其余 host 作为失败时的备选"""
+        start = self.hosts.index(host)
+        return self.hosts[start:] + self.hosts[:start]
+
     def init_task(self):
         config = self.config
         dest_dir = config['hdf5']['dir']
@@ -139,10 +144,10 @@ class UsePytdxImportToH5Thread(HkuThread):
         use_hosts = []
         for i in range(use_tdx_number):
             for j in range(split):
-                use_hosts.append((self.hosts[i][2], self.hosts[i][3], self.hosts[i][4]))
+                use_hosts.append(self.hosts[i])
         if len(use_hosts) < task_count:
             for i in range(task_count - len(use_hosts)):
-                use_hosts.insert(0, (self.hosts[0][2], self.hosts[0][3], self.hosts[0][4]))
+                use_hosts.insert(0, self.hosts[0])
         # for i in range(len(use_hosts)):
         #     print(i, use_hosts[i])
 
@@ -156,11 +161,10 @@ class UsePytdxImportToH5Thread(HkuThread):
                 self.tasks.append(
                     ImportPytdxToH5(
                         self.log_queue, self.queue, self.config, market,
-                        '5MIN', self.quotations, use_hosts[cur_host][0],
-                        use_hosts[cur_host][1], dest_dir,
+                        '5MIN', self.quotations, self._hosts_for_task(use_hosts[cur_host]),
+                        dest_dir,
                         start_date.year * 100000000 +
-                        start_date.month * 1000000 + start_date.day * 10000,
-                        use_hosts[cur_host][2]))
+                        start_date.month * 1000000 + start_date.day * 10000))
                 cur_host += 1
 
         if self.config.getboolean('ktype', 'day', fallback=False):
@@ -170,11 +174,10 @@ class UsePytdxImportToH5Thread(HkuThread):
                 self.tasks.append(
                     ImportPytdxToH5(
                         self.log_queue, self.queue, self.config, market, 'DAY',
-                        self.quotations, use_hosts[cur_host][0],
-                        use_hosts[cur_host][1], dest_dir,
+                        self.quotations, self._hosts_for_task(use_hosts[cur_host]),
+                        dest_dir,
                         start_date.year * 100000000 +
-                        start_date.month * 1000000 + start_date.day * 10000,
-                        use_hosts[cur_host][2]))
+                        start_date.month * 1000000 + start_date.day * 10000))
                 cur_host += 1
 
         if self.config.getboolean('ktype', 'trans', fallback=False):
@@ -186,9 +189,8 @@ class UsePytdxImportToH5Thread(HkuThread):
                 self.tasks.append(
                     ImportPytdxTransToH5(self.log_queue, self.queue,
                                          self.config, market, self.quotations,
-                                         use_hosts[cur_host][0],
-                                         use_hosts[cur_host][1], dest_dir,
-                                         trans_max_days, use_hosts[cur_host][2]))
+                                         self._hosts_for_task(use_hosts[cur_host]),
+                                         dest_dir, trans_max_days))
                 cur_host += 1
 
         if self.config.getboolean('ktype', 'min', fallback=False):
@@ -198,11 +200,10 @@ class UsePytdxImportToH5Thread(HkuThread):
                 self.tasks.append(
                     ImportPytdxToH5(
                         self.log_queue, self.queue, self.config, market,
-                        '1MIN', self.quotations, use_hosts[cur_host][0],
-                        use_hosts[cur_host][1], dest_dir,
+                        '1MIN', self.quotations, self._hosts_for_task(use_hosts[cur_host]),
+                        dest_dir,
                         start_date.year * 100000000 +
-                        start_date.month * 1000000 + start_date.day * 10000,
-                        use_hosts[cur_host][2]))
+                        start_date.month * 1000000 + start_date.day * 10000))
                 cur_host += 1
 
         if self.config.getboolean('ktype', 'time', fallback=False):
@@ -215,22 +216,21 @@ class UsePytdxImportToH5Thread(HkuThread):
                     ImportPytdxTimeToH5(self.log_queue, self.queue,
                                         self.config, market,
                                         self.quotations,
-                                        use_hosts[cur_host][0],
-                                        use_hosts[cur_host][1], dest_dir,
-                                        time_max_days, use_hosts[cur_host][2]))
+                                        self._hosts_for_task(use_hosts[cur_host]),
+                                        dest_dir, time_max_days))
                 cur_host += 1
 
         if self.config.getboolean('weight', 'enable', fallback=False):
             for market in g_market_list:
                 self.tasks.append(
                     ImportWeightToSqliteTask(self.log_queue, self.queue,
-                                             self.config, dest_dir, market, 'weight', use_hosts[cur_host][0],
-                                             use_hosts[cur_host][1], use_hosts[cur_host][2]))
+                                             self.config, dest_dir, market, 'weight', use_hosts[cur_host][2],
+                                             use_hosts[cur_host][3], use_hosts[cur_host][4]))
                 cur_host += 1
                 self.tasks.append(
                     ImportWeightToSqliteTask(self.log_queue, self.queue,
-                                             self.config, dest_dir, market, 'finance', use_hosts[cur_host][0],
-                                             use_hosts[cur_host][1], use_hosts[cur_host][2]))
+                                             self.config, dest_dir, market, 'finance', use_hosts[cur_host][2],
+                                             use_hosts[cur_host][3], use_hosts[cur_host][4]))
                 cur_host += 1
 
     def run(self):

@@ -24,13 +24,14 @@
 
 import os
 import socket
+import struct
 import threading
 import time
 from collections import OrderedDict
 from concurrent import futures
 from pytdx.hq import TdxHq_API
 from pytdx.config.hosts import hq_hosts
-from hikyuu.util import hku_trace, hku_warn
+from hikyuu.util import hku_trace, hku_warn, hku_info, hku_error
 
 try:
     from pytdx.parser.setup_commands import SetupCmd3
@@ -217,6 +218,144 @@ def search_best_tdx():
         if len(host) > len(ret):
             ret = host
     return ret
+
+
+class TdxHqApiPool:
+    """按 host 列表轮换重连的 pytdx 行情接口。
+
+    hosts 支持 search_best_tdx() 返回的 (ok, elapsed, ip, port, version) 形式，
+    也支持 (ip, port, version) 和 (ip, port)。无版本信息的 host 会先调用
+    detect_pytdx_setup_cmd3_version 探测可用 SetupCmd3 报文并缓存，探测失败时回退默认 std 报文。
+    接口方法与 TdxHq_API 保持一致，可直接作为 api 参数传入数据导入函数；
+    请求发生传输失败（超时、异常、对端断开等）时自动切换到下一个 host 重连并重试当前请求。
+    """
+
+    def __init__(self, hosts, multithread=False):
+        self._hosts = [self._normalize_host(host) for host in (hosts or [])]
+        if not self._hosts:
+            raise ValueError("hosts must not be empty")
+        self._multithread = multithread
+        self._index = 0
+        self._api = None
+
+    @staticmethod
+    def _normalize_host(host):
+        if isinstance(host, dict):
+            return host["ip"], host["port"], host.get("version")
+        host = tuple(host)
+        if len(host) >= 5:
+            return host[2], host[3], host[4]
+        if len(host) == 3:
+            return host[0], host[1], host[2]
+        if len(host) == 2:
+            return host[0], host[1], None
+        raise ValueError(f"invalid host entry: {host!r}")
+
+    @property
+    def hosts(self):
+        return list(self._hosts)
+
+    @property
+    def host_count(self):
+        return len(self._hosts)
+
+    @property
+    def connected(self):
+        return self._api is not None
+
+    @property
+    def ip(self):
+        return self._api.ip if self._api is not None else None
+
+    @property
+    def port(self):
+        return self._api.port if self._api is not None else None
+
+    def _connect_current(self):
+        for _ in range(len(self._hosts)):
+            ip, port, version = self._hosts[self._index]
+            if version is None:
+                # 版本未知时先探测可用 SetupCmd3 报文并缓存，探测失败回退默认 std
+                version = detect_pytdx_setup_cmd3_version(ip, port)
+                if version is not None:
+                    self._hosts[self._index] = (ip, port, version)
+            apply_pytdx_setup_cmd3(version or "std")
+            api = TdxHq_API(multithread=self._multithread, raise_exception=True)
+            try:
+                if api.connect(ip, port):
+                    self._api = api
+                    hku_info("pytdx connected to {}:{}", ip, port)
+                    return True
+            except Exception as exc:
+                hku_warn("pytdx connect {}:{} failed: {}", ip, port, exc)
+            try:
+                api.disconnect()
+            except Exception:
+                pass
+            self._index = (self._index + 1) % len(self._hosts)
+        return False
+
+    def _disconnect_api(self):
+        if self._api is not None:
+            try:
+                self._api.disconnect()
+            except Exception:
+                pass
+            self._api = None
+
+    def connect(self):
+        self._disconnect_api()
+        return self._connect_current()
+
+    def rotate(self):
+        """切换到下一个候选 host 并重连，全部失败返回 False。"""
+        self._disconnect_api()
+        self._index = (self._index + 1) % len(self._hosts)
+        return self._connect_current()
+
+    def disconnect(self):
+        self._disconnect_api()
+
+    close = disconnect
+
+    def _call(self, method, *args, **kwargs):
+        for _ in range(len(self._hosts)):
+            if self._api is None and not self._connect_current():
+                return None
+            api = self._api
+            sent_before = getattr(getattr(api, "client", None), "send_pkg_num", None)
+            try:
+                ret = getattr(api, method)(*args, **kwargs)
+                failed = bool(getattr(api, "last_transaction_failed", False))
+            except Exception as exc:
+                orig = getattr(exc, "original_exception", None) or exc
+                sent_after = getattr(getattr(api, "client", None), "send_pkg_num", None)
+                if isinstance(orig, struct.error) and isinstance(sent_before, int) and sent_after == sent_before:
+                    # 本地请求参数编码失败（未发送数据包），不是服务器故障，不切换 host
+                    hku_error("pytdx {} invalid request on {}:{}: {}", method, api.ip, api.port, orig)
+                    api.last_transaction_failed = False
+                    return None
+                hku_warn("pytdx {} failed on {}:{}: {}", method, api.ip, api.port, orig)
+                failed = True
+                ret = None
+            if not failed:
+                return ret
+            hku_warn("pytdx {} failed on {}:{}, switch to next host", method, api.ip, api.port)
+            self._disconnect_api()
+            self._index = (self._index + 1) % len(self._hosts)
+        return None
+
+    def get_security_bars(self, category, market, code, start, count):
+        return self._call("get_security_bars", category, market, code, start, count)
+
+    def get_index_bars(self, category, market, code, start, count):
+        return self._call("get_index_bars", category, market, code, start, count)
+
+    def get_history_minute_time_data(self, market, code, date):
+        return self._call("get_history_minute_time_data", market, code, date)
+
+    def get_history_transaction_data(self, market, code, start, count, date):
+        return self._call("get_history_transaction_data", market, code, start, count, date)
 
 
 def pytdx_get_day_trans(api, pymarket, code, date):
