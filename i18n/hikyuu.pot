@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Hikyuu\n"
-"POT-Creation-Date: 2026-09-24 05:25+0800\n"
+"POT-Creation-Date: 2026-12-27 03:22+0800\n"
 "PO-Revision-Date: 2025-07-04 15:40+0800\n"
 "Last-Translator: \n"
 "Language-Team: hikyuu.org\n"
@@ -20,630 +20,875 @@ msgstr ""
 "X-Poedit-SearchPath-2: hikyuu/draw\n"
 "X-Poedit-SearchPathExcluded-0: hikyuu_cpp/hikyuu/utilities\n"
 
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:50
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:80
 msgid ""
 "code name takeDatetime hold_days number invest market_value bonus "
 "return_rate initial_capital_return\n"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/plugin/KDataToHdf5Importer.cpp:17
-#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:18
-#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:25
-#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:53
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3088
+msgid "trade_records"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3089
+msgid "closed_positions"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3090
+msgid "open_positions"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3092
+msgid "short_positions"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3093
+msgid "borrow_stock"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3115
+msgid "fill_date"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3115
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3162
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3186
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3233
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3251
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:183
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:312
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:140
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:238
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:123
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:211
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:214
+msgid "market_code"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3115
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3163
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3187
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3233
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3251
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:183
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:314
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:140
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:240
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:216
+msgid "stock_name"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3116
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:140
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:243
+msgid "business"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3116
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:245
+msgid "planPrice"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3116
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:246
+msgid "realPrice"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3117
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:247
+msgid "goalPrice"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3117
+msgid "fill_number"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3117
+msgid "commission"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3118
+msgid "stamp_tax"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3118
+msgid "transfer_fee"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3118
+msgid "other_cost"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3119
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:142
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:251
+msgid "cost_total"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3119
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:185
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:323
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:249
+msgid "stoploss"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3119
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:142
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:250
+msgid "cash"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
+msgid "signal_part"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
+#: hikyuu/draw/drawplot/bokeh_draw.py:191
+#: hikyuu/draw/drawplot/bokeh_draw.py:302
+#: hikyuu/draw/drawplot/bokeh_draw.py:403
+msgid "Date"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
+#: hikyuu/draw/drawplot/bokeh_draw.py:191
+msgid "Open"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
+#: hikyuu/draw/drawplot/bokeh_draw.py:192
+msgid "High"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
+#: hikyuu/draw/drawplot/bokeh_draw.py:192
+msgid "Low"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
+#: hikyuu/draw/drawplot/bokeh_draw.py:192
+msgid "Close"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
+#: hikyuu/draw/drawplot/bokeh_draw.py:193
+msgid "Amount"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
+#: hikyuu/draw/drawplot/bokeh_draw.py:193
+msgid "Volume"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3122
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:143
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:258
+msgid "remark"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3162
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3186
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3232
+msgid "entry_date"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3162
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3186
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3232
+msgid "exit_date"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3163
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3187
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3234
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:186
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:326
+msgid "total_number"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3163
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3188
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3234
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:187
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:329
+msgid "buy_money"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3164
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3188
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3234
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:186
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:327
+msgid "total_cost"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3164
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3188
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3235
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:187
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:330
+msgid "sell_money"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3164
+msgid "total_profit"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3165
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3189
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3235
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:187
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:328
+msgid "total_risk"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3165
+msgid "profit_loss_ratio"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3165
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:183
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:317
+msgid "hold_days"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3166
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3189
+msgid "buy_count"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3166
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3189
+msgid "sell_count"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3187
+msgid "current_number"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3190
+msgid "floating_profit"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3190
+msgid "profit_cost_price"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3191
+msgid "floating_profit_ratio"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3232
+msgid "kind"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3233
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3251
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:248
+msgid "number"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3252
+msgid "value"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/plugin/KDataToHdf5Importer.cpp:18
+#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:19
+#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:28
+#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:66
 #: hikyuu_cpp/hikyuu/plugin/extind.cpp:19
 #: hikyuu_cpp/hikyuu/plugin/extind.cpp:28
 #: hikyuu_cpp/hikyuu/plugin/device.cpp:17
 #: hikyuu_cpp/hikyuu/plugin/device.cpp:24
 #: hikyuu_cpp/hikyuu/plugin/device.cpp:40
-#: hikyuu_cpp/hikyuu/plugin/KDataToMySQLImporter.cpp:17
+#: hikyuu_cpp/hikyuu/plugin/KDataToMySQLImporter.cpp:18
 #: hikyuu_cpp/hikyuu/plugin/backtest.cpp:19
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:19
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:30
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:42
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:55
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:66
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:77
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:22
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:36
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:51
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:64
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:78
 #: hikyuu_cpp/hikyuu/plugin/factor.cpp:89
 #: hikyuu_cpp/hikyuu/plugin/factor.cpp:101
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:112
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:123
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:134
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:157
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:168
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:113
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:127
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:141
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:155
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:178
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:189
 #: hikyuu_cpp/hikyuu/plugin/checkdata.cpp:21
-#: hikyuu_cpp/hikyuu/plugin/KDataToClickHouseImporter.cpp:18
+#: hikyuu_cpp/hikyuu/plugin/KDataToClickHouseImporter.cpp:19
 #: hikyuu_cpp/hikyuu/plugin/dataserver.cpp:19
 #, c++-format
 msgid "Can't find {} plugin!"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/plugin/attribution.cpp:25
+#: hikyuu_cpp/hikyuu/StockManager.cpp:223
+#: hikyuu_cpp/hikyuu/StockManager.cpp:233
+#: hikyuu_cpp/hikyuu/StockManager.cpp:243
+msgid "Can not find plugin"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/plugin/attribution.cpp:26
+msgid "please install hikyuu-plugin"
 msgstr ""
 
 #: hikyuu_cpp/hikyuu/plugin/backtest.cpp:31
 msgid "Unable to obtain context. hikyuu may not be initialized. Please check!"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/StockManager.cpp:135
-#, c++-format
-msgid "Plugin path: {}"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:138
-#: hikyuu_cpp/hikyuu/StockManager.cpp:148
-#: hikyuu_cpp/hikyuu/StockManager.cpp:158
-msgid "Can not find plugin"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:140
-#: hikyuu_cpp/hikyuu/StockManager.cpp:150
-#: hikyuu_cpp/hikyuu/StockManager.cpp:160
-msgid "Can not get clickhouse driver! Check your license!"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:236
-msgid "Loading block..."
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:243
-msgid "Loading KData..."
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:253
-#, c++-format
-msgid "{:<.2f}s Loaded Data."
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:411
-#, c++-format
-msgid "Preloading {} kdata to buffer (max: no limit)!"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:414
-#, c++-format
-msgid "Preloading {} kdata to buffer (max: {})!"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:419
-msgid "Use lazy preload!"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:716
-msgid "The new context is empty, use the original context"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:936
-msgid "Not found market info"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:964
-msgid "Loading stock information..."
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1066
-msgid "Loading market information..."
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1083
-msgid "Loading stock type information..."
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1186
-msgid "Loading stock weight..."
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1231
-msgid "Release stock weight/finance cache after shm base info published"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1280
-msgid "Waiting for preload data loading to complete..."
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1286
-msgid "Stopped waiting for the data: the loading failed, the preload is incomplete!"
-msgstr ""
-
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:15
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:28
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:43
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:70
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:119
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:133
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:147
+#: hikyuu_cpp/hikyuu/factor/FactorSet.cpp:175
+#: hikyuu_cpp/hikyuu/factor/FactorSet.cpp:182
 #: hikyuu_cpp/hikyuu/factor/Factor.cpp:57
-#: hikyuu_cpp/hikyuu/factor/Factor.cpp:65
-#: hikyuu_cpp/hikyuu/factor/Factor.cpp:77
+#: hikyuu_cpp/hikyuu/factor/Factor.cpp:67
+#: hikyuu_cpp/hikyuu/factor/Factor.cpp:148
+#: hikyuu_cpp/hikyuu/factor/Factor.cpp:165
 msgid ""
 "When saving factor values, factor names must consist of English letters, "
 "numbers and underscores, and cannot start with a number!"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/global/agent/SpotAgent.cpp:39
+#: hikyuu_cpp/hikyuu/StockManager.cpp:209
+#, c++-format
+msgid "Plugin path: {}"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:225
+#: hikyuu_cpp/hikyuu/StockManager.cpp:235
+#: hikyuu_cpp/hikyuu/StockManager.cpp:245
+msgid "Can not get clickhouse driver! Check your license!"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:310
+msgid "Loading block..."
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:317
+msgid "Loading KData..."
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:327
+#, c++-format
+msgid "{:<.2f}s Loaded Data."
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:361
+msgid "connecting to shm server..."
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:509
+#, c++-format
+msgid "Preloading {} kdata to buffer (max: no limit)!"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:512
+#, c++-format
+msgid "Preloading {} kdata to buffer (max: {})!"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:517
+msgid "Use lazy preload!"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:844
+msgid "The new context is empty, use the original context"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1041
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1133
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1140
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1146
+msgid "Not found market info"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1188
+msgid "Loading stock information..."
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1374
+#, c++-format
+msgid "The load scope keeps {} of {} securities"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1379
+msgid "Loading market information..."
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1396
+msgid "Loading stock type information..."
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1505
+msgid "Loading stock weight..."
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1550
+msgid "Release stock weight/finance cache after shm base info published"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1606
+msgid "Waiting for preload data loading to complete..."
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1612
+msgid ""
+"Stopped waiting for the data: the loading failed, the preload is incomplete!"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/global/agent/SpotAgent.cpp:37
 msgid "Start spot agent."
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:446
+#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:489
 msgid ""
 "mf param \"save_all_factors\" is false, can't get all factors!, please set "
 "it to true if you want to get IC/ICIR!"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:160
+#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:522
+msgid "ir_n must be >= 1"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:524
+msgid "ic_n must be >= 1"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:281
 msgid "You can't trace in jupyter!"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:276
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:393
 msgid ""
 "You are using forward or equal_forward adjusted K-line data, which "
 "introduces look-ahead bias!"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:545
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:816
 #, c++-format
 msgid "[{}] cal today {}"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:547
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:818
 #, c++-format
 msgid "[{}] raw today {}"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:578
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:875
 #, c++-format
 msgid "[{}] current EV is invalid"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:583
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:896
 #, c++-format
 msgid "[{}] EV to sell"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:592
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:901
+#, c++-format
+msgid "[{}] EV to buy short"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:919
 #, c++-format
 msgid "[{}] EV status from invalid to valid"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:596
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:923
 #, c++-format
 msgid "[{}] EV to buy"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:613
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:934
 #, c++-format
 msgid "[{}] current CN is invalid"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:618
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:952
 #, c++-format
 msgid "[{}] CN to sell"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:627
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:957
+#, c++-format
+msgid "[{}] CN to buy short"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:971
 #, c++-format
 msgid "[{}] CN status from invalid to valid"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:631
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:975
 #, c++-format
 msgid "[{}] CN to buy"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:648
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:988
 #, c++-format
 msgid "[{}] SG to buy short"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:652
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:992
 #, c++-format
 msgid "[{}] SG to buy"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:662
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1002
 #, c++-format
 msgid "[{}] SG to sell"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:666
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1006
 #, c++-format
 msgid "[{}] SG to sell short"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:682
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1021
 #, c++-format
 msgid "[{}] current position: {}"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:686
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1025
 #, c++-format
 msgid "[{}] ST to sell, current price: {}, stoploss: {}"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:691
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1031
 msgid "PG to sell, current price"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:692
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1032
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1086
 msgid "goal price"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:715
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1061
 #, c++-format
-msgid "[{}] TP to sell, current price after restoration: {}, take_profit: {}"
+msgid "[{}] TP to sell, current price: {}, take_profit: {}"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:736
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1075
+#, c++-format
+msgid "[{}] current short position: {}"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1079
+#, c++-format
+msgid "[{}] ST to buy short, current price: {}, stoploss: {}"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1085
+msgid "PG to buy short, current price"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1123
+#, c++-format
+msgid "[{}] TP to buy short, current price: {}, take_profit: {}"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1220
 #, c++-format
 msgid "[{}] will be delay to buy"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:743
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1227
 #, c++-format
 msgid "[{}] buy one-price board"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:750
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:834
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1234
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1343
 #, c++-format
 msgid "[{}] delay to buy, one-price board"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:757
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:840
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1241
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1349
 #, c++-format
 msgid "[{}] delay to buy, one-price up-limit board"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:765
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:826
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1249
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1335
 #, c++-format
 msgid "[{}] delay to buy, current amount == 0 or count == 0"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:785
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1277
 #, c++-format
 msgid "[{}] buy failed, price: {} <= stoploss: {}"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:797
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1290
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1298
 msgid "buy failed"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:806
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1313
 #, c++-format
 msgid "[{}] buy failed, {}"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:921
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1441
+msgid "delay buy failed"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1528
 msgid "force sell"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:951
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1608
 msgid "Failed force sell"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:968
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1642
 #, c++-format
 msgid "[{}] will be delay to sell"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:975
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1649
 #, c++-format
 msgid "[{}] sell one-price board"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:983
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1060
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1657
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1756
 #, c++-format
 msgid "[{}] delay to sell, one-price board"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:990
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1066
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1664
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1762
 #, c++-format
 msgid "[{}] sell delayed: limit-down lock"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:997
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1051
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1671
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1747
 #, c++-format
 msgid "[{}] delay to sell, current amount == 0 or count == 0"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1003
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1677
 #, c++-format
 msgid "[{}] sell now: {}"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1152
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1898
 #, c++-format
 msgid "[{}] will buy short next bar open"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1159
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1351
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1905
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2181
 #, c++-format
 msgid "[{}] buy short one-price board"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1166
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1250
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1912
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2034
 #, c++-format
 msgid "[{}] delay to buy short, one-price board"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1173
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1256
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1919
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2040
 #, c++-format
 msgid "[{}] short covering delayed: limit-up lock"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1181
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1242
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1927
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2026
 #, c++-format
 msgid "[{}] delay to buy short, current amount == 0 or count == 0"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1357
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1433
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2187
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2292
 #, c++-format
 msgid "[{}] delay to sell short, one-price board"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1364
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1439
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2194
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2298
 #, c++-format
 msgid "[{}] short selling delayed: limit-down lock"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1372
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1426
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2202
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2285
 #, c++-format
 msgid "[{}] delay to sell short, current amount == 0 or count == 0"
 msgstr ""
 
-#: hikyuu_pywrap/indicator/_build_in.cpp:1081
+#: hikyuu_pywrap/indicator/_build_in.cpp:1137
 msgid "WEAVE: total must be 2 to 6"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:142
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:274
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:120
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:218
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:97
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:132
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:156
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:201
-msgid "market_code"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:142
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:276
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:120
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:220
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:156
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:203
-msgid "stock_name"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:142
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:278
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:183
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:316
 msgid "take_time"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:142
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:279
-msgid "hold_days"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:143
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:280
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:184
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:318
 msgid "hold_number"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:143
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:281
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:184
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:319
 msgid "invest"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:143
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:282
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:184
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:320
 msgid "market_value"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:143
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:283
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:184
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:321
 msgid "profit"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:144
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:284
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:185
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:322
 msgid "profit_percent"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:144
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:285
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:121
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:229
-msgid "stoploss"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:144
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:286
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:185
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:324
 msgid "goal_price"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:145
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:287
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:186
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:325
 msgid "clean_time"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:145
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:288
-msgid "total_number"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:145
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:289
-msgid "total_cost"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:146
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:290
-msgid "total_risk"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:146
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:291
-msgid "buy_money"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:146
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:292
-msgid "sell_money"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:120
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:222
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:140
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:242
 msgid "datetime"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:120
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:223
-msgid "business"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:121
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:225
-msgid "planPrice"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:121
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:226
-msgid "realPrice"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:121
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:227
-msgid "goalPrice"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:121
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:228
-msgid "number"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:122
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:230
-msgid "cash"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:122
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:231
-msgid "cost_total"
-msgstr ""
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:122
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:232
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:142
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:252
 msgid "cost_commission"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:122
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:233
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:142
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:253
 msgid "cost_stamptax"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:123
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:234
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:143
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:254
 msgid "cost_transferfee"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:123
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:235
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:143
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:255
 msgid "cost_others"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:123
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:236
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:143
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:256
 msgid "part_from"
 msgstr ""
 
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:123
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:238
-msgid "remark"
-msgstr ""
-
-#: hikyuu_pywrap/plugin/_backtest.cpp:22
+#: hikyuu_pywrap/plugin/_backtest.cpp:21
 msgid "on_bar is not callable!"
 msgstr ""
 
-#: hikyuu_pywrap/_StockManager.cpp:174
+#: hikyuu_pywrap/_StockManager.cpp:183
 msgid "type"
 msgstr ""
 
-#: hikyuu_pywrap/_StockManager.cpp:175
+#: hikyuu_pywrap/_StockManager.cpp:184
 msgid "description"
 msgstr ""
 
-#: hikyuu_pywrap/_StockManager.cpp:178
+#: hikyuu_pywrap/_StockManager.cpp:187
 msgid "tick_value"
 msgstr ""
 
-#: hikyuu_pywrap/_StockManager.cpp:179
+#: hikyuu_pywrap/_StockManager.cpp:188
 msgid "unit"
 msgstr ""
 
-#: hikyuu_pywrap/_StockManager.cpp:180
+#: hikyuu_pywrap/_StockManager.cpp:189
 msgid "precision"
 msgstr ""
 
-#: hikyuu_pywrap/_StockManager.cpp:181
+#: hikyuu_pywrap/_StockManager.cpp:190
 msgid "minTradeNumber"
 msgstr ""
 
-#: hikyuu_pywrap/_StockManager.cpp:182
+#: hikyuu_pywrap/_StockManager.cpp:191
 msgid "maxTradeNumber"
 msgstr ""
 
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:97
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:134
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:123
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:213
 msgid "name"
 msgstr ""
 
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:97
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:123
 msgid "score"
 msgstr ""
 
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:156
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:199
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:212
 msgid "sys_name"
 msgstr ""
 
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:156
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
 msgid "weight"
 msgstr ""
 
-#: hikyuu/draw/drawplot/echarts_draw.py:177
+#: hikyuu/draw/drawplot/echarts_draw.py:178
 #: hikyuu/draw/drawplot/matplotlib_draw.py:279
 #: hikyuu/draw/drawplot/bokeh_draw.py:206
 #, python-brace-format
 msgid "{} Open:{:.2f} High:{:.2f} Low:{:.2f} Close:{:.2f} Change:{:.2f}%"
 msgstr ""
 
-#: hikyuu/draw/drawplot/echarts_draw.py:542
+#: hikyuu/draw/drawplot/echarts_draw.py:543
 msgid "System Cumulative Return"
 msgstr ""
 
-#: hikyuu/draw/drawplot/echarts_draw.py:560
-#: hikyuu/draw/drawplot/matplotlib_draw.py:916
+#: hikyuu/draw/drawplot/echarts_draw.py:594
+#: hikyuu/draw/drawplot/matplotlib_draw.py:948
 #, python-brace-format
 msgid ""
 "Total Invested Assets: {:<.2f}    Current Total Assets: {:<.2f}    Current "
 "Profit: {:<.2f}"
 msgstr ""
 
-#: hikyuu/draw/drawplot/echarts_draw.py:562
+#: hikyuu/draw/drawplot/echarts_draw.py:596
 #, python-brace-format
 msgid ""
 "Current Strategy Return: {:<.2f}%    Annualized Return: {:<.2f}%    Max "
 "Drawdown: {:<.2f}%"
 msgstr ""
 
-#: hikyuu/draw/drawplot/echarts_draw.py:564
-#: hikyuu/draw/drawplot/matplotlib_draw.py:922
+#: hikyuu/draw/drawplot/echarts_draw.py:598
+#: hikyuu/draw/drawplot/matplotlib_draw.py:954
 #, python-brace-format
-msgid ""
-"Win Rate: {:<.2f}%    Avg Win/Avg Loss: 1 : {:<.2f}    Sharpe Ratio: {:<.2f}"
+msgid "Win Rate: {}    Avg Win/Avg Loss: 1 : {}    Sharpe Ratio: {}"
 msgstr ""
 
 #: hikyuu/draw/drawplot/__init__.py:100 hikyuu/draw/drawplot/__init__.py:170
@@ -671,7 +916,7 @@ msgid "Failed to get the date list! The indicator should be a time series"
 msgstr ""
 
 #: hikyuu/draw/drawplot/matplotlib_draw.py:556
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1035
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1068
 msgid "Insufficient monthly data!"
 msgstr ""
 
@@ -680,114 +925,84 @@ msgid "Year-Month Return (%) Heatmap"
 msgstr ""
 
 #: hikyuu/draw/drawplot/matplotlib_draw.py:566
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1086
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1119
 msgid "Month"
 msgstr ""
 
 #: hikyuu/draw/drawplot/matplotlib_draw.py:567
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1087
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1186
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1120
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1219
 msgid "Year"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:919
+#: hikyuu/draw/drawplot/matplotlib_draw.py:951
 #, python-brace-format
 msgid ""
 "Current Strategy Return: {:<.2f}%    Annualized Return: {:<.2f}%    Max "
 "Drawdown: {:<.2f}%    Current Drawdown from Peak: {:<.2f}%"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:936
+#: hikyuu/draw/drawplot/matplotlib_draw.py:969
 #, python-brace-format
 msgid "{} Return Curve"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:939
+#: hikyuu/draw/drawplot/matplotlib_draw.py:972
 #, python-brace-format
 msgid "{} Cumulative Return {:<.2f}%"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:940
+#: hikyuu/draw/drawplot/matplotlib_draw.py:973
 #, python-brace-format
 msgid "Account({}) Cumulative Return"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1011
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1109
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1044
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1142
 #, python-brace-format
 msgid "No data, please check the date range! start_date={}, end_date={}"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1017
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1115
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1050
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1148
 #, python-brace-format
 msgid ""
 "Failed to get the tm return curve, please check the tm initial date! "
 "tm.init_datetime={} start_date={}, end_date={}"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1055
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1088
 msgid "Annual Return"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1085
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1118
 #, python-brace-format
 msgid "{} Year-Month Return (%) Heatmap"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1132
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1165
 msgid "Insufficient yearly data!"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1164
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1197
 msgid "Highest Return Range"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1167
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1200
 msgid "Lowest Return Range"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1185
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1218
 #, python-brace-format
 msgid "{} Annual Return (%) Bar Chart"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1187
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1220
 msgid "Return (%)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1195
+#: hikyuu/draw/drawplot/matplotlib_draw.py:1228
 msgid "The system has no trade manager initialized"
-msgstr ""
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:191
-#: hikyuu/draw/drawplot/bokeh_draw.py:302
-#: hikyuu/draw/drawplot/bokeh_draw.py:403
-msgid "Date"
-msgstr ""
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:191
-msgid "Open"
-msgstr ""
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:192
-msgid "High"
-msgstr ""
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:192
-msgid "Low"
-msgstr ""
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:192
-msgid "Close"
-msgstr ""
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:193
-msgid "Amount"
-msgstr ""
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:193
-msgid "Volume"
 msgstr ""
 
 #: hikyuu/draw/drawplot/bokeh_draw.py:236
@@ -809,67 +1024,67 @@ msgstr ""
 msgid "Value"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:51
+#: hikyuu/draw/drawplot/common.py:57
 msgid " (Daily)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:53
+#: hikyuu/draw/drawplot/common.py:59
 msgid " (Weekly)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:55
+#: hikyuu/draw/drawplot/common.py:61
 msgid " (Monthly)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:57
+#: hikyuu/draw/drawplot/common.py:63
 msgid " (Quarterly)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:59
+#: hikyuu/draw/drawplot/common.py:65
 msgid " (Half-Yearly)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:61
+#: hikyuu/draw/drawplot/common.py:67
 msgid " (Yearly)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:63
+#: hikyuu/draw/drawplot/common.py:69
 msgid " (1-min)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:65
+#: hikyuu/draw/drawplot/common.py:71
 msgid " (3-min)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:67
+#: hikyuu/draw/drawplot/common.py:73
 msgid " (5-min)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:69
+#: hikyuu/draw/drawplot/common.py:75
 msgid " (15-min)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:71
+#: hikyuu/draw/drawplot/common.py:77
 msgid " (30-min)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:73
+#: hikyuu/draw/drawplot/common.py:79
 msgid " (60-min)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:75
+#: hikyuu/draw/drawplot/common.py:81
 msgid " (2-hour)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:77
+#: hikyuu/draw/drawplot/common.py:83
 msgid " (4-hour)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:79
+#: hikyuu/draw/drawplot/common.py:85
 msgid " (6-hour)"
 msgstr ""
 
-#: hikyuu/draw/drawplot/common.py:81
+#: hikyuu/draw/drawplot/common.py:87
 msgid " (12-hour)"
 msgstr ""
 
@@ -881,339 +1096,24 @@ msgstr ""
 msgid "Number must be greater than 0"
 msgstr ""
 
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:85
-msgid "Account Initial Capital"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:86
-msgid "Total Invested Principal"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:87
-msgid "Total Invested Assets"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:88
-msgid "Total Borrowed Cash"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:89
-msgid "Total Borrowed Assets"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:90
-msgid "Total Dividends"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:91
-msgid "Cash Balance"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:92
-msgid "Open Position Net Value"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:93
-msgid "Current Total Assets"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:94
-msgid "Total Cost of Closed Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:95
-msgid "Total Net Profit of Closed Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:96
-msgid "Max Cash Usage per Trade %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:97
-msgid "Avg Cash Usage per Trade %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:98
-msgid "Open Position Account Return %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:99
-msgid "Closed Trade Account Return %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:100
-msgid "Account CAGR %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:101
-msgid "Account Avg Annual Return %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:102
-msgid "Total Profit of Winning Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:103
-msgid "Total Loss of Losing Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:104
-msgid "Total Closed Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:105
-msgid "Number of Winning Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:106
-msgid "Number of Losing Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:107
-msgid "Win Rate %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:108
-msgid "Profit Expectancy"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:109
-msgid "Avg Profit per Winning Trade"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:110
-msgid "Avg Loss per Losing Trade"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:111
-msgid "Avg Win / Avg Loss Ratio"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:112
-msgid "Profit Factor"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:113
-msgid "Largest Single Win"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:114
-msgid "Largest Single Win %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:115
-msgid "Largest Single Loss"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:116
-msgid "Largest Single Loss %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:117
-msgid "Avg Holding Period of Winning Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:118
-msgid "Max Holding Period of Winning Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:119
-msgid "Avg Holding Period of Losing Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:120
-msgid "Max Holding Period of Losing Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:121
-msgid "Total Time Flat"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:122
-msgid "Time Flat / Total Time %"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:123
-msgid "Avg Time Flat"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:124
-msgid "Max Time Flat"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:125
-msgid "Max Consecutive Wins"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:126
-msgid "Max Consecutive Losses"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:127
-msgid "Max Consecutive Win Amount"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:128
-msgid "Max Consecutive Loss Amount"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:129
-msgid "R-Multiple Expectancy"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:130
-msgid "Trade Opportunities per Year"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:131
-msgid "Annual Expected R-Multiple"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:132
-msgid "Avg R-Multiple of Winning Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:133
-msgid "Avg R-Multiple of Losing Trades"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:134
-msgid "Max Single Win R-Multiple"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:135
-msgid "Max Single Loss R-Multiple"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:136
-msgid "Max Consecutive Win R-Multiple"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:137
-msgid "Max Consecutive Loss R-Multiple"
-msgstr ""
-
-#: hikyuu/draw/drawplot/matplotlib_draw.py:905
-#, python-format
-msgid "Total Invested Assets: {:<.2f}    Current Total Assets: {:<.2f}    Current Profit: {:<.2f}"
-msgstr ""
-
-#: hikyuu/draw/drawplot/matplotlib_draw.py:907
-#, python-format
-msgid "Current Strategy Return: {:<.2f}%    Annualized Return: {:<.2f}%    Max Drawdown: {:<.2f}%    Current Drawdown from Peak: {:<.2f}%"
-msgstr ""
-
-#: hikyuu/draw/drawplot/matplotlib_draw.py:911
-#, python-format
-msgid "Win Rate: {:<.2f}%    Avg Win/Avg Loss: 1 : {:<.2f}    Sharpe Ratio: {:<.2f}"
-msgstr ""
-
-#: hikyuu/draw/drawplot/matplotlib_draw.py:530
-#, python-format
-msgid "The indicator length is 0; the indicator should have been calculated (i.e. it has values)"
-msgstr ""
-
-#: hikyuu/draw/drawplot/matplotlib_draw.py:1002
-#, python-format
-msgid "Failed to get the tm return curve, please check the tm initial date! tm.init_datetime={} start_date={}, end_date={}"
-msgstr ""
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:236
-msgid "Bokeh does not support the American K-line chart yet, please use matplotlib"
-msgstr ""
-
-#: hikyuu/draw/drawplot/echarts_draw.py:562
-#, python-format
-msgid "Current Strategy Return: {:<.2f}%    Annualized Return: {:<.2f}%    Max Drawdown: {:<.2f}%"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1663
-msgid "trade_records"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1664
-msgid "closed_positions"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1665
-msgid "open_positions"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1686
-msgid "fill_date"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1688
-msgid "fill_number"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1688
-msgid "commission"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1688
-msgid "stamp_tax"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1688
-msgid "transfer_fee"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1689
-msgid "other_cost"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1690
-msgid "signal_part"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1731
-msgid "entry_date"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1731
-msgid "exit_date"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1733
-msgid "total_profit"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1734
-msgid "profit_loss_ratio"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1734
-msgid "buy_count"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1734
-msgid "sell_count"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1754
-msgid "current_number"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1756
-msgid "floating_profit"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1756
-msgid "profit_cost_price"
-msgstr ""
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:1757
-msgid "floating_profit_ratio"
-msgstr ""
-
-#: hikyuu/draw/report/attribution_report.py:131
+#: hikyuu/draw/report/factor_analysis_report.py:642
 #, python-brace-format
-msgid "AttributionReport requires the matplotlib draw engine, current: {}"
+msgid "=== Factor Analysis Conclusion ({}) ==="
 msgstr ""
 
-#: hikyuu/draw/report/attribution_report.py:138
-msgid "AttributionReport: the attribution result is empty, nothing to draw"
+#: hikyuu/draw/report/factor_analysis_report.py:644
+#, python-brace-format
+msgid "Verdict: {} (direction: {}, score {}/{})"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:646
+#, python-brace-format
+msgid "Suggestion: {}"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:682
+#, python-brace-format
+msgid "FactorAnalysisReport requires the matplotlib draw engine, current: {}"
 msgstr ""
 
 #: hikyuu/draw/report/ic_report.py:111
@@ -1238,133 +1138,335 @@ msgstr ""
 msgid "LayerReturnReport: the layer series are empty, nothing to draw"
 msgstr ""
 
-#: hikyuu/draw/report/factor_analysis_report.py:682
+#: hikyuu/draw/report/attribution_report.py:184
 #, python-brace-format
-msgid "FactorAnalysisReport requires the matplotlib draw engine, current: {}"
+msgid "AttributionReport requires the matplotlib draw engine, current: {}"
 msgstr ""
 
-#: hikyuu/draw/report/factor_analysis_report.py:642
-#, python-brace-format
-msgid "=== Factor Analysis Conclusion ({}) ==="
+#: hikyuu/draw/report/attribution_report.py:192
+msgid "AttributionReport: the attribution result is empty, nothing to draw"
 msgstr ""
 
-#: hikyuu/draw/report/factor_analysis_report.py:644
-#, python-brace-format
-msgid "Verdict: {} (direction: {}, score {}/{})"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:21
+msgid "Account Initial Capital"
 msgstr ""
 
-#: hikyuu/draw/report/factor_analysis_report.py:646
-#, python-brace-format
-msgid "Suggestion: {}"
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:22
+msgid "Total Invested Principal"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:23
+msgid "Total Invested Assets"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:24
+msgid "Total Borrowed Cash"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:25
+msgid "Total Borrowed Assets"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:26
+msgid "Total Dividends"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:27
+msgid "Cash Balance"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:28
+msgid "Open Position Net Value"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:29
+msgid "Current Total Assets"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:30
+msgid "Total Cost of Closed Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:31
+msgid "Total Net Profit of Closed Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:32
+msgid "Max Cash Usage per Trade %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:33
+msgid "Avg Cash Usage per Trade %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:34
+msgid "Open Position Account Return %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:35
+msgid "Closed Trade Account Return %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:36
+msgid "Account CAGR %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:37
+msgid "Account Avg Annual Return %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:38
+msgid "Total Profit of Winning Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:39
+msgid "Total Loss of Losing Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:40
+msgid "Total Closed Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:41
+msgid "Number of Winning Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:42
+msgid "Number of Losing Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:43
+msgid "Win Rate %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:44
+msgid "Profit Expectancy"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:45
+msgid "Avg Profit per Winning Trade"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:46
+msgid "Avg Loss per Losing Trade"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:47
+msgid "Avg Win / Avg Loss Ratio"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:48
+msgid "Profit Factor"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:49
+msgid "Largest Single Win"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:50
+msgid "Largest Single Win %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:51
+msgid "Largest Single Loss"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:52
+msgid "Largest Single Loss %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:53
+msgid "Avg Holding Period of Winning Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:54
+msgid "Max Holding Period of Winning Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:55
+msgid "Avg Holding Period of Losing Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:56
+msgid "Max Holding Period of Losing Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:57
+msgid "Total Time Flat"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:58
+msgid "Time Flat / Total Time %"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:59
+msgid "Avg Time Flat"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:60
+msgid "Max Time Flat"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:61
+msgid "Max Consecutive Wins"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:62
+msgid "Max Consecutive Losses"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:63
+msgid "Max Consecutive Win Amount"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:64
+msgid "Max Consecutive Loss Amount"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:65
+msgid "R-Multiple Expectancy"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:66
+msgid "Trade Opportunities per Year"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:67
+msgid "Annual Expected R-Multiple"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:68
+msgid "Avg R-Multiple of Winning Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:69
+msgid "Avg R-Multiple of Losing Trades"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:70
+msgid "Max Single Win R-Multiple"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:71
+msgid "Max Single Loss R-Multiple"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:72
+msgid "Max Consecutive Win R-Multiple"
+msgstr ""
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:73
+msgid "Max Consecutive Loss R-Multiple"
 msgstr ""
 
 #: hikyuu/draw/report/factor_analysis_report.py:607
 #, python-brace-format
 msgid "IC mean = {m} (t = {t}, p = {p}), ICIR = {ir}, IC>0 = {pos}"
-msgstr ""
+msgstr "IC 均值 = {m} (t = {t}, p = {p}), ICIR = {ir}, IC>0 占比 = {pos}"
 
 #: hikyuu/draw/report/factor_analysis_report.py:614
 #, python-brace-format
 msgid "Layer ann ret (score high -> low): {}"
-msgstr ""
+msgstr "分层年化收益（评分由高到低）: {}"
 
 #: hikyuu/draw/report/factor_analysis_report.py:623
 #, python-brace-format
 msgid "Layer monotonicity (rank corr) = {}"
-msgstr ""
+msgstr "分层单调性（秩相关） = {}"
 
 #: hikyuu/draw/report/factor_analysis_report.py:626
 #, python-brace-format
 msgid "Long-Short: ann = {}, Sharpe = {}, MDD = {}"
-msgstr ""
+msgstr "多空(LS): 年化 = {}, Sharpe = {}, 最大回撤 = {}"
 
 #: hikyuu/draw/report/factor_analysis_report.py:47
 msgid "strong"
-msgstr ""
+msgstr "强"
 
 #: hikyuu/draw/report/factor_analysis_report.py:47
 msgid "effective"
-msgstr ""
+msgstr "有效"
 
 #: hikyuu/draw/report/factor_analysis_report.py:47
 msgid "weak"
-msgstr ""
+msgstr "弱"
 
 #: hikyuu/draw/report/factor_analysis_report.py:47
 msgid "neutral"
-msgstr ""
+msgstr "中性"
 
 #: hikyuu/draw/report/factor_analysis_report.py:57
 msgid "positive"
-msgstr ""
+msgstr "正向"
 
 #: hikyuu/draw/report/factor_analysis_report.py:59
 msgid "negative"
-msgstr ""
+msgstr "反向"
 
 #: hikyuu/draw/report/factor_analysis_report.py:192
 msgid "none"
-msgstr ""
+msgstr "无"
 
 #: hikyuu/draw/report/factor_analysis_report.py:58
 msgid ""
 "keep the factor: prefer the top-score group as the long side"
-msgstr ""
+msgstr "保留该因子：优先以最高分组作为多头层"
 
 #: hikyuu/draw/report/factor_analysis_report.py:60
 msgid ""
 "keep the factor inversely: prefer the bottom-score group as the long side "
 "(or negate the factor)"
-msgstr ""
+msgstr "反向使用该因子：优先以最低分组作为多头层（或将因子取负）"
 
 #: hikyuu/draw/report/factor_analysis_report.py:63
 msgid "usable: prefer the top-score group as the long side"
-msgstr ""
+msgstr "可用：优先以最高分组作为多头层"
 
 #: hikyuu/draw/report/factor_analysis_report.py:65
 msgid ""
 "usable inversely: the bottom-score group forms the long side (or negate the "
 "factor)"
-msgstr ""
+msgstr "反向可用：以最低分组作为多头层（或将因子取负）"
 
 #: hikyuu/draw/report/factor_analysis_report.py:91
 msgid ""
 "weak evidence: refine the factor construction or extend the sample window"
-msgstr ""
+msgstr "证据较弱：建议改进因子构造或扩大样本区间观察"
 
 #: hikyuu/draw/report/factor_analysis_report.py:92
 msgid "no significant predictive power in the current sample; not recommended"
-msgstr ""
+msgstr "当前样本区间内无显著预测能力，不建议使用"
 
 #: hikyuu/draw/report/factor_analysis_report.py:70
 msgid ""
 "keep the factor: long the top-score group and short the bottom-score group"
-msgstr ""
+msgstr "保留该因子：做多最高分组、做空最低分组"
 
 #: hikyuu/draw/report/factor_analysis_report.py:72
 msgid ""
 "keep the factor inversely: long the bottom-score group and short the top-score "
 "group (or negate the factor)"
-msgstr ""
+msgstr "反向使用该因子：做多最低分组、做空最高分组（或将因子取负）"
 
 #: hikyuu/draw/report/factor_analysis_report.py:75
 msgid "usable: long the top-score group and short the bottom-score group"
-msgstr ""
+msgstr "可用：做多最高分组、做空最低分组"
 
 #: hikyuu/draw/report/factor_analysis_report.py:77
 msgid ""
 "usable inversely: long the bottom-score group and short the top-score group "
 "(or negate the factor)"
-msgstr ""
+msgstr "反向可用：做多最低分组、做空最高分组（或将因子取负）"
 
 #: hikyuu/draw/report/factor_analysis_report.py:619
 #, python-brace-format
 msgid "Real short book ({}) ann ret: {}"
-msgstr ""
+msgstr "真实空头账本（{}）年化收益: {}"
 
 #: hikyuu/draw/report/factor_analysis_report.py:630
 #, python-brace-format
 msgid ""
 "Short playback (approximate Mode B): target overlap = {ov}, "
 "short MV/NAV = {ex}"
-msgstr ""
+msgstr "空头账本为近似回放（Mode B）：目标重合度 = {ov}，空头市值/净资产 = {ex}"

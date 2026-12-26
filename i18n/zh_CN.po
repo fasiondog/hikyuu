@@ -3,8 +3,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hikyuu\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-27 04:30+0800\n"
-"PO-Revision-Date: 2026-10-27 04:32+0800\n"
+"POT-Creation-Date: 2026-12-27 03:22+0800\n"
+"PO-Revision-Date: 2026-12-27 03:22+0800\n"
 "Last-Translator: \n"
 "Language-Team: hikyuu.org\n"
 "Language: zh\n"
@@ -21,141 +21,856 @@ msgstr ""
 "X-Poedit-SearchPath-2: hikyuu/draw\n"
 "X-Poedit-SearchPathExcluded-0: hikyuu_cpp/hikyuu/utilities\n"
 
-#: hikyuu/draw/drawplot/__init__.py:100 hikyuu/draw/drawplot/__init__.py:170
-#: hikyuu/draw/drawplot/__init__.py:180 hikyuu/draw/drawplot/__init__.py:190
-#: hikyuu/draw/drawplot/__init__.py:200 hikyuu/draw/drawplot/__init__.py:218
-#: hikyuu/draw/drawplot/__init__.py:236 hikyuu/draw/drawplot/__init__.py:258
-#: hikyuu/draw/drawplot/__init__.py:273 hikyuu/draw/drawplot/__init__.py:290
-#, python-brace-format
-msgid "Unknown engine: {}"
-msgstr "未知的引擎: {}"
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:80
+msgid ""
+"code name takeDatetime hold_days number invest market_value bonus "
+"return_rate initial_capital_return\n"
+msgstr ""
+"证券代码 证券名称 建仓日期 持有天数 持有数量 投入资金 当前市值 当前收益 当前"
+"收益率 相对账户初始资金收益率\n"
 
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3088
+msgid "trade_records"
+msgstr "交易记录"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3089
+msgid "closed_positions"
+msgstr "已平仓记录"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3090
+msgid "open_positions"
+msgstr "未平仓记录"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3092
+msgid "short_positions"
+msgstr "未平仓空头记录"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3093
+msgid "borrow_stock"
+msgstr "借入证券"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3115
+msgid "fill_date"
+msgstr "成交日期"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3115
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3162
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3186
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3233
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3251
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:183
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:312
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:140
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:238
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:123
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:211
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:214
+msgid "market_code"
+msgstr "证券代码"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3115
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3163
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3187
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3233
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3251
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:183
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:314
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:140
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:240
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:216
+msgid "stock_name"
+msgstr "证券名称"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3116
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:140
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:243
+msgid "business"
+msgstr "业务名称"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3116
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:245
+msgid "planPrice"
+msgstr "计划交易价格"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3116
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:246
+msgid "realPrice"
+msgstr "实际成交价格"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3117
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:247
+msgid "goalPrice"
+msgstr "目标价格"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3117
+msgid "fill_number"
+msgstr "成交数量"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3117
+msgid "commission"
+msgstr "佣金"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3118
+msgid "stamp_tax"
+msgstr "印花税"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3118
+msgid "transfer_fee"
+msgstr "过户费"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3118
+msgid "other_cost"
+msgstr "其他成本"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3119
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:142
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:251
+msgid "cost_total"
+msgstr "交易总成本"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3119
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:185
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:323
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:249
+msgid "stoploss"
+msgstr "止损价"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3119
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:142
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:250
+msgid "cash"
+msgstr "现金余额"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
+msgid "signal_part"
+msgstr "信号来源"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
 #: hikyuu/draw/drawplot/bokeh_draw.py:191
 #: hikyuu/draw/drawplot/bokeh_draw.py:302
 #: hikyuu/draw/drawplot/bokeh_draw.py:403
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2428
 msgid "Date"
 msgstr "日期"
 
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
 #: hikyuu/draw/drawplot/bokeh_draw.py:191
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2428
 msgid "Open"
 msgstr "开盘价"
 
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
 #: hikyuu/draw/drawplot/bokeh_draw.py:192
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2428
 msgid "High"
 msgstr "最高价"
 
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
 #: hikyuu/draw/drawplot/bokeh_draw.py:192
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2429
 msgid "Low"
 msgstr "最低价"
 
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
 #: hikyuu/draw/drawplot/bokeh_draw.py:192
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2429
 msgid "Close"
 msgstr "收盘价"
 
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
 #: hikyuu/draw/drawplot/bokeh_draw.py:193
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2429
 msgid "Amount"
 msgstr "成交金额"
 
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
 #: hikyuu/draw/drawplot/bokeh_draw.py:193
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2429
 msgid "Volume"
 msgstr "成交量"
 
-#: hikyuu/draw/drawplot/bokeh_draw.py:206
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3122
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:143
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:258
+msgid "remark"
+msgstr "备注"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3162
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3186
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3232
+msgid "entry_date"
+msgstr "建仓日期"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3162
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3186
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3232
+msgid "exit_date"
+msgstr "平仓日期"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3163
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3187
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3234
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:186
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:326
+msgid "total_number"
+msgstr "累计持有数量"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3163
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3188
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3234
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:187
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:329
+msgid "buy_money"
+msgstr "累计买入金额"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3164
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3188
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3234
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:186
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:327
+msgid "total_cost"
+msgstr "累计成本"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3164
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3188
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3235
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:187
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:330
+msgid "sell_money"
+msgstr "累计卖出金额"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3164
+msgid "total_profit"
+msgstr "总盈利"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3165
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3189
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3235
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:187
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:328
+msgid "total_risk"
+msgstr "累计风险"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3165
+msgid "profit_loss_ratio"
+msgstr "盈亏比率"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3165
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:183
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:317
+msgid "hold_days"
+msgstr "持有天数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3166
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3189
+msgid "buy_count"
+msgstr "累计买入次数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3166
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3189
+msgid "sell_count"
+msgstr "累计卖出次数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3187
+msgid "current_number"
+msgstr "当前持仓数量"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3190
+msgid "floating_profit"
+msgstr "累计浮动盈亏"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3190
+msgid "profit_cost_price"
+msgstr "当前盈亏成本价"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3191
+msgid "floating_profit_ratio"
+msgstr "浮动盈亏比率"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3232
+msgid "kind"
+msgstr "类型"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3233
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3251
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:141
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:248
+msgid "number"
+msgstr "数量"
+
+#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3252
+msgid "value"
+msgstr "市值"
+
+#: hikyuu_cpp/hikyuu/plugin/KDataToHdf5Importer.cpp:18
+#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:19
+#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:28
+#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:66
+#: hikyuu_cpp/hikyuu/plugin/extind.cpp:19
+#: hikyuu_cpp/hikyuu/plugin/extind.cpp:28
+#: hikyuu_cpp/hikyuu/plugin/device.cpp:17
+#: hikyuu_cpp/hikyuu/plugin/device.cpp:24
+#: hikyuu_cpp/hikyuu/plugin/device.cpp:40
+#: hikyuu_cpp/hikyuu/plugin/KDataToMySQLImporter.cpp:18
+#: hikyuu_cpp/hikyuu/plugin/backtest.cpp:19
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:22
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:36
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:51
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:64
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:78
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:89
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:101
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:113
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:127
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:141
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:155
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:178
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:189
+#: hikyuu_cpp/hikyuu/plugin/checkdata.cpp:21
+#: hikyuu_cpp/hikyuu/plugin/KDataToClickHouseImporter.cpp:19
+#: hikyuu_cpp/hikyuu/plugin/dataserver.cpp:19
+#, c++-format
+msgid "Can't find {} plugin!"
+msgstr "找不到插件： {}"
+
+#: hikyuu_cpp/hikyuu/plugin/attribution.cpp:25
+#: hikyuu_cpp/hikyuu/StockManager.cpp:223
+#: hikyuu_cpp/hikyuu/StockManager.cpp:233
+#: hikyuu_cpp/hikyuu/StockManager.cpp:243
+msgid "Can not find plugin"
+msgstr "找不到插件"
+
+#: hikyuu_cpp/hikyuu/plugin/attribution.cpp:26
+msgid "please install hikyuu-plugin"
+msgstr "请安装 hikyuu-plugin"
+
+#: hikyuu_cpp/hikyuu/plugin/backtest.cpp:31
+msgid "Unable to obtain context. hikyuu may not be initialized. Please check!"
+msgstr "无法获取策略上下文，hikyuu可能未初始化。请检查！"
+
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:15
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:28
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:43
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:70
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:119
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:133
+#: hikyuu_cpp/hikyuu/plugin/factor.cpp:147
+#: hikyuu_cpp/hikyuu/factor/FactorSet.cpp:175
+#: hikyuu_cpp/hikyuu/factor/FactorSet.cpp:182
+#: hikyuu_cpp/hikyuu/factor/Factor.cpp:57
+#: hikyuu_cpp/hikyuu/factor/Factor.cpp:67
+#: hikyuu_cpp/hikyuu/factor/Factor.cpp:148
+#: hikyuu_cpp/hikyuu/factor/Factor.cpp:165
+msgid ""
+"When saving factor values, factor names must consist of English letters, "
+"numbers and underscores, and cannot start with a number!"
+msgstr ""
+"使用保存因子值时,因子名称必须是英文字母、数字、_ 组成，且首字母不能为数字！"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:209
+#, c++-format
+msgid "Plugin path: {}"
+msgstr "插件路径: {}"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:225
+#: hikyuu_cpp/hikyuu/StockManager.cpp:235
+#: hikyuu_cpp/hikyuu/StockManager.cpp:245
+msgid "Can not get clickhouse driver! Check your license!"
+msgstr "获取 clickhouse 驱动失败！ 请检查你的授权许可!"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:310
+msgid "Loading block..."
+msgstr "加载板块信息……"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:317
+msgid "Loading KData..."
+msgstr "加载K线数据……"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:327
+#, c++-format
+msgid "{:<.2f}s Loaded Data."
+msgstr "{:<.2f} 秒数据加载完毕。"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:361
+msgid "connecting to shm server..."
+msgstr "正在连接 shm 服务……"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:509
+#, c++-format
+msgid "Preloading {} kdata to buffer (max: no limit)!"
+msgstr "预加载 {} K线数据至缓存 (最大数量: 无限制)!"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:512
+#, c++-format
+msgid "Preloading {} kdata to buffer (max: {})!"
+msgstr "预加载 {} K线数据至缓存 (最大数量: {})!"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:517
+msgid "Use lazy preload!"
+msgstr "使用懒加载模式进行数据预加载！"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:844
+msgid "The new context is empty, use the original context"
+msgstr "新上下文为空，继续使用原有上下文"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1041
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1133
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1140
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1146
+msgid "Not found market info"
+msgstr "找不到指定的市场信息"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1188
+msgid "Loading stock information..."
+msgstr "加载证券信息……"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1374
+#, c++-format
+msgid "The load scope keeps {} of {} securities"
+msgstr "加载范围保留 {} / {} 只证券"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1379
+msgid "Loading market information..."
+msgstr "加载市场信息……"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1396
+msgid "Loading stock type information..."
+msgstr "加载证券类型信息……"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1505
+msgid "Loading stock weight..."
+msgstr "加载权息数据……"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1550
+msgid "Release stock weight/finance cache after shm base info published"
+msgstr "共享内存基础信息发布后，释放权息/财务数据缓存"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1606
+msgid "Waiting for preload data loading to complete..."
+msgstr "等待预加载数据完毕…"
+
+#: hikyuu_cpp/hikyuu/StockManager.cpp:1612
+msgid ""
+"Stopped waiting for the data: the loading failed, the preload is incomplete!"
+msgstr "停止等待数据：加载失败，预加载数据不完整！"
+
+#: hikyuu_cpp/hikyuu/global/agent/SpotAgent.cpp:37
+msgid "Start spot agent."
+msgstr "启动行情接收."
+
+#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:489
+msgid ""
+"mf param \"save_all_factors\" is false, can't get all factors!, please set "
+"it to true if you want to get IC/ICIR!"
+msgstr ""
+"mf 参数 “save_all_factors” 为关闭状态，无法获取全部因子！若需要获取信息系"
+"数 / 信息系数比率，请将该参数设置为开启状态!"
+
+#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:522
+msgid "ir_n must be >= 1"
+msgstr "ir_n 必须大于等于 1"
+
+#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:524
+msgid "ic_n must be >= 1"
+msgstr "ic_n 必须大于等于 1"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:281
+msgid "You can't trace in jupyter!"
+msgstr "无法在 jupyter 中进行跟踪打印!"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:393
+msgid ""
+"You are using forward or equal_forward adjusted K-line data, which "
+"introduces look-ahead bias!"
+msgstr "你正在使用前复权或等比前复权 K 线数据，会引入前视偏差（未来函数）!"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:816
+#, c++-format
+msgid "[{}] cal today {}"
+msgstr "[{}] 当日计算价(可能复权) {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:818
+#, c++-format
+msgid "[{}] raw today {}"
+msgstr "[{}] 当日原始价(不复权) {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:875
+#, c++-format
+msgid "[{}] current EV is invalid"
+msgstr "[{}] 当前市场环境无效"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:896
+#, c++-format
+msgid "[{}] EV to sell"
+msgstr "[{}] 市场环境指示卖出"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:901
+#, c++-format
+msgid "[{}] EV to buy short"
+msgstr "[{}] 市场状态指示买空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:919
+#, c++-format
+msgid "[{}] EV status from invalid to valid"
+msgstr "[{}] 市场环境状态从无效转为有效"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:923
+#, c++-format
+msgid "[{}] EV to buy"
+msgstr "[{}] 市场环境指示买入"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:934
+#, c++-format
+msgid "[{}] current CN is invalid"
+msgstr "[{}] 当前系统条件无效"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:952
+#, c++-format
+msgid "[{}] CN to sell"
+msgstr "[{}] 系统条件指示卖出"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:957
+#, c++-format
+msgid "[{}] CN to buy short"
+msgstr "[{}] 系统条件指示买空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:971
+#, c++-format
+msgid "[{}] CN status from invalid to valid"
+msgstr "[{}] 系统条件从无效转为有效"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:975
+#, c++-format
+msgid "[{}] CN to buy"
+msgstr "[{}] 系统条件指示买入"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:988
+#, c++-format
+msgid "[{}] SG to buy short"
+msgstr "[{}] 信号指示买空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:992
+#, c++-format
+msgid "[{}] SG to buy"
+msgstr "[{}] 信号指示买入"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1002
+#, c++-format
+msgid "[{}] SG to sell"
+msgstr "[{}] 信号指示卖出"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1006
+#, c++-format
+msgid "[{}] SG to sell short"
+msgstr "[{}] 信号指示卖空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1021
+#, c++-format
+msgid "[{}] current position: {}"
+msgstr "[{}] 当前持仓数量: {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1025
+#, c++-format
+msgid "[{}] ST to sell, current price: {}, stoploss: {}"
+msgstr "[{}] 止损指示卖出, 当前价: {}, 止损价: {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1031
+msgid "PG to sell, current price"
+msgstr "赢利目标指示卖出, 当前价"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1032
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1086
+msgid "goal price"
+msgstr "目标价格"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1061
+#, c++-format
+msgid "[{}] TP to sell, current price: {}, take_profit: {}"
+msgstr "[{}] 止盈指示卖出, 当前价: {}, 止盈价: {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1075
+#, c++-format
+msgid "[{}] current short position: {}"
+msgstr "[{}] 当前空头持仓数量: {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1079
+#, c++-format
+msgid "[{}] ST to buy short, current price: {}, stoploss: {}"
+msgstr "[{}] 止损指示买空, 当前价: {}, 止损价: {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1085
+msgid "PG to buy short, current price"
+msgstr "赢利目标指示买空, 当前价"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1123
+#, c++-format
+msgid "[{}] TP to buy short, current price: {}, take_profit: {}"
+msgstr "[{}] 止盈指示买空, 当前价（复权价）: {}, 止盈价（复权价）: {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1220
+#, c++-format
+msgid "[{}] will be delay to buy"
+msgstr "[{}] 延迟至下一开盘时买入"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1227
+#, c++-format
+msgid "[{}] buy one-price board"
+msgstr "[{}] 一字板买入"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1234
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1343
+#, c++-format
+msgid "[{}] delay to buy, one-price board"
+msgstr "[{}] 因一字板，延迟至下一开盘买入"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1241
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1349
+#, c++-format
+msgid "[{}] delay to buy, one-price up-limit board"
+msgstr "[{}] 因一字涨停板，延迟至下一开盘买入"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1249
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1335
+#, c++-format
+msgid "[{}] delay to buy, current amount == 0 or count == 0"
+msgstr "[{}] 当前成交金额或成交量为0，延迟至下一开盘时买入"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1277
+#, c++-format
+msgid "[{}] buy failed, price: {} <= stoploss: {}"
+msgstr "[{}] 买入失败, 买入价格: {} <= 止损价: {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1290
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1298
+msgid "buy failed"
+msgstr "买入失败"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1313
+#, c++-format
+msgid "[{}] buy failed, {}"
+msgstr "[{}] 买入失败，{}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1441
+msgid "delay buy failed"
+msgstr "延迟买入失败"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1528
+msgid "force sell"
+msgstr "强制卖出"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1608
+msgid "Failed force sell"
+msgstr "强制卖出失败"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1642
+#, c++-format
+msgid "[{}] will be delay to sell"
+msgstr "[{}] 延迟至下一开盘时卖出"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1649
+#, c++-format
+msgid "[{}] sell one-price board"
+msgstr "[{}] 一字板卖出"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1657
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1756
+#, c++-format
+msgid "[{}] delay to sell, one-price board"
+msgstr "[{}] 因一字板，延迟至下一开盘卖出"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1664
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1762
+#, c++-format
+msgid "[{}] sell delayed: limit-down lock"
+msgstr "[{}] 因一字跌停板，延迟卖出"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1671
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1747
+#, c++-format
+msgid "[{}] delay to sell, current amount == 0 or count == 0"
+msgstr "[{}] 当前成交金额或成交量为0，延迟至下一开盘时卖出"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1677
+#, c++-format
+msgid "[{}] sell now: {}"
+msgstr "[{}] 立刻卖出: {}"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1898
+#, c++-format
+msgid "[{}] will buy short next bar open"
+msgstr "[{}] 信号指示下一开盘时买空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1905
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2181
+#, c++-format
+msgid "[{}] buy short one-price board"
+msgstr "[{}] 一字板买空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1912
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2034
+#, c++-format
+msgid "[{}] delay to buy short, one-price board"
+msgstr "[{}] 因一字板，延迟至下一开盘买空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1919
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2040
+#, c++-format
+msgid "[{}] short covering delayed: limit-up lock"
+msgstr "[{}] 因一字涨停板，延迟回补空头"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1927
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2026
+#, c++-format
+msgid "[{}] delay to buy short, current amount == 0 or count == 0"
+msgstr "[{}] 当前成交金额或成交量为0，延迟至下一开盘时买空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2187
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2292
+#, c++-format
+msgid "[{}] delay to sell short, one-price board"
+msgstr "[{}] 因一字板，延迟至下一开盘卖空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2194
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2298
+#, c++-format
+msgid "[{}] short selling delayed: limit-down lock"
+msgstr "[{}] 因一字跌停板，延迟卖空"
+
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2202
+#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:2285
+#, c++-format
+msgid "[{}] delay to sell short, current amount == 0 or count == 0"
+msgstr "[{}] 当前成交金额或成交量为0，延迟至下一开盘时卖空"
+
+#: hikyuu_pywrap/indicator/_build_in.cpp:1137
+msgid "WEAVE: total must be 2 to 6"
+msgstr "WEAVE 指标输入参数数量需大于等于 2 并小于等于 6"
+
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:183
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:316
+msgid "take_time"
+msgstr "买入时间"
+
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:184
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:318
+msgid "hold_number"
+msgstr "持仓数量"
+
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:184
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:319
+msgid "invest"
+msgstr "投入金额"
+
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:184
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:320
+msgid "market_value"
+msgstr "当前市值"
+
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:184
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:321
+msgid "profit"
+msgstr "盈亏金额"
+
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:185
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:322
+msgid "profit_percent"
+msgstr "盈亏百分比"
+
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:185
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:324
+msgid "goal_price"
+msgstr "目标价格"
+
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:186
+#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:325
+msgid "clean_time"
+msgstr "清仓时间"
+
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:140
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:242
+msgid "datetime"
+msgstr "交易时间"
+
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:142
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:252
+msgid "cost_commission"
+msgstr "佣金"
+
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:142
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:253
+msgid "cost_stamptax"
+msgstr "印花税"
+
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:143
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:254
+msgid "cost_transferfee"
+msgstr "过户费"
+
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:143
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:255
+msgid "cost_others"
+msgstr "其它成本"
+
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:143
+#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:256
+msgid "part_from"
+msgstr "信号来源"
+
+#: hikyuu_pywrap/plugin/_backtest.cpp:21
+msgid "on_bar is not callable!"
+msgstr "on_bar 不可调用！"
+
+#: hikyuu_pywrap/_StockManager.cpp:183
+msgid "type"
+msgstr "证券类型"
+
+#: hikyuu_pywrap/_StockManager.cpp:184
+msgid "description"
+msgstr "描述说明"
+
+#: hikyuu_pywrap/_StockManager.cpp:187
+msgid "tick_value"
+msgstr "每tick价格"
+
+#: hikyuu_pywrap/_StockManager.cpp:188
+msgid "unit"
+msgstr "每单位价格"
+
+#: hikyuu_pywrap/_StockManager.cpp:189
+msgid "precision"
+msgstr "价格精度"
+
+#: hikyuu_pywrap/_StockManager.cpp:190
+msgid "minTradeNumber"
+msgstr "每笔最小交易数量"
+
+#: hikyuu_pywrap/_StockManager.cpp:191
+msgid "maxTradeNumber"
+msgstr "每笔最大交易数量"
+
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:123
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:213
+msgid "name"
+msgstr "证券名称"
+
+#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:123
+msgid "score"
+msgstr "评分分值"
+
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:212
+msgid "sys_name"
+msgstr "系统名称"
+
+#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
+msgid "weight"
+msgstr "权重"
+
 #: hikyuu/draw/drawplot/echarts_draw.py:178
 #: hikyuu/draw/drawplot/matplotlib_draw.py:279
+#: hikyuu/draw/drawplot/bokeh_draw.py:206
 #, python-brace-format
 msgid "{} Open:{:.2f} High:{:.2f} Low:{:.2f} Close:{:.2f} Change:{:.2f}%"
 msgstr "{} 开:{:.2f} 高:{:.2f} 低:{:.2f} 收:{:.2f} 涨幅:{:.2f}%"
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:236
-msgid ""
-"Bokeh does not support the American K-line chart yet, please use matplotlib"
-msgstr "Bokeh 暂不支持绘制美式K线图, 请使用 matplotlib"
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:302
-#: hikyuu/draw/drawplot/bokeh_draw.py:321
-#: hikyuu/draw/drawplot/bokeh_draw.py:403
-#: hikyuu/draw/drawplot/bokeh_draw.py:421
-msgid "Indicator"
-msgstr "指标"
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:303
-#: hikyuu/draw/drawplot/bokeh_draw.py:322
-#: hikyuu/draw/drawplot/bokeh_draw.py:404
-#: hikyuu/draw/drawplot/bokeh_draw.py:422
-msgid "Value"
-msgstr "值"
-
-#: hikyuu/draw/drawplot/common.py:57
-msgid " (Daily)"
-msgstr " （日线）"
-
-#: hikyuu/draw/drawplot/common.py:59
-msgid " (Weekly)"
-msgstr " （周线）"
-
-#: hikyuu/draw/drawplot/common.py:61
-msgid " (Monthly)"
-msgstr " （月线）"
-
-#: hikyuu/draw/drawplot/common.py:63
-msgid " (Quarterly)"
-msgstr " （季线）"
-
-#: hikyuu/draw/drawplot/common.py:65
-msgid " (Half-Yearly)"
-msgstr " （半年线）"
-
-#: hikyuu/draw/drawplot/common.py:67
-msgid " (Yearly)"
-msgstr " （年线）"
-
-#: hikyuu/draw/drawplot/common.py:69
-msgid " (1-min)"
-msgstr " （1分钟线）"
-
-#: hikyuu/draw/drawplot/common.py:71
-msgid " (3-min)"
-msgstr " （3分钟线）"
-
-#: hikyuu/draw/drawplot/common.py:73
-msgid " (5-min)"
-msgstr " （5分钟线）"
-
-#: hikyuu/draw/drawplot/common.py:75
-msgid " (15-min)"
-msgstr " （15分钟线）"
-
-#: hikyuu/draw/drawplot/common.py:77
-msgid " (30-min)"
-msgstr " （30分钟线）"
-
-#: hikyuu/draw/drawplot/common.py:79
-msgid " (60-min)"
-msgstr " （60分钟线）"
-
-#: hikyuu/draw/drawplot/common.py:81
-msgid " (2-hour)"
-msgstr " （2小时线）"
-
-#: hikyuu/draw/drawplot/common.py:83
-msgid " (4-hour)"
-msgstr " （4小时线）"
-
-#: hikyuu/draw/drawplot/common.py:85
-msgid " (6-hour)"
-msgstr " （6小时线）"
-
-#: hikyuu/draw/drawplot/common.py:87
-msgid " (12-hour)"
-msgstr " （12小时线）"
 
 #: hikyuu/draw/drawplot/echarts_draw.py:543
 msgid "System Cumulative Return"
@@ -181,6 +896,15 @@ msgstr "当前策略收益: {:<.2f}%    年化收益率: {:<.2f}%    最大回�
 #, python-brace-format
 msgid "Win Rate: {}    Avg Win/Avg Loss: 1 : {}    Sharpe Ratio: {}"
 msgstr "系统胜率: {}    盈/亏比: 1 : {}    夏普比率: {}"
+
+#: hikyuu/draw/drawplot/__init__.py:100 hikyuu/draw/drawplot/__init__.py:170
+#: hikyuu/draw/drawplot/__init__.py:180 hikyuu/draw/drawplot/__init__.py:190
+#: hikyuu/draw/drawplot/__init__.py:200 hikyuu/draw/drawplot/__init__.py:218
+#: hikyuu/draw/drawplot/__init__.py:236 hikyuu/draw/drawplot/__init__.py:258
+#: hikyuu/draw/drawplot/__init__.py:273 hikyuu/draw/drawplot/__init__.py:290
+#, python-brace-format
+msgid "Unknown engine: {}"
+msgstr "未知的引擎: {}"
 
 #: hikyuu/draw/drawplot/matplotlib_draw.py:330
 #, python-brace-format
@@ -291,6 +1015,89 @@ msgstr "收益率(%)"
 msgid "The system has no trade manager initialized"
 msgstr "系统未初始化交易账户"
 
+#: hikyuu/draw/drawplot/bokeh_draw.py:236
+msgid ""
+"Bokeh does not support the American K-line chart yet, please use matplotlib"
+msgstr "Bokeh 暂不支持绘制美式K线图, 请使用 matplotlib"
+
+#: hikyuu/draw/drawplot/bokeh_draw.py:302
+#: hikyuu/draw/drawplot/bokeh_draw.py:321
+#: hikyuu/draw/drawplot/bokeh_draw.py:403
+#: hikyuu/draw/drawplot/bokeh_draw.py:421
+msgid "Indicator"
+msgstr "指标"
+
+#: hikyuu/draw/drawplot/bokeh_draw.py:303
+#: hikyuu/draw/drawplot/bokeh_draw.py:322
+#: hikyuu/draw/drawplot/bokeh_draw.py:404
+#: hikyuu/draw/drawplot/bokeh_draw.py:422
+msgid "Value"
+msgstr "值"
+
+#: hikyuu/draw/drawplot/common.py:57
+msgid " (Daily)"
+msgstr " （日线）"
+
+#: hikyuu/draw/drawplot/common.py:59
+msgid " (Weekly)"
+msgstr " （周线）"
+
+#: hikyuu/draw/drawplot/common.py:61
+msgid " (Monthly)"
+msgstr " （月线）"
+
+#: hikyuu/draw/drawplot/common.py:63
+msgid " (Quarterly)"
+msgstr " （季线）"
+
+#: hikyuu/draw/drawplot/common.py:65
+msgid " (Half-Yearly)"
+msgstr " （半年线）"
+
+#: hikyuu/draw/drawplot/common.py:67
+msgid " (Yearly)"
+msgstr " （年线）"
+
+#: hikyuu/draw/drawplot/common.py:69
+msgid " (1-min)"
+msgstr " （1分钟线）"
+
+#: hikyuu/draw/drawplot/common.py:71
+msgid " (3-min)"
+msgstr " （3分钟线）"
+
+#: hikyuu/draw/drawplot/common.py:73
+msgid " (5-min)"
+msgstr " （5分钟线）"
+
+#: hikyuu/draw/drawplot/common.py:75
+msgid " (15-min)"
+msgstr " （15分钟线）"
+
+#: hikyuu/draw/drawplot/common.py:77
+msgid " (30-min)"
+msgstr " （30分钟线）"
+
+#: hikyuu/draw/drawplot/common.py:79
+msgid " (60-min)"
+msgstr " （60分钟线）"
+
+#: hikyuu/draw/drawplot/common.py:81
+msgid " (2-hour)"
+msgstr " （2小时线）"
+
+#: hikyuu/draw/drawplot/common.py:83
+msgid " (4-hour)"
+msgstr " （4小时线）"
+
+#: hikyuu/draw/drawplot/common.py:85
+msgid " (6-hour)"
+msgstr " （6小时线）"
+
+#: hikyuu/draw/drawplot/common.py:87
+msgid " (12-hour)"
+msgstr " （12小时线）"
+
 #: hikyuu/draw/elder.py:60
 msgid "The lengths of the two sequences are not equal"
 msgstr "数据长度不等"
@@ -299,809 +1106,25 @@ msgstr "数据长度不等"
 msgid "Number must be greater than 0"
 msgstr "数值必须大于 0"
 
-#: hikyuu_cpp/hikyuu/StockManager.cpp:137
-#, c++-format
-msgid "Plugin path: {}"
-msgstr "插件路径: {}"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:151
-#: hikyuu_cpp/hikyuu/StockManager.cpp:161
-#: hikyuu_cpp/hikyuu/StockManager.cpp:171
-msgid "Can not find plugin"
-msgstr "找不到插件"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:153
-#: hikyuu_cpp/hikyuu/StockManager.cpp:163
-#: hikyuu_cpp/hikyuu/StockManager.cpp:173
-msgid "Can not get clickhouse driver! Check your license!"
-msgstr "获取 clickhouse 驱动失败！ 请检查你的授权许可!"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:238
-msgid "Loading block..."
-msgstr "加载板块信息……"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:245
-msgid "Loading KData..."
-msgstr "加载K线数据……"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:255
-#, c++-format
-msgid "{:<.2f}s Loaded Data."
-msgstr "{:<.2f} 秒数据加载完毕。"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:289
-msgid "connecting to shm server..."
-msgstr "正在连接 shm 服务……"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:437
-#, c++-format
-msgid "Preloading {} kdata to buffer (max: no limit)!"
-msgstr "预加载 {} K线数据至缓存 (最大数量: 无限制)!"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:440
-#, c++-format
-msgid "Preloading {} kdata to buffer (max: {})!"
-msgstr "预加载 {} K线数据至缓存 (最大数量: {})!"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:445
-msgid "Use lazy preload!"
-msgstr "使用懒加载模式进行数据预加载！"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:763
-msgid "The new context is empty, use the original context"
-msgstr "新上下文为空，继续使用原有上下文"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:952
-#: hikyuu_cpp/hikyuu/StockManager.cpp:995
-msgid "Not found market info"
-msgstr "找不到指定的市场信息"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1023
-msgid "Loading stock information..."
-msgstr "加载证券信息……"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1133
-msgid "Loading market information..."
-msgstr "加载市场信息……"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1145
-msgid "Loading stock type information..."
-msgstr "加载证券类型信息……"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1248
-msgid "Loading stock weight..."
-msgstr "加载权息数据……"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1293
-msgid "Release stock weight/finance cache after shm base info published"
-msgstr "共享内存基础信息发布后，释放权息/财务数据缓存"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1349
-msgid "Waiting for preload data loading to complete..."
-msgstr "等待预加载数据完毕…"
-
-#: hikyuu_cpp/hikyuu/StockManager.cpp:1355
-msgid ""
-"Stopped waiting for the data: the loading failed, the preload is incomplete!"
-msgstr "停止等待数据：加载失败，预加载数据不完整！"
-
-#: hikyuu_cpp/hikyuu/factor/Factor.cpp:57
-#: hikyuu_cpp/hikyuu/factor/Factor.cpp:67
-#: hikyuu_cpp/hikyuu/factor/Factor.cpp:147
-#: hikyuu_cpp/hikyuu/factor/Factor.cpp:164
-#: hikyuu_cpp/hikyuu/factor/FactorSet.cpp:175
-#: hikyuu_cpp/hikyuu/factor/FactorSet.cpp:182
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:15
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:28
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:43
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:70
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:119
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:133
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:147
-msgid ""
-"When saving factor values, factor names must consist of English letters, "
-"numbers and underscores, and cannot start with a number!"
-msgstr ""
-"使用保存因子值时,因子名称必须是英文字母、数字、_ 组成，且首字母不能为数字！"
-
-#: hikyuu_cpp/hikyuu/global/agent/SpotAgent.cpp:37
-msgid "Start spot agent."
-msgstr "启动行情接收."
-
-#: hikyuu_cpp/hikyuu/plugin/KDataToClickHouseImporter.cpp:18
-#: hikyuu_cpp/hikyuu/plugin/KDataToHdf5Importer.cpp:17
-#: hikyuu_cpp/hikyuu/plugin/KDataToMySQLImporter.cpp:17
-#: hikyuu_cpp/hikyuu/plugin/backtest.cpp:19
-#: hikyuu_cpp/hikyuu/plugin/checkdata.cpp:21
-#: hikyuu_cpp/hikyuu/plugin/dataserver.cpp:19
-#: hikyuu_cpp/hikyuu/plugin/device.cpp:17
-#: hikyuu_cpp/hikyuu/plugin/device.cpp:24
-#: hikyuu_cpp/hikyuu/plugin/device.cpp:40
-#: hikyuu_cpp/hikyuu/plugin/extind.cpp:19
-#: hikyuu_cpp/hikyuu/plugin/extind.cpp:28
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:22
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:36
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:51
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:64
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:78
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:89
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:101
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:113
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:127
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:141
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:155
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:178
-#: hikyuu_cpp/hikyuu/plugin/factor.cpp:189
-#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:18
-#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:25
-#: hikyuu_cpp/hikyuu/plugin/hkuextra.cpp:60
-#, c++-format
-msgid "Can't find {} plugin!"
-msgstr "找不到插件： {}"
-
-#: hikyuu_cpp/hikyuu/plugin/backtest.cpp:31
-msgid "Unable to obtain context. hikyuu may not be initialized. Please check!"
-msgstr "无法获取策略上下文，hikyuu可能未初始化。请检查！"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:54
-msgid ""
-"code name takeDatetime hold_days number invest market_value bonus "
-"return_rate initial_capital_return\n"
-msgstr ""
-"证券代码 证券名称 建仓日期 持有天数 持有数量 投入资金 当前市值 当前收益 当前"
-"收益率 相对账户初始资金收益率\n"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2396
-msgid "trade_records"
-msgstr "交易记录"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2397
-msgid "closed_positions"
-msgstr "已平仓记录"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2398
-msgid "open_positions"
-msgstr "未平仓记录"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2400
-msgid "short_positions"
-msgstr "未平仓空头记录"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2401
-msgid "borrow_stock"
-msgstr "借入证券"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2423
-msgid "fill_date"
-msgstr "成交日期"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2423
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2470
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2494
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2541
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2559
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:174
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:304
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:134
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:232
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:123
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:211
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:214
-msgid "market_code"
-msgstr "证券代码"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2423
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2471
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2495
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2541
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2559
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:174
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:306
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:134
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:234
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:216
-msgid "stock_name"
-msgstr "证券名称"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2424
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:134
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:237
-msgid "business"
-msgstr "业务名称"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2424
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:135
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:239
-msgid "planPrice"
-msgstr "计划交易价格"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2424
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:135
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:240
-msgid "realPrice"
-msgstr "实际成交价格"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2425
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:135
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:241
-msgid "goalPrice"
-msgstr "目标价格"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2425
-msgid "fill_number"
-msgstr "成交数量"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2425
-msgid "commission"
-msgstr "佣金"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2426
-msgid "stamp_tax"
-msgstr "印花税"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2426
-msgid "transfer_fee"
-msgstr "过户费"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2426
-msgid "other_cost"
-msgstr "其他成本"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2427
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:136
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:245
-msgid "cost_total"
-msgstr "交易总成本"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2427
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:176
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:315
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:135
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:243
-msgid "stoploss"
-msgstr "止损价"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2427
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:136
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:244
-msgid "cash"
-msgstr "现金余额"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2428
-msgid "signal_part"
-msgstr "信号来源"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2430
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:137
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:252
-msgid "remark"
-msgstr "备注"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2470
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2494
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2540
-msgid "entry_date"
-msgstr "建仓日期"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2470
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2494
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2540
-msgid "exit_date"
-msgstr "平仓日期"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2471
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2495
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2542
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:177
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:318
-msgid "total_number"
-msgstr "累计持有数量"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2471
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2496
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2542
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:178
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:321
-msgid "buy_money"
-msgstr "累计买入金额"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2472
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2496
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2542
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:177
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:319
-msgid "total_cost"
-msgstr "累计成本"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2472
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2496
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2543
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:178
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:322
-msgid "sell_money"
-msgstr "累计卖出金额"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2472
-msgid "total_profit"
-msgstr "总盈利"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2473
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2497
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2543
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:178
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:320
-msgid "total_risk"
-msgstr "累计风险"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2473
-msgid "profit_loss_ratio"
-msgstr "盈亏比率"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2473
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:174
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:309
-msgid "hold_days"
-msgstr "持有天数"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2474
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2497
-msgid "buy_count"
-msgstr "累计买入次数"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2474
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2497
-msgid "sell_count"
-msgstr "累计卖出次数"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2495
-msgid "current_number"
-msgstr "当前持仓数量"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2498
-msgid "floating_profit"
-msgstr "累计浮动盈亏"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2498
-msgid "profit_cost_price"
-msgstr "当前盈亏成本价"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2499
-msgid "floating_profit_ratio"
-msgstr "浮动盈亏比率"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2540
-msgid "kind"
-msgstr "类型"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2541
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2559
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:135
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:242
-msgid "number"
-msgstr "数量"
-
-#: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:2560
-msgid "value"
-msgstr "市值"
-
-#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:488
-msgid ""
-"mf param \"save_all_factors\" is false, can't get all factors!, please set "
-"it to true if you want to get IC/ICIR!"
-msgstr ""
-"mf 参数 “save_all_factors” 为关闭状态，无法获取全部因子！若需要获取信息系"
-"数 / 信息系数比率，请将该参数设置为开启状态!"
-
-#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:521
-msgid "ir_n must be >= 1"
-msgstr "ir_n 必须大于等于 1"
-
-#: hikyuu_cpp/hikyuu/trade_sys/multifactor/MultiFactorBase.cpp:523
-msgid "ic_n must be >= 1"
-msgstr "ic_n 必须大于等于 1"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:175
-msgid "You can't trace in jupyter!"
-msgstr "无法在 jupyter 中进行跟踪打印!"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:287
-msgid ""
-"You are using forward or equal_forward adjusted K-line data, which "
-"introduces look-ahead bias!"
-msgstr "你正在使用前复权或等比前复权 K 线数据，会引入前视偏差（未来函数）!"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:600
-#, c++-format
-msgid "[{}] cal today {}"
-msgstr "[{}] 当日计算价(可能复权) {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:602
-#, c++-format
-msgid "[{}] raw today {}"
-msgstr "[{}] 当日原始价(不复权) {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:655
-#, c++-format
-msgid "[{}] current EV is invalid"
-msgstr "[{}] 当前市场环境无效"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:662
-#, c++-format
-msgid "[{}] EV to sell"
-msgstr "[{}] 市场环境指示卖出"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:667
-#, c++-format
-msgid "[{}] EV to buy short"
-msgstr "[{}] 市场状态指示买空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:676
-#, c++-format
-msgid "[{}] EV status from invalid to valid"
-msgstr "[{}] 市场环境状态从无效转为有效"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:680
-#, c++-format
-msgid "[{}] EV to buy"
-msgstr "[{}] 市场环境指示买入"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:691
-#, c++-format
-msgid "[{}] current CN is invalid"
-msgstr "[{}] 当前系统条件无效"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:697
-#, c++-format
-msgid "[{}] CN to sell"
-msgstr "[{}] 系统条件指示卖出"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:702
-#, c++-format
-msgid "[{}] CN to buy short"
-msgstr "[{}] 系统条件指示买空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:710
-#, c++-format
-msgid "[{}] CN status from invalid to valid"
-msgstr "[{}] 系统条件从无效转为有效"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:714
-#, c++-format
-msgid "[{}] CN to buy"
-msgstr "[{}] 系统条件指示买入"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:727
-#, c++-format
-msgid "[{}] SG to buy short"
-msgstr "[{}] 信号指示买空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:731
-#, c++-format
-msgid "[{}] SG to buy"
-msgstr "[{}] 信号指示买入"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:741
-#, c++-format
-msgid "[{}] SG to sell"
-msgstr "[{}] 信号指示卖出"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:745
-#, c++-format
-msgid "[{}] SG to sell short"
-msgstr "[{}] 信号指示卖空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:760
-#, c++-format
-msgid "[{}] current position: {}"
-msgstr "[{}] 当前持仓数量: {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:764
-#, c++-format
-msgid "[{}] ST to sell, current price: {}, stoploss: {}"
-msgstr "[{}] 止损指示卖出, 当前价: {}, 止损价: {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:770
-msgid "PG to sell, current price"
-msgstr "赢利目标指示卖出, 当前价"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:771
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:825
-msgid "goal price"
-msgstr "目标价格"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:800
-#, c++-format
-msgid "[{}] TP to sell, current price: {}, take_profit: {}"
-msgstr "[{}] 止盈指示卖出, 当前价: {}, 止盈价: {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:814
-#, c++-format
-msgid "[{}] current short position: {}"
-msgstr "[{}] 当前空头持仓数量: {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:818
-#, c++-format
-msgid "[{}] ST to buy short, current price: {}, stoploss: {}"
-msgstr "[{}] 止损指示买空, 当前价: {}, 止损价: {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:824
-msgid "PG to buy short, current price"
-msgstr "赢利目标指示买空, 当前价"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:862
-#, c++-format
-msgid "[{}] TP to buy short, current price: {}, take_profit: {}"
-msgstr "[{}] 止盈指示买空, 当前价（复权价）: {}, 止盈价（复权价）: {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:883
-#, c++-format
-msgid "[{}] will be delay to buy"
-msgstr "[{}] 延迟至下一开盘时买入"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:890
-#, c++-format
-msgid "[{}] buy one-price board"
-msgstr "[{}] 一字板买入"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:897
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:996
-#, c++-format
-msgid "[{}] delay to buy, one-price board"
-msgstr "[{}] 因一字板，延迟至下一开盘买入"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:904
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1002
-#, c++-format
-msgid "[{}] delay to buy, one-price up-limit board"
-msgstr "[{}] 因一字涨停板，延迟至下一开盘买入"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:912
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:988
-#, c++-format
-msgid "[{}] delay to buy, current amount == 0 or count == 0"
-msgstr "[{}] 当前成交金额或成交量为0，延迟至下一开盘时买入"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:940
-#, c++-format
-msgid "[{}] buy failed, price: {} <= stoploss: {}"
-msgstr "[{}] 买入失败, 买入价格: {} <= 止损价: {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:952
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:957
-msgid "buy failed"
-msgstr "买入失败"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:967
-#, c++-format
-msgid "[{}] buy failed, {}"
-msgstr "[{}] 买入失败，{}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1073
-msgid "delay buy failed"
-msgstr "延迟买入失败"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1134
-msgid "force sell"
-msgstr "强制卖出"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1192
-msgid "Failed force sell"
-msgstr "强制卖出失败"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1213
-#, c++-format
-msgid "[{}] will be delay to sell"
-msgstr "[{}] 延迟至下一开盘时卖出"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1220
-#, c++-format
-msgid "[{}] sell one-price board"
-msgstr "[{}] 一字板卖出"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1228
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1310
-#, c++-format
-msgid "[{}] delay to sell, one-price board"
-msgstr "[{}] 因一字板，延迟至下一开盘卖出"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1235
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1316
-#, c++-format
-msgid "[{}] sell delayed: limit-down lock"
-msgstr "[{}] 因一字跌停板，延迟卖出"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1242
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1301
-#, c++-format
-msgid "[{}] delay to sell, current amount == 0 or count == 0"
-msgstr "[{}] 当前成交金额或成交量为0，延迟至下一开盘时卖出"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1248
-#, c++-format
-msgid "[{}] sell now: {}"
-msgstr "[{}] 立刻卖出: {}"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1413
-#, c++-format
-msgid "[{}] will buy short next bar open"
-msgstr "[{}] 信号指示下一开盘时买空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1420
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1649
-#, c++-format
-msgid "[{}] buy short one-price board"
-msgstr "[{}] 一字板买空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1427
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1529
-#, c++-format
-msgid "[{}] delay to buy short, one-price board"
-msgstr "[{}] 因一字板，延迟至下一开盘买空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1434
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1535
-#, c++-format
-msgid "[{}] short covering delayed: limit-up lock"
-msgstr "[{}] 因一字涨停板，延迟回补空头"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1442
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1521
-#, c++-format
-msgid "[{}] delay to buy short, current amount == 0 or count == 0"
-msgstr "[{}] 当前成交金额或成交量为0，延迟至下一开盘时买空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1655
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1752
-#, c++-format
-msgid "[{}] delay to sell short, one-price board"
-msgstr "[{}] 因一字板，延迟至下一开盘卖空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1662
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1758
-#, c++-format
-msgid "[{}] short selling delayed: limit-down lock"
-msgstr "[{}] 因一字跌停板，延迟卖空"
-
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1670
-#: hikyuu_cpp/hikyuu/trade_sys/system/System.cpp:1745
-#, c++-format
-msgid "[{}] delay to sell short, current amount == 0 or count == 0"
-msgstr "[{}] 当前成交金额或成交量为0，延迟至下一开盘时卖空"
-
-#: hikyuu_pywrap/_StockManager.cpp:183
-msgid "type"
-msgstr "证券类型"
-
-#: hikyuu_pywrap/_StockManager.cpp:184
-msgid "description"
-msgstr "描述说明"
-
-#: hikyuu_pywrap/_StockManager.cpp:187
-msgid "tick_value"
-msgstr "每tick价格"
-
-#: hikyuu_pywrap/_StockManager.cpp:188
-msgid "unit"
-msgstr "每单位价格"
-
-#: hikyuu_pywrap/_StockManager.cpp:189
-msgid "precision"
-msgstr "价格精度"
-
-#: hikyuu_pywrap/_StockManager.cpp:190
-msgid "minTradeNumber"
-msgstr "每笔最小交易数量"
-
-#: hikyuu_pywrap/_StockManager.cpp:191
-msgid "maxTradeNumber"
-msgstr "每笔最大交易数量"
-
-#: hikyuu_pywrap/indicator/_build_in.cpp:1137
-msgid "WEAVE: total must be 2 to 6"
-msgstr "WEAVE 指标输入参数数量需大于等于 2 并小于等于 6"
-
-#: hikyuu_pywrap/plugin/_backtest.cpp:21
-msgid "on_bar is not callable!"
-msgstr "on_bar 不可调用！"
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:174
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:308
-msgid "take_time"
-msgstr "买入时间"
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:175
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:310
-msgid "hold_number"
-msgstr "持仓数量"
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:175
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:311
-msgid "invest"
-msgstr "投入金额"
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:175
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:312
-msgid "market_value"
-msgstr "当前市值"
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:175
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:313
-msgid "profit"
-msgstr "盈亏金额"
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:176
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:314
-msgid "profit_percent"
-msgstr "盈亏百分比"
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:176
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:316
-msgid "goal_price"
-msgstr "目标价格"
-
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:177
-#: hikyuu_pywrap/trade_manage/_PositionRecord.cpp:317
-msgid "clean_time"
-msgstr "清仓时间"
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:134
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:236
-msgid "datetime"
-msgstr "交易时间"
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:136
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:246
-msgid "cost_commission"
-msgstr "佣金"
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:136
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:247
-msgid "cost_stamptax"
-msgstr "印花税"
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:137
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:248
-msgid "cost_transferfee"
-msgstr "过户费"
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:137
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:249
-msgid "cost_others"
-msgstr "其它成本"
-
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:137
-#: hikyuu_pywrap/trade_manage/_TradeRecord.cpp:250
-msgid "part_from"
-msgstr "信号来源"
-
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:123
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:213
-msgid "name"
-msgstr "证券名称"
-
-#: hikyuu_pywrap/trade_sys/_MultiFactor.cpp:123
-msgid "score"
-msgstr "评分分值"
-
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:212
-msgid "sys_name"
-msgstr "系统名称"
-
-#: hikyuu_pywrap/trade_sys/_Selector.cpp:150
-msgid "weight"
-msgstr "权重"
-
-#: hikyuu/draw/report/attribution_report.py:131
+#: hikyuu/draw/report/factor_analysis_report.py:642
 #, python-brace-format
-msgid "AttributionReport requires the matplotlib draw engine, current: {}"
-msgstr "AttributionReport 需要 matplotlib 绘图引擎，当前为: {}"
+msgid "=== Factor Analysis Conclusion ({}) ==="
+msgstr "=== 单因子综合分析结论 ({}) ==="
 
-#: hikyuu/draw/report/attribution_report.py:138
-msgid "AttributionReport: the attribution result is empty, nothing to draw"
-msgstr "AttributionReport: 归因结果为空，无内容可绘制"
+#: hikyuu/draw/report/factor_analysis_report.py:644
+#, python-brace-format
+msgid "Verdict: {} (direction: {}, score {}/{})"
+msgstr "结论: {}（方向: {}，评分 {}/{}）"
+
+#: hikyuu/draw/report/factor_analysis_report.py:646
+#, python-brace-format
+msgid "Suggestion: {}"
+msgstr "建议: {}"
+
+#: hikyuu/draw/report/factor_analysis_report.py:682
+#, python-brace-format
+msgid "FactorAnalysisReport requires the matplotlib draw engine, current: {}"
+msgstr "FactorAnalysisReport 需要 matplotlib 绘图引擎，当前为: {}"
 
 #: hikyuu/draw/report/ic_report.py:111
 #, python-brace-format
@@ -1125,25 +1148,226 @@ msgstr "LayerReturnReport 需要 matplotlib 绘图引擎，当前为: {}"
 msgid "LayerReturnReport: the layer series are empty, nothing to draw"
 msgstr "LayerReturnReport: 分层序列为空，无内容可绘制"
 
-#: hikyuu/draw/report/factor_analysis_report.py:682
+#: hikyuu/draw/report/attribution_report.py:184
 #, python-brace-format
-msgid "FactorAnalysisReport requires the matplotlib draw engine, current: {}"
-msgstr "FactorAnalysisReport 需要 matplotlib 绘图引擎，当前为: {}"
+msgid "AttributionReport requires the matplotlib draw engine, current: {}"
+msgstr "AttributionReport 需要 matplotlib 绘图引擎，当前为: {}"
 
-#: hikyuu/draw/report/factor_analysis_report.py:642
-#, python-brace-format
-msgid "=== Factor Analysis Conclusion ({}) ==="
-msgstr "=== 单因子综合分析结论 ({}) ==="
+#: hikyuu/draw/report/attribution_report.py:192
+msgid "AttributionReport: the attribution result is empty, nothing to draw"
+msgstr "AttributionReport: 归因结果为空，无内容可绘制"
 
-#: hikyuu/draw/report/factor_analysis_report.py:644
-#, python-brace-format
-msgid "Verdict: {} (direction: {}, score {}/{})"
-msgstr "结论: {}（方向: {}，评分 {}/{}）"
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:21
+msgid "Account Initial Capital"
+msgstr "帐户初始金额"
 
-#: hikyuu/draw/report/factor_analysis_report.py:646
-#, python-brace-format
-msgid "Suggestion: {}"
-msgstr "建议: {}"
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:22
+msgid "Total Invested Principal"
+msgstr "累计投入本金"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:23
+msgid "Total Invested Assets"
+msgstr "累计投入资产"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:24
+msgid "Total Borrowed Cash"
+msgstr "累计借入现金"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:25
+msgid "Total Borrowed Assets"
+msgstr "累计借入资产"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:26
+msgid "Total Dividends"
+msgstr "累计红利"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:27
+msgid "Cash Balance"
+msgstr "现金余额"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:28
+msgid "Open Position Net Value"
+msgstr "未平仓头寸净值"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:29
+msgid "Current Total Assets"
+msgstr "当前总资产"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:30
+msgid "Total Cost of Closed Trades"
+msgstr "已平仓交易总成本"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:31
+msgid "Total Net Profit of Closed Trades"
+msgstr "已平仓净利润总额"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:32
+msgid "Max Cash Usage per Trade %"
+msgstr "单笔交易最大占用现金比例%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:33
+msgid "Avg Cash Usage per Trade %"
+msgstr "交易平均占用现金比例%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:34
+msgid "Open Position Account Return %"
+msgstr "未平仓帐户收益率%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:35
+msgid "Closed Trade Account Return %"
+msgstr "已平仓帐户收益率%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:36
+msgid "Account CAGR %"
+msgstr "帐户年复合收益率%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:37
+msgid "Account Avg Annual Return %"
+msgstr "帐户平均年收益率%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:38
+msgid "Total Profit of Winning Trades"
+msgstr "赢利交易赢利总额"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:39
+msgid "Total Loss of Losing Trades"
+msgstr "亏损交易亏损总额"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:40
+msgid "Total Closed Trades"
+msgstr "已平仓交易总数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:41
+msgid "Number of Winning Trades"
+msgstr "赢利交易数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:42
+msgid "Number of Losing Trades"
+msgstr "亏损交易数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:43
+msgid "Win Rate %"
+msgstr "赢利交易比例%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:44
+msgid "Profit Expectancy"
+msgstr "赢利期望值"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:45
+msgid "Avg Profit per Winning Trade"
+msgstr "赢利交易平均赢利"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:46
+msgid "Avg Loss per Losing Trade"
+msgstr "亏损交易平均亏损"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:47
+msgid "Avg Win / Avg Loss Ratio"
+msgstr "平均赢利/平均亏损比例"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:48
+msgid "Profit Factor"
+msgstr "净赢利/亏损比例"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:49
+msgid "Largest Single Win"
+msgstr "最大单笔赢利"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:50
+msgid "Largest Single Win %"
+msgstr "最大单笔盈利百分比%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:51
+msgid "Largest Single Loss"
+msgstr "最大单笔亏损"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:52
+msgid "Largest Single Loss %"
+msgstr "最大单笔亏损百分比%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:53
+msgid "Avg Holding Period of Winning Trades"
+msgstr "赢利交易平均持仓时间"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:54
+msgid "Max Holding Period of Winning Trades"
+msgstr "赢利交易最大持仓时间"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:55
+msgid "Avg Holding Period of Losing Trades"
+msgstr "亏损交易平均持仓时间"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:56
+msgid "Max Holding Period of Losing Trades"
+msgstr "亏损交易最大持仓时间"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:57
+msgid "Total Time Flat"
+msgstr "空仓总时间"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:58
+msgid "Time Flat / Total Time %"
+msgstr "空仓时间/总时间%"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:59
+msgid "Avg Time Flat"
+msgstr "平均空仓时间"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:60
+msgid "Max Time Flat"
+msgstr "最长空仓时间"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:61
+msgid "Max Consecutive Wins"
+msgstr "最大连续赢利笔数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:62
+msgid "Max Consecutive Losses"
+msgstr "最大连续亏损笔数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:63
+msgid "Max Consecutive Win Amount"
+msgstr "最大连续赢利金额"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:64
+msgid "Max Consecutive Loss Amount"
+msgstr "最大连续亏损金额"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:65
+msgid "R-Multiple Expectancy"
+msgstr "R乘数期望值"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:66
+msgid "Trade Opportunities per Year"
+msgstr "交易机会频率/年"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:67
+msgid "Annual Expected R-Multiple"
+msgstr "年度期望R乘数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:68
+msgid "Avg R-Multiple of Winning Trades"
+msgstr "赢利交易平均R乘数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:69
+msgid "Avg R-Multiple of Losing Trades"
+msgstr "亏损交易平均R乘数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:70
+msgid "Max Single Win R-Multiple"
+msgstr "最大单笔赢利R乘数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:71
+msgid "Max Single Loss R-Multiple"
+msgstr "最大单笔亏损R乘数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:72
+msgid "Max Consecutive Win R-Multiple"
+msgstr "最大连续赢利R乘数"
+
+#: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:73
+msgid "Max Consecutive Loss R-Multiple"
+msgstr "最大连续亏损R乘数"
 
 #: hikyuu/draw/report/factor_analysis_report.py:607
 #, python-brace-format
@@ -1194,8 +1418,7 @@ msgid "none"
 msgstr "无"
 
 #: hikyuu/draw/report/factor_analysis_report.py:58
-msgid ""
-"keep the factor: prefer the top-score group as the long side"
+msgid "keep the factor: prefer the top-score group as the long side"
 msgstr "保留该因子：优先以最高分组作为多头层"
 
 #: hikyuu/draw/report/factor_analysis_report.py:60
@@ -1230,8 +1453,8 @@ msgstr "保留该因子：做多最高分组、做空最低分组"
 
 #: hikyuu/draw/report/factor_analysis_report.py:72
 msgid ""
-"keep the factor inversely: long the bottom-score group and short the top-score "
-"group (or negate the factor)"
+"keep the factor inversely: long the bottom-score group and short the top-"
+"score group (or negate the factor)"
 msgstr "反向使用该因子：做多最低分组、做空最高分组（或将因子取负）"
 
 #: hikyuu/draw/report/factor_analysis_report.py:75
@@ -1249,172 +1472,13 @@ msgstr "反向可用：做多最低分组、做空最高分组（或将因子取
 msgid "Real short book ({}) ann ret: {}"
 msgstr "真实空头账本（{}）年化收益: {}"
 
-
 #: hikyuu/draw/report/factor_analysis_report.py:630
 #, python-brace-format
 msgid ""
-"Short playback (approximate Mode B): target overlap = {ov}, "
-"short MV/NAV = {ex}"
-msgstr "空头账本为近似回放（Mode B）：目标重合度 = {ov}，空头市值/净资产 = {ex}"
-
-#~ msgid "Account Initial Capital"
-#~ msgstr "帐户初始金额"
-
-#~ msgid "Total Invested Principal"
-#~ msgstr "累计投入本金"
-
-#~ msgid "Total Invested Assets"
-#~ msgstr "累计投入资产"
-
-#~ msgid "Total Borrowed Cash"
-#~ msgstr "累计借入现金"
-
-#~ msgid "Total Borrowed Assets"
-#~ msgstr "累计借入资产"
-
-#~ msgid "Total Dividends"
-#~ msgstr "累计红利"
-
-#~ msgid "Cash Balance"
-#~ msgstr "现金余额"
-
-#~ msgid "Open Position Net Value"
-#~ msgstr "未平仓头寸净值"
-
-#~ msgid "Current Total Assets"
-#~ msgstr "当前总资产"
-
-#~ msgid "Total Cost of Closed Trades"
-#~ msgstr "已平仓交易总成本"
-
-#~ msgid "Total Net Profit of Closed Trades"
-#~ msgstr "已平仓净利润总额"
-
-#~ msgid "Max Cash Usage per Trade %"
-#~ msgstr "单笔交易最大占用现金比例%"
-
-#~ msgid "Avg Cash Usage per Trade %"
-#~ msgstr "交易平均占用现金比例%"
-
-#~ msgid "Open Position Account Return %"
-#~ msgstr "未平仓帐户收益率%"
-
-#~ msgid "Closed Trade Account Return %"
-#~ msgstr "已平仓帐户收益率%"
-
-#~ msgid "Account CAGR %"
-#~ msgstr "帐户年复合收益率%"
-
-#~ msgid "Account Avg Annual Return %"
-#~ msgstr "帐户平均年收益率%"
-
-#~ msgid "Total Profit of Winning Trades"
-#~ msgstr "赢利交易赢利总额"
-
-#~ msgid "Total Loss of Losing Trades"
-#~ msgstr "亏损交易亏损总额"
-
-#~ msgid "Total Closed Trades"
-#~ msgstr "已平仓交易总数"
-
-#~ msgid "Number of Winning Trades"
-#~ msgstr "赢利交易数"
-
-#~ msgid "Number of Losing Trades"
-#~ msgstr "亏损交易数"
-
-#~ msgid "Win Rate %"
-#~ msgstr "赢利交易比例%"
-
-#~ msgid "Profit Expectancy"
-#~ msgstr "赢利期望值"
-
-#~ msgid "Avg Profit per Winning Trade"
-#~ msgstr "赢利交易平均赢利"
-
-#~ msgid "Avg Loss per Losing Trade"
-#~ msgstr "亏损交易平均亏损"
-
-#~ msgid "Avg Win / Avg Loss Ratio"
-#~ msgstr "平均赢利/平均亏损比例"
-
-#~ msgid "Profit Factor"
-#~ msgstr "净赢利/亏损比例"
-
-#~ msgid "Largest Single Win"
-#~ msgstr "最大单笔赢利"
-
-#~ msgid "Largest Single Win %"
-#~ msgstr "最大单笔盈利百分比%"
-
-#~ msgid "Largest Single Loss"
-#~ msgstr "最大单笔亏损"
-
-#~ msgid "Largest Single Loss %"
-#~ msgstr "最大单笔亏损百分比%"
-
-#~ msgid "Avg Holding Period of Winning Trades"
-#~ msgstr "赢利交易平均持仓时间"
-
-#~ msgid "Max Holding Period of Winning Trades"
-#~ msgstr "赢利交易最大持仓时间"
-
-#~ msgid "Avg Holding Period of Losing Trades"
-#~ msgstr "亏损交易平均持仓时间"
-
-#~ msgid "Max Holding Period of Losing Trades"
-#~ msgstr "亏损交易最大持仓时间"
-
-#~ msgid "Total Time Flat"
-#~ msgstr "空仓总时间"
-
-#~ msgid "Time Flat / Total Time %"
-#~ msgstr "空仓时间/总时间%"
-
-#~ msgid "Avg Time Flat"
-#~ msgstr "平均空仓时间"
-
-#~ msgid "Max Time Flat"
-#~ msgstr "最长空仓时间"
-
-#~ msgid "Max Consecutive Wins"
-#~ msgstr "最大连续赢利笔数"
-
-#~ msgid "Max Consecutive Losses"
-#~ msgstr "最大连续亏损笔数"
-
-#~ msgid "Max Consecutive Win Amount"
-#~ msgstr "最大连续赢利金额"
-
-#~ msgid "Max Consecutive Loss Amount"
-#~ msgstr "最大连续亏损金额"
-
-#~ msgid "R-Multiple Expectancy"
-#~ msgstr "R乘数期望值"
-
-#~ msgid "Trade Opportunities per Year"
-#~ msgstr "交易机会频率/年"
-
-#~ msgid "Annual Expected R-Multiple"
-#~ msgstr "年度期望R乘数"
-
-#~ msgid "Avg R-Multiple of Winning Trades"
-#~ msgstr "赢利交易平均R乘数"
-
-#~ msgid "Avg R-Multiple of Losing Trades"
-#~ msgstr "亏损交易平均R乘数"
-
-#~ msgid "Max Single Win R-Multiple"
-#~ msgstr "最大单笔赢利R乘数"
-
-#~ msgid "Max Single Loss R-Multiple"
-#~ msgstr "最大单笔亏损R乘数"
-
-#~ msgid "Max Consecutive Win R-Multiple"
-#~ msgstr "最大连续赢利R乘数"
-
-#~ msgid "Max Consecutive Loss R-Multiple"
-#~ msgstr "最大连续亏损R乘数"
+"Short playback (approximate Mode B): target overlap = {ov}, short MV/NAV = "
+"{ex}"
+msgstr ""
+"空头账本为近似回放（Mode B）：目标重合度 = {ov}，空头市值/净资产 = {ex}"
 
 #~ msgid "**  [PF] Position adjustment will be made today.  **"
 #~ msgstr "**  [PF] 调仓日, 进行调仓处理                     **"
