@@ -348,10 +348,19 @@ The custom signal generator interfaces:
     with a MultiSystem)");
 
     m.def("SG_Cycle", SG_Cycle, R"(SG_Cycle()
-    
+
     A special SG that emits a buy signal on the rebalancing days injected by a MultiSystem before
     the run; it stays silent when no day is injected. A day without a bar of the instrument (a
     halt) keeps the signal but nothing can fill it, it is not shifted to the next bar)");
+
+    m.def("SG_CycleShort", SG_CycleShort, R"(SG_CycleShort()
+
+    The short-side cycle signal: like SG_Cycle, it consumes the rebalancing days injected by a
+    MultiSystem before the run, but emits a SELL signal on each of them. With no long position
+    held, the sell signal opens a real short (sellShort) on the selected members, and the members
+    leaving the group are covered by the zero-quota clearing of the portfolio. The trade accounts
+    need the borrow-stock permission (support_borrow_stock set on the system and on the portfolio)
+    for the shorts to be opened. It stays silent when no day is injected.)");
 
     m.def("SG_Manual", SG_Manual, R"(SG_Manual()
 

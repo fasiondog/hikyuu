@@ -9,6 +9,7 @@ void registerSignalParts() {
     registerPart_SG_Cross();
     registerPart_SG_CrossGold();
     registerPart_SG_Cycle();
+    registerPart_SG_CycleShort();
     registerPart_SG_Flex();
     registerPart_SG_Manual();
     registerPart_SG_OneSide();

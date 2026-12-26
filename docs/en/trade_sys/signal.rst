@@ -90,6 +90,11 @@ When technical indicators are used to decide entries and exits, the rule almost 
                 <td>A special SG that emits a buy signal on the rebalancing days injected by a MultiSystem before the run</td>
             </tr>
             <tr>
+                <td><a href="#target-section">SG_CycleShort</a></td>
+                <td>Rebalance cycle sell signal generator</td>
+                <td>A special SG that emits a sell signal on the rebalancing days injected by a MultiSystem before the run; with no long position held it opens a real short, usually for building a real short book (support_borrow_stock required)</td>
+            </tr>
+            <tr>
                 <td><a href="#target-section">SG_Manual</a></td>
                 <td>Manual signal generator</td>
                 <td>A special SG whose signals are added by hand, for tests or the external signal import</td>
@@ -248,6 +253,16 @@ Rebalance Cycle Buy Signal Generator
     A custom Python cycle signal can read the injected days in ``_calculate`` via ``get_cycle_dates()``.
     A cycle signal usually fits the selectors that admit on a schedule (e.g. ``SE_Fixed``); see the **cycle** common-parameter note above for the ``SE_Signal`` combination limit.
     The days follow the driving axis: when the instrument has no bar on such a day (a halt, or a calendar day without a bar under ``axis_mode=calendar``), the scheduled buy is not filled and is not shifted to the first bar after the halt.
+
+
+Rebalance Cycle Sell Signal Generator
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. py:function:: SG_CycleShort()
+
+    The short-side counterpart of SG_Cycle: it reads the rebalancing days injected by a MultiSystem before the run as well, but emits a **SELL** signal on each of them.
+    With no long position held, the sell signal opens a real short (sellShort); the members leaving the group are covered by the zero-quota clearing of the portfolio (buyShort).
+    Both the sub-system accounts and the portfolio account need the borrow-stock permission (``support_borrow_stock``), otherwise opening a short is rejected. It stays silent when no day is injected.
 
 
 Manual Signal Generator

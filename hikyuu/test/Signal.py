@@ -303,6 +303,36 @@ class TestSGCycleDates(unittest.TestCase):
         self.assertEqual(len(sg.get_cycle_dates()), 0)
         self.assertEqual(len(sg.get_buy_signal()), 0)
 
+    def test_cycle_short_signals(self):
+        """SG_CycleShort emits a SELL signal on each declared rebalancing day"""
+        kdata = sm['sh000001'].get_kdata(Query(-200))
+        self.assertFalse(kdata.empty())
+        d50 = kdata[50].datetime
+        d100 = kdata[100].datetime
+        d150 = kdata[150].datetime
+
+        sg = SG_CycleShort()
+        self.assertTrue(sg.get_param("cycle"))
+        sg.to = kdata
+        self.assertEqual(len(sg.get_sell_signal()), 0)
+        self.assertEqual(len(sg.get_buy_signal()), 0)
+
+        sg.set_cycle_dates([d150, d50, d50, Datetime(299901010000)])
+        self.assertEqual(len(sg.get_sell_signal()), 2)
+        self.assertTrue(sg.should_sell(d50))
+        self.assertTrue(sg.should_sell(d150))
+        self.assertEqual(sg.get_sell_value(d50), -1.0)
+        self.assertEqual(len(sg.get_buy_signal()), 0)
+
+        # the declared day stays put even when the instrument has no bar on it
+        nonbar = d50 + Days(1)
+        while kdata.get_pos(nonbar) is not None and nonbar < d100:
+            nonbar = nonbar + Days(1)
+        self.assertIsNone(kdata.get_pos(nonbar))
+        sg.set_cycle_dates([nonbar])
+        self.assertEqual(len(sg.get_sell_signal()), 1)
+        self.assertEqual(sg.get_sell_value(nonbar), -1.0)
+
 
 class TestSGManual(unittest.TestCase):
     """The manual signal generator accepts pre-seeded signals"""

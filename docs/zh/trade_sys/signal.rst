@@ -90,6 +90,11 @@
                 <td>一个特殊的SG，在 MultiSystem 运行前注入的调仓日产生买入信号</td>
             </tr>
             <tr>
+                <td><a href="#target-section">SG_CycleShort</a></td>
+                <td>调仓周期卖出信号指示器</td>
+                <td>一个特殊的SG，在 MultiSystem 运行前注入的调仓日产生卖出信号；无多头持仓时开立真实空头，通常用于构建真实空头组合（需开启 support_borrow_stock）</td>
+            </tr>
+            <tr>
                 <td><a href="#target-section">SG_Manual</a></td>
                 <td>手工信号指示器</td>
                 <td>信号只能手工加入，用于测试或外部信号导入</td>
@@ -249,6 +254,16 @@
     周期信号通常用于按日程入选的选择器（如 ``SE_Fixed``），与 ``SE_Signal`` 的组合限制见上文 **cycle** 公共参数说明。
     调仓日按驱动轴声明：若该日该标的无 K 线（停牌，或 ``axis_mode=calendar`` 下市场日历有该日而标的无 bar），
     买入不会成交，也不会顺延到复牌后的首个 bar。
+
+
+调仓周期卖出信号指示器
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. py:function:: SG_CycleShort()
+
+    与 SG_Cycle 对应的空头侧信号：同样读取 MultiSystem 运行前注入的调仓日，但在每个调仓日产生**卖出**信号。
+    子系统无多头持仓时，卖出信号将开立真实空头（sellShort）；调仓日离开组合的成员由组合的零配额清算自动回补（buyShort）。
+    子系统与组合账本均需开启 ``support_borrow_stock`` 融券权限，否则开空被拒绝。未注入调仓日时保持静默。
 
 
 手工信号指示器

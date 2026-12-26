@@ -15,6 +15,7 @@
 #include <hikyuu/trade_sys/signal/crt/SG_Cross.h>
 #include <hikyuu/trade_sys/signal/crt/SG_CrossGold.h>
 #include <hikyuu/trade_sys/signal/crt/SG_Cycle.h>
+#include <hikyuu/trade_sys/signal/crt/SG_CycleShort.h>
 #include <hikyuu/trade_sys/signal/crt/SG_Single.h>
 #include <hikyuu/trade_sys/signal/crt/SG_Logic.h>
 #include <hikyuu/trade_sys/signal/crt/SG_Manual.h>
@@ -762,6 +763,47 @@ TEST_CASE("test_SG_Cycle_injected_dates") {
     sg->startCycle(t2, k[15].datetime);
     CHECK_UNARY(sg->getBuySignal().size() == 3);
     CHECK_EQ(sg->getBuyValue(t2), 1.0);
+}
+
+/** @par Test points */
+TEST_CASE("test_SG_CycleShort_injected_dates") {
+    StockManager &sm = StockManager::instance();
+    KData k = sm.getStock("sh000001").getKData(KQuery(0, 30));
+    if (k.size() < 25) {
+        return;
+    }
+
+    Datetime t0 = k[5].datetime;
+    Datetime t1 = k[20].datetime;
+
+    /** @arg a cycle-short signal stays silent without the declared rebalancing days */
+    SignalPtr sg = SG_CycleShort();
+    CHECK_UNARY(sg->getParam<bool>("cycle"));
+    sg->setTO(k);
+    CHECK_UNARY(sg->getSellSignal().empty());
+    CHECK_UNARY(sg->getBuySignal().empty());
+
+    /** @arg cycle cannot be turned off once the signal is a cycle-short signal */
+    CHECK_THROWS(sg->setParam<bool>("cycle", false));
+
+    /** @arg the declared days inside the trading object are emitted as the sell signals, the
+     * outside ones ignored (the sell signal value is negative by convention) */
+    sg->setCycleDates({t0, t1, k.back().datetime + Days(1)});
+    CHECK_UNARY(sg->getSellSignal().size() == 2);
+    CHECK_EQ(sg->getSellValue(t0), -1.0);
+    CHECK_EQ(sg->getSellValue(t1), -1.0);
+    CHECK_UNARY(sg->getBuySignal().empty());
+
+    /** @arg the injected day stays put even when the instrument has no bar on it */
+    Datetime t2 = t0 + Days(1);
+    while (t2 < t1 && k.getPos(t2) != Null<size_t>()) {
+        t2 = t2 + Days(1);
+    }
+    CHECK_UNARY(t2 < t1);
+    CHECK_UNARY(k.getPos(t2) == Null<size_t>());
+    sg->setCycleDates({t2});
+    CHECK_UNARY(sg->getSellSignal().size() == 1);
+    CHECK_EQ(sg->getSellValue(t2), -1.0);
 }
 
 /** @par Test points */

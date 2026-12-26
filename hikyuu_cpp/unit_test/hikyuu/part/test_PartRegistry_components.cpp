@@ -28,7 +28,7 @@ TEST_CASE("test_registerComponentParts") {
     auto& reg = PartRegistry::instance();
 
     /** @arg every category matches the built-in components of the core library */
-    CHECK_EQ(reg.getNameList(PartType::SG).size(), 10);
+    CHECK_EQ(reg.getNameList(PartType::SG).size(), 11);
     CHECK_EQ(reg.getNameList(PartType::MM).size(), 9);
     CHECK_EQ(reg.getNameList(PartType::ST).size(), 3);
     CHECK_EQ(reg.getNameList(PartType::PG).size(), 3);
@@ -90,7 +90,7 @@ TEST_CASE("test_registerComponentParts") {
             CHECK_UNARY(inserted);
         }
     }
-    CHECK_EQ(names.size(), 212);
+    CHECK_EQ(names.size(), 213);
 }
 
 /** @par Test points */

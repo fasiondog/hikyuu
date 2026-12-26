@@ -19,13 +19,13 @@ from hikyuu.hub import HubNameError, PartNotFoundError
 class PartTest(unittest.TestCase):
     def test_registry(self):
         reg = hikyuu.PartRegistry.instance()
-        self.assertEqual(reg.size(), 212)
+        self.assertEqual(reg.size(), 213)
         self.assertTrue(reg.has("core.ind.ma"))
         self.assertTrue(reg.has("core.ind.MA"))
         self.assertFalse(reg.has("core.ind.nonexistent"))
 
         names = reg.get_name_list()
-        self.assertEqual(len(names), 212)
+        self.assertEqual(len(names), 213)
         self.assertIn("core.ind.ma", names)
 
         ind_names = reg.get_name_list(hikyuu.PartType.IND)
@@ -333,7 +333,7 @@ class PartTest(unittest.TestCase):
             hikyuu.release_python_parts()
 
         self.assertFalse(reg.has("core.ind.pyma"))
-        self.assertEqual(reg.size(), 212)
+        self.assertEqual(reg.size(), 213)
 
     def test_python_part_conflict(self):
         def make_meta(name):
@@ -372,7 +372,7 @@ class PartTest(unittest.TestCase):
 
         self.assertFalse(reg.has("core.ind.pyma2"))
         self.assertTrue(reg.has("core.ind.ma"))
-        self.assertEqual(reg.size(), 212)
+        self.assertEqual(reg.size(), 213)
 
     def test_python_part_bad_return(self):
         meta = hikyuu.PartMeta()
