@@ -27,6 +27,7 @@
 .clangd
 .vs
 .ipynb_checkpoints
+output/
 *.pkl
 
 # AI Tools

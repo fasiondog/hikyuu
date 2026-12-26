@@ -36,11 +36,19 @@ by reusing the hikyuu.draw plotting primitives
 from .ic_report import FactorICReport
 from .layer_report import LayerReturnReport
 from .attribution_report import AttributionReport
+from .factor_analysis_report import (
+    FactorAnalysisReport, ICIR_THRESHOLD, MONO_THRESHOLD, P_THRESHOLD, factor_verdict
+)
 from .charts import save_png
 
 __all__ = [
     'FactorICReport',
     'LayerReturnReport',
     'AttributionReport',
+    'FactorAnalysisReport',
+    'factor_verdict',
     'save_png',
+    'P_THRESHOLD',
+    'ICIR_THRESHOLD',
+    'MONO_THRESHOLD',
 ]

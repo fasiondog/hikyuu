@@ -55,7 +55,10 @@ def _resolve_dates(dates):
     if dates is None:
         return None
     if isinstance(dates, Query):
-        return list(get_kdata("sh000001", dates).get_datetime_list())
+        resolved = list(get_kdata("sh000001", dates).get_datetime_list())
+        if len(resolved) == 0:
+            raise ValueError("the dates argument is empty")
+        return resolved
     if isinstance(dates, (str, bytes)) or not hasattr(dates, "__len__"):
         raise TypeError(f"unsupported dates type: {type(dates).__name__}")
     if len(dates) == 0:
@@ -122,11 +125,20 @@ class LayerReturnReport:
     :param updown_scheme: the up/down color scheme of the return-like panels, "intl"
         (default, gains in green, losses in red) or "cn" (the A-share red up, green
         down convention)
+    :param short_layers: the optional name list of the real short-book layers; in the
+        long-short spread the bottom side contributes its own returns when it is a
+        short book (the book already earns the inverse of the price move) and the
+        negated ones when it is a long book; the top side always contributes its own
+        returns
     :param name: the sheet title name (e.g. the factor name)
     """
 
     def __init__(self, layers, dates=None, names=None, is_nav=True, top=None, bottom=None,
-                 turnover=None, ann_days=244, updown_scheme="intl", name=None):
+                 turnover=None, ann_days=244, updown_scheme="intl", short_layers=None,
+                 name=None):
+        if short_layers is not None and (isinstance(short_layers, (str, bytes))
+                                         or not hasattr(short_layers, "__len__")):
+            raise TypeError("short_layers must be a sized sequence of the layer names")
         self.layers = layers
         self.dates = dates
         self.names = names
@@ -136,6 +148,7 @@ class LayerReturnReport:
         self.turnover = turnover
         self.ann_days = ann_days
         self.updown_scheme = check_updown_scheme(updown_scheme)
+        self.short_layers = {str(s) for s in short_layers} if short_layers is not None else set()
         self.name = name
         self.series = []
         self.rets = []
@@ -179,6 +192,9 @@ class LayerReturnReport:
         lengths = {len(s["values"]) for s in self.series}
         if len(lengths) > 1:
             raise ValueError("the layer series lengths differ; align them first")
+        unknown = self.short_layers - {s["name"] for s in self.series}
+        if unknown:
+            raise ValueError(f"no layer named {sorted(unknown)[0]!r} for the short books")
         # the spread pairs the returns positionally, so the dated layers must share the dates
         dated = [s["dates"] for s in self.series if s["dates"] is not None]
         if len(dated) > 1 and any(d != dated[0] for d in dated[1:]):
@@ -239,7 +255,10 @@ class LayerReturnReport:
         i_bottom = _layer_index(self.bottom, n - 1)
         top_rets, bottom_rets = self.rets[i_top], self.rets[i_bottom]
         dates = self.series[i_top]["dates"]
-        spread = [a - b if not (math.isnan(a) or math.isnan(b)) else float("nan")
+        # a real short book already earns the inverse of the price move: add its returns
+        bottom_short = self.series[i_bottom]["name"] in self.short_layers
+        sign = 1.0 if bottom_short else -1.0
+        spread = [a + sign * b if not (math.isnan(a) or math.isnan(b)) else float("nan")
                   for a, b in zip(top_rets, bottom_rets)]
         self.spread = {"name": "LS", "dates": dates, "values": spread}
         self.cum_spread = {"name": "Cum LS", "dates": dates, "values": cum_compound(spread)}

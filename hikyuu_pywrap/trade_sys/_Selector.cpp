@@ -534,7 +534,15 @@ void export_Selector(py::module& m) {
         A non-None filter replaces the default SCFilter_IgnoreNan() entirely instead of chaining
         after it. To keep NaN scores excluded while filtering or grouping, chain it explicitly,
         e.g. ``filter=SCFilter_IgnoreNan() | SCFilter_Group(n, i)``. The same applies to
-        ``set_scores_filter``.)");
+        ``set_scores_filter``.
+
+    .. note::
+        ``set_param("mf_recover_type", recover_type)`` forces the MF factor scores to be computed
+        with a fixed recovery type (``Query.NO_RECOVER`` / ``Query.FORWARD`` / ``Query.BACKWARD`` etc.;
+        by default it follows the driving query's recovery). Use it to separate MF scoring from
+        trading fills: SYS trading backtests should
+        use non-forward prices (e.g. ``Query.NO_RECOVER`` to avoid look-ahead bias), while MF scoring
+        can use forward-adjusted prices (e.g. ``mf_recover_type=Query.FORWARD``).)");
     // Add the overloads supporting the FactorSet and the Indicator sequence
     m.def(
       "SE_MultiFactor2",
@@ -594,6 +602,14 @@ void export_Selector(py::module& m) {
         after it. To keep NaN scores excluded while filtering or grouping, chain it explicitly,
         e.g. ``filter=SCFilter_IgnoreNan() | SCFilter_Group(n, i)``. The same applies to
         ``set_scores_filter``.
+
+    .. note::
+        ``set_param("mf_recover_type", recover_type)`` forces the MF factor scores to be computed
+        with a fixed recovery type (``Query.NO_RECOVER`` / ``Query.FORWARD`` / ``Query.BACKWARD`` etc.;
+        by default it follows the driving query's recovery). Use it to separate MF scoring from
+        trading fills: SYS trading backtests should
+        use non-forward prices (e.g. ``Query.NO_RECOVER`` to avoid look-ahead bias), while MF scoring
+        can use forward-adjusted prices (e.g. ``mf_recover_type=Query.FORWARD``).
 
     .. code-block:: python
     

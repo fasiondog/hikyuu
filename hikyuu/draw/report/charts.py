@@ -190,8 +190,13 @@ def cum_compound(values, base=1.0):
     return out
 
 
-def ic_stats(values):
-    """The summary statistics of an IC series: n / mean / std / IR / t / p / skew / kurtosis."""
+def ic_stats(values, overlap=1):
+    """The summary statistics of an IC series: n / mean / std / IR / t / p / skew / kurtosis.
+
+    :param int overlap: the forward-return window of the IC series; when greater than 1,
+        adjacent IC observations share overlap-1 days and the naive t is deflated by
+        sqrt(overlap) before the normal-approximation p value is derived
+    """
     finite = [v for v in values if not math.isnan(v)]
     n = len(finite)
     if n == 0:
@@ -200,6 +205,8 @@ def ic_stats(values):
     std = math.sqrt(sum((v - mean) ** 2 for v in finite) / (n - 1)) if n > 1 else 0.0
     ir = mean / std if std > 0 else float("nan")
     t = mean / std * math.sqrt(n) if std > 0 else float("nan")
+    if overlap and overlap > 1 and math.isfinite(t):
+        t /= math.sqrt(overlap)
     # the p value of the one-sample t test, normal approximation (n is large here)
     p = math.erfc(abs(t) / math.sqrt(2)) if std > 0 else float("nan")
     pop_std = math.sqrt(sum((v - mean) ** 2 for v in finite) / n) if n else 0.0

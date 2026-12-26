@@ -13,32 +13,31 @@ import os
 
 os.environ.setdefault("MPLBACKEND", "Agg")
 
-import contextlib
-import io
-import math
-import tempfile
-import unittest
-
-import matplotlib.pyplot as plt
-from matplotlib.colors import to_rgba
-
-from test_init import *
-
-import numpy as np
-import pandas as pd
-
-from hikyuu import constant
-from hikyuu.draw.report import FactorICReport, LayerReturnReport, AttributionReport, save_png
-from hikyuu.draw.report import charts as report_charts
+from hikyuu.draw.report.factor_analysis_report import (_ann_days_for_query, _spearman,
+                                                       _suggestion, VERDICTS)
+from hikyuu.draw.report.normalize import (to_series, normalize_attribution,
+                                          normalize_factor_set, normalize_kline,
+                                          normalize_play_output)
 from hikyuu.draw.report.charts import (acf_data, create_sheet, cum_compound, cum_sum,
                                        draw_mean_line, draw_matrix_heatmap,
                                        draw_monthly_heatmap, draw_stats_heatmap, ic_stats,
                                        monthly_mean_matrix, monthly_return_matrix,
                                        nav_to_returns, plot_series, qq_data, return_stats,
                                        rolling_mean, updown_cmap, updown_colors)
-from hikyuu.draw.report.normalize import (to_series, normalize_attribution,
-                                          normalize_factor_set, normalize_kline,
-                                          normalize_play_output)
+from hikyuu.draw.report import charts as report_charts
+from hikyuu.draw.report import (FactorICReport, LayerReturnReport, AttributionReport,
+                                FactorAnalysisReport, factor_verdict, save_png)
+from hikyuu import constant
+import pandas as pd
+import numpy as np
+from test_init import *
+from matplotlib.colors import to_rgba
+import matplotlib.pyplot as plt
+import unittest
+import tempfile
+import math
+import io
+import contextlib
 
 
 class ReportNormalizeTest(unittest.TestCase):
@@ -229,6 +228,19 @@ class ReportChartsTest(unittest.TestCase):
         self.assertAlmostEqual(s["p"], 1.0)
         self.assertIsNone(ic_stats([]))
         self.assertIsNone(ic_stats([float("nan")]))
+
+    def test_ic_stats_overlap(self):
+        # an overlapping forward-return window deflates the naive t by sqrt(overlap)
+        vals = [0.10, 0.20, 0.05, 0.15, 0.12, 0.18, 0.08, 0.14]
+        naive = ic_stats(vals)
+        adj = ic_stats(vals, overlap=4)
+        self.assertAlmostEqual(adj["t"], naive["t"] / 2.0)
+        self.assertAlmostEqual(adj["p"], math.erfc(abs(adj["t"]) / math.sqrt(2.0)))
+        self.assertGreater(adj["p"], naive["p"])
+        # overlap 1 / 0 / None leave the naive statistics untouched
+        for ov in (0, 1, None):
+            self.assertAlmostEqual(ic_stats(vals, overlap=ov)["t"], naive["t"])
+            self.assertAlmostEqual(ic_stats(vals, overlap=ov)["p"], naive["p"])
 
     def test_monthly_mean_matrix(self):
         dates = [Datetime(202001050000), Datetime(202001200000), Datetime(202003020000)]
@@ -618,6 +630,28 @@ class ReportRenderTest(unittest.TestCase):
                                  turnover={"top": [0.1] * (n - 2)}).prepare()
         self.assertIsNone(rep2.turnover_series[0]["dates"])
 
+    def test_layer_report_short_layers(self):
+        # a short book already earns the inverse of the price move: the spread adds its
+        # returns instead of subtracting the long-book ones
+        dates = [Datetime(202001030000), Datetime(202001060000), Datetime(202001070000)]
+        layers = {"top": {"dates": dates, "values": [100.0, 110.0, 99.0]},
+                  "bottom": {"dates": dates, "values": [100.0, 105.0, 107.0]}}
+        lr = LayerReturnReport(layers).prepare()
+        self.assertAlmostEqual(lr.spread["values"][1], 0.05)
+        lr2 = LayerReturnReport(layers, short_layers=["bottom"]).prepare()
+        self.assertEqual(lr2.short_layers, {"bottom"})
+        self.assertAlmostEqual(lr2.spread["values"][1], 0.15)
+        self.assertAlmostEqual(lr2.spread["values"][2],
+                               lr2.rets[0][2] + lr2.rets[1][2])
+        # the sides remain selectable by name; an unknown short book is rejected
+        lr3 = LayerReturnReport(layers, short_layers=["top"], top="bottom",
+                                bottom="top").prepare()
+        self.assertAlmostEqual(lr3.spread["values"][1], 0.15)
+        with self.assertRaises(ValueError):
+            LayerReturnReport(layers, short_layers=["missing"]).prepare()
+        with self.assertRaises(TypeError):
+            LayerReturnReport(layers, short_layers="bottom").prepare()
+
     def test_layer_report_render(self):
         dates = sm["sh000001"].get_kdata(Query(-60)).get_datetime_list()
         values = [100 + (5 if i % 2 else -3) for i in range(len(dates))]
@@ -914,11 +948,625 @@ class ReportRenderTest(unittest.TestCase):
         plt.close("all")
 
 
+class FactorAnalysisTest(unittest.TestCase):
+    def _stats(self, p, ir, mean):
+        # a minimal ic_stats-shaped dict for the verdict mapping tests
+        return {"n": 100, "mean": mean, "std": 0.1, "ir": ir, "t": mean / 0.01,
+                "p": p, "skew": 0.0, "kurt": 0.0, "pos_ratio": 0.5}
+
+    def _pool(self):
+        # the A-share stocks carrying 2011 data in the test data (no index)
+        return [sm['sz000002'], sm['sz000001'], sm['sh600004'],
+                sm['sh600000'], sm['sz000004'], sm['sh600005']]
+
+    def test_spearman(self):
+        self.assertAlmostEqual(_spearman([1, 2, 3, 4], [10, 20, 30, 40]), 1.0)
+        self.assertAlmostEqual(_spearman([1, 2, 3, 4], [40, 30, 20, 10]), -1.0)
+        # the ties are averaged and the non-finite pairs are dropped
+        self.assertAlmostEqual(_spearman([1, 1, 3], [5, 5, 9]), 1.0)
+        self.assertAlmostEqual(_spearman([1, 2, None, 4], [10, 20, float("nan"), 40]), 1.0)
+        # fewer than 3 valid pairs or a constant side carry no correlation
+        self.assertTrue(math.isnan(_spearman([1, 2], [10, 20])))
+        self.assertTrue(math.isnan(_spearman([1, 1, 1], [10, 20, 30])))
+
+    def test_threshold_constants_top_level_export(self):
+        from hikyuu.draw.report import (ICIR_THRESHOLD, MONO_THRESHOLD, P_THRESHOLD,
+                                        factor_verdict as fv_top)
+        from hikyuu.draw.report import __all__ as report_all
+        from hikyuu.draw.report.factor_analysis_report import (
+            ICIR_THRESHOLD as icir_sub, MONO_THRESHOLD as mono_sub,
+            P_THRESHOLD as p_sub, factor_verdict as fv_sub)
+        self.assertEqual(P_THRESHOLD, p_sub)
+        self.assertEqual(ICIR_THRESHOLD, icir_sub)
+        self.assertEqual(MONO_THRESHOLD, mono_sub)
+        self.assertIs(fv_top, fv_sub)
+        for name in ("P_THRESHOLD", "ICIR_THRESHOLD", "MONO_THRESHOLD"):
+            self.assertIn(name, report_all)
+
+    def test_factor_verdict_ic_only(self):
+        # the IC-only mapping: 2 points -> effective, 1 -> weak, 0 -> neutral
+        self.assertEqual(factor_verdict(self._stats(0.001, 0.5, 0.05))["verdict"], "effective")
+        self.assertEqual(factor_verdict(self._stats(0.001, 0.1, 0.05))["verdict"], "weak")
+        self.assertEqual(factor_verdict(self._stats(0.5, 0.1, 0.05))["verdict"], "neutral")
+        # the direction follows the IC mean sign
+        self.assertEqual(factor_verdict(self._stats(0.001, 0.5, -0.05))["direction"],
+                         "negative")
+        self.assertEqual(factor_verdict(self._stats(0.001, 0.5, 0.0))["direction"], "none")
+        # no IC data at all stays neutral
+        self.assertEqual(factor_verdict(None)["verdict"], "neutral")
+
+    def test_factor_verdict_ic_overlap_window(self):
+        # t = 2.0 is significant naively (p ~ 0.0455) but not after deflating for ic_n = 5
+        stats = self._stats(0.0455, 0.1, 0.02)
+        self.assertEqual(factor_verdict(stats)["score"], 1)
+        adj = factor_verdict(stats, ic_n=5)
+        self.assertEqual((adj["score"], adj["verdict"]), (0, "neutral"))
+        # the deflated p is erfc(|t| / sqrt(2 * ic_n))
+        self.assertGreater(math.erfc(2.0 / math.sqrt(10.0)), 0.05)
+
+    def test_factor_verdict_three_layer_monotonicity(self):
+        stats = self._stats(0.001, 0.5, 0.05)
+        ls = {"ann_ret": 12.0}
+        # a single adjacent swap in three layers yields |rank corr| = 0.5 but is not
+        # monotonic and must not earn the monotonicity point
+        swapped = factor_verdict(stats, [15.0, 5.0, 10.0], ls)
+        self.assertAlmostEqual(swapped["monotonicity"], 0.5)
+        self.assertEqual(swapped["score"], 3)
+        self.assertNotEqual(swapped["verdict"], "strong")
+        # the monotonic order earns the point
+        mono = factor_verdict(stats, [15.0, 10.0, 5.0], ls)
+        self.assertEqual((mono["score"], mono["verdict"]), (4, "strong"))
+        # the negative direction mirrors the rule
+        neg = self._stats(0.001, -0.5, -0.05)
+        self.assertEqual(factor_verdict(neg, [5.0, 10.0, 15.0], ls)["score"], 4)
+        self.assertEqual(factor_verdict(neg, [5.0, 15.0, 10.0], ls)["score"], 3)
+        # flat layers are not monotonic either
+        self.assertEqual(factor_verdict(stats, [10.0, 10.0, 10.0], ls)["score"], 3)
+
+    def test_ann_days_for_query(self):
+        start, end = Datetime(20110104), Datetime(20111206)
+        cases = {Query.DAY: 244, Query.WEEK: 52, Query.MONTH: 12, Query.QUARTER: 4,
+                 "HALFYEAR": 2, Query.YEAR: 1, Query.MIN: 58560, Query.MIN5: 11712,
+                 Query.MIN60: 976}
+        for ktype, expected in cases.items():
+            q = Query(start, end, ktype, Query.FORWARD)
+            self.assertEqual(_ann_days_for_query(q), expected)
+        self.assertEqual(_ann_days_for_query(None), 244)
+
+    def test_factor_verdict_with_layers(self):
+        # the rising layer returns along the descending score order back a positive factor
+        rets = [15.0, 10.0, 5.0, 0.0, -5.0]
+        ls = {"ann_ret": 12.0, "sharpe": 1.2}
+        conc = factor_verdict(self._stats(0.001, 0.5, 0.05), rets, ls)
+        self.assertEqual(conc["verdict"], "strong")
+        self.assertEqual(conc["score"], 4)
+        self.assertAlmostEqual(conc["monotonicity"], 1.0)
+        # a lost point drops the verdict one level
+        self.assertEqual(factor_verdict(self._stats(0.001, 0.5, 0.05), rets,
+                                        {"ann_ret": -3.0, "sharpe": -0.3})["verdict"],
+                         "effective")
+        # the reversed layer order breaks the monotonicity point (3 points remain)
+        conc2 = factor_verdict(self._stats(0.001, 0.5, 0.05), list(reversed(rets)), ls)
+        self.assertEqual(conc2["verdict"], "effective")
+        self.assertLess(conc2["monotonicity"], -0.9)
+        # a single layer scores neither the monotonicity nor the layer-only points;
+        # the IC points and the LS point still count (3/4 -> effective)
+        one = factor_verdict(self._stats(0.001, 0.5, 0.05), [15.0], ls)
+        self.assertEqual(one["max_score"], 4)
+        self.assertEqual(one["score"], 3)
+        self.assertEqual(one["verdict"], "effective")
+        self.assertTrue(math.isnan(one["monotonicity"]))
+        # without the LS stats a single layer falls back to the IC-only scale
+        self.assertEqual(factor_verdict(self._stats(0.001, 0.5, 0.05), [15.0])["max_score"], 2)
+
+    def test_factor_verdict_negative_direction(self):
+        # a negative factor is judged on its inverted spread (bottom minus top), so a
+        # strong negative factor reaches the full score
+        rets = [-5.0, 0.0, 5.0, 10.0, 15.0]
+        conc = factor_verdict(self._stats(0.001, -0.5, -0.05), rets, {"ann_ret": 20.0})
+        self.assertEqual(conc["verdict"], "strong")
+        self.assertEqual(conc["score"], 4)
+        self.assertEqual(conc["direction"], "negative")
+        self.assertAlmostEqual(conc["monotonicity"], -1.0)
+        # a negative spread loses the LS point
+        self.assertEqual(factor_verdict(self._stats(0.001, -0.5, -0.05), rets,
+                                        {"ann_ret": -20.0})["verdict"], "effective")
+        # without IC data the direction is unknown: the monotonicity point is not
+        # awarded and the layer-only evidence stays neutral
+        no_ic = factor_verdict(None, [0.2, 0.15, 0.1, 0.05, 0.0], {"ann_ret": 0.2})
+        self.assertEqual(no_ic["max_score"], 4)
+        self.assertEqual(no_ic["score"], 1)
+        self.assertEqual(no_ic["verdict"], "neutral")
+        # two layers cannot score the monotonicity point, so strong is unreachable
+        two = factor_verdict(self._stats(0.001, 0.5, 0.05), [0.1, 0.05], {"ann_ret": 5.0})
+        self.assertEqual(two["max_score"], 4)
+        self.assertEqual(two["score"], 3)
+        self.assertEqual(two["verdict"], "effective")
+        self.assertTrue(math.isnan(two["monotonicity"]))
+        # the LS point is independent of the layer returns
+        ls_only = factor_verdict(self._stats(0.001, 0.5, 0.05), None, {"ann_ret": 5.0})
+        self.assertEqual(ls_only["score"], 3)
+        self.assertEqual(ls_only["verdict"], "effective")
+
+    def test_factor_verdict_nonfinite_and_none_direction(self):
+        # non-finite or out-of-range p never earns the p point
+        for p in (float("inf"), float("-inf"), float("nan"), -0.01):
+            conc = factor_verdict(self._stats(p, 0.5, 0.05))
+            self.assertEqual((conc["score"], conc["verdict"]), (1, "weak"))
+        # non-finite IR never earns the IR point
+        for ir in (float("inf"), float("-inf"), float("nan")):
+            conc = factor_verdict(self._stats(0.001, ir, 0.05))
+            self.assertEqual((conc["score"], conc["verdict"]), (1, "weak"))
+        # non-finite LS annualized return never earns the LS point
+        for v in (float("inf"), float("-inf"), float("nan")):
+            ls_only = factor_verdict(None, None, {"ann_ret": v})
+            self.assertEqual((ls_only["score"], ls_only["verdict"]), (0, "neutral"))
+            conc = factor_verdict(self._stats(0.001, 0.5, 0.05), [15.0, 10.0, 5.0],
+                                  {"ann_ret": v})
+            self.assertEqual(conc["score"], 3)
+            self.assertNotEqual(conc["verdict"], "strong")
+        # zero or non-finite IC mean -> direction none, IC points withheld, no verdict above neutral
+        for mean in (0.0, float("nan"), float("inf"), float("-inf")):
+            stats = self._stats(0.001, 0.5, mean)
+            ic_only = factor_verdict(stats)
+            self.assertEqual(ic_only["direction"], "none")
+            self.assertEqual((ic_only["score"], ic_only["verdict"]), (0, "neutral"))
+            layered = factor_verdict(stats, [15.0, 10.0, 5.0], {"ann_ret": 12.0})
+            self.assertEqual(layered["direction"], "none")
+            self.assertEqual(layered["verdict"], "neutral")
+            self.assertIn("not recommended", _suggestion(layered["verdict"],
+                                                        layered["direction"]))
+
+    def test_suggestion(self):
+        self.assertIn("top-score group", _suggestion("effective", "positive"))
+        self.assertIn("negate the factor", _suggestion("strong", "negative"))
+        self.assertIn("weak evidence", _suggestion("weak", "positive"))
+        self.assertIn("not recommended", _suggestion("neutral", "none"))
+        # the short mode describes the real long-short book
+        self.assertIn("short the bottom-score group",
+                      _suggestion("effective", "positive", short=True))
+        self.assertIn("long the bottom-score group and short the top-score group",
+                      _suggestion("effective", "negative", short=True))
+
+    def test_analysis_report_ic_only(self):
+        # a plain IC series source: the IC sheet + the conclusion sheet, no layer sheet
+        rep = FactorAnalysisReport([0.1, -0.1, 0.15, -0.05, 0.2, 0.05, -0.02],
+                                   name="demo").prepare()
+        self.assertIn(rep.conclusion["verdict"], VERDICTS)
+        self.assertIn(rep.conclusion["direction"], ("positive", "negative", "none"))
+        figs = rep.show()
+        self.assertEqual(len(figs), 2)
+        self.assertEqual(figs[0]._suptitle.get_text(), "IC Sheet (demo)")
+        self.assertEqual(figs[1]._suptitle.get_text(), "Factor Conclusion (demo)")
+        titles = [ax.get_title() for ax in figs[1].get_axes() if ax.get_title()]
+        self.assertEqual(titles, ["Conclusion"])
+        self.assertIn("Verdict:", figs[1].get_axes()[0].texts[0].get_text())
+        plt.close("all")
+
+    def test_analysis_report_full_run(self):
+        # the one-click run builds the group portfolios and the layer sheet itself
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
+        mf.set_param('save_all_factors', True)
+        before = (mf.get_stock_list_num(), mf.get_param("mode"))
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3).prepare()
+        self.assertEqual([s["name"] for s in rep.layer_report.series], ["G1", "G2", "G3"])
+        self.assertIsNotNone(rep.ic_stats)
+        self.assertEqual(rep.conclusion["max_score"], 4)
+        # the playback works on a clone and never rewrites the caller's factor
+        self.assertEqual((mf.get_stock_list_num(), mf.get_param("mode")), before)
+        # the conclusion percentages match the statistics (not scaled twice)
+        text = rep.conclusion_text()
+        for name in ("G1", "G2", "G3"):
+            st = rep.layer_report.stats[name]
+            if st:
+                self.assertIn(f"{st['ann_ret']:.1f}%", text)
+        ls = rep.layer_report.stats["LS"]
+        self.assertIn(f"{ls['ann_ret']:.2f}%", text)
+        self.assertIn(f"{ls['mdd']:.2f}%", text)
+        # repeated prepare is stable
+        conc = dict(rep.conclusion)
+        rep.prepare()
+        self.assertEqual(rep.conclusion, conc)
+        figs = rep.show()
+        self.assertEqual(len(figs), 3)
+        self.assertEqual(figs[1]._suptitle.get_text(), "Layer Return Sheet")
+        self.assertEqual(figs[2]._suptitle.get_text(), "Factor Conclusion (MF_EqualWeight)")
+        plt.close("all")
+
+    def test_analysis_report_short_mode(self):
+        # short=True adds the real short book of the group opposite to the long side
+        # and the spread becomes the long book plus the short book
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
+        mf.set_param('save_all_factors', True)
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
+                                   short=True).prepare()
+        inverted = rep.conclusion["direction"] == "negative"
+        short_name = "G1_S" if inverted else "G3_S"
+        long_name = "G3" if inverted else "G1"
+        # all n long layers stay for the monotonicity view, the short book appends
+        self.assertEqual([s["name"] for s in rep.layer_report.series],
+                         ["G1", "G2", "G3", short_name])
+        self.assertEqual(rep.layer_report.short_layers, {short_name})
+        # the spread is the long book plus the real short book
+        names = [s["name"] for s in rep.layer_report.series]
+        long_rets = rep.layer_report.rets[names.index(long_name)]
+        short_rets = rep.layer_report.rets[names.index(short_name)]
+        for a, b, s in zip(long_rets, short_rets, rep.layer_report.spread["values"]):
+            if not (math.isnan(a) or math.isnan(b)):
+                self.assertAlmostEqual(s, a + b)
+        # the real short book actually shorted and covered
+        tm = rep.layer_report.layers[short_name]
+        businesses = {str(t.business) for t in tm.get_trade_list()}
+        self.assertIn("BUSINESS.SELL_SHORT", businesses)
+        self.assertIn("BUSINESS.BUY_SHORT", businesses)
+        # the monotonicity evidence uses the long layers only
+        self.assertEqual(len(rep._layer_ann_rets()), 4)
+        self.assertEqual(len(rep._layer_ann_rets(long_only=True)), 3)
+        # short mode exposes the Mode B approximation diagnostics
+        ov, ex = rep.conclusion["short_holding_match"], rep.conclusion["short_exposure"]
+        self.assertTrue(math.isfinite(ov) and 0.0 < ov <= 1.0)
+        self.assertTrue(math.isfinite(ex) and ex > 0.0)
+        text = "\n".join(rep._conclusion_lines())
+        score_line = next(l for l in text.splitlines()
+                          if l.startswith("Layer ann ret (score high -> low): "))
+        short_line = next(l for l in text.splitlines()
+                          if l.startswith(f"Real short book ({short_name}) ann ret: "))
+        short_st = rep.layer_report.stats[short_name]
+        self.assertEqual(len(score_line.split(": ", 1)[1].split(" / ")), 3)
+        self.assertIn(f"{short_st['ann_ret']:.1f}%", short_line)
+        self.assertNotIn("top -> bottom", text)
+        self.assertIn("分层年化收益（评分由高到低）", rep.conclusion_text())
+        self.assertIn(f"真实空头账本（{short_name}）", rep.conclusion_text())
+        self.assertIn("approximate Mode B", text)
+        self.assertIn("target overlap", text)
+        self.assertIn(f"{ov:.1%}", rep.conclusion_text())
+        long_only_rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3).prepare()
+        self.assertNotIn("short_holding_match", long_only_rep.conclusion)
+        figs = rep.show()
+        self.assertEqual(len(figs), 3)
+        self.assertEqual(figs[2]._suptitle.get_text(), "Factor Conclusion (MF_EqualWeight)")
+        plt.close("all")
+        # the short flag rejects non-bool values
+        with self.assertRaises(TypeError):
+            FactorAnalysisReport(short="yes")
+
+    def test_analysis_report_cross_market_calendar(self):
+        # a null-ref factor uses the superimposed stock calendar, not the sh000001 axis
+        from hikyuu import StockManager
+        nyse = next(s for s in sm.get_stock_list() if s.market_code == "NYSEDJI")
+        shf = next(s for s in sm.get_stock_list() if s.market_code == "SHFRB0000")
+        czc = next(s for s in sm.get_stock_list() if s.market_code == "CZCSR0000")
+        stks = [nyse, shf, czc, self._pool()[0]]
+        query = Query(Datetime(20110104), Datetime(20111231), Query.DAY, Query.FORWARD)
+        mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query)
+        mf.set_param('save_all_factors', True)
+        self.assertTrue(mf.get_ref_stock().is_null())
+        expected = list(StockManager.instance().get_trading_calendar(stks, query))
+        self.assertTrue(expected)
+        self.assertNotEqual(expected, list(sm['sh000001'].get_datetime_list(query)))
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=2,
+                                   short=True).prepare()
+        self.assertEqual(list(rep.layer_report.dates), expected)
+        self.assertEqual(set(rep.layer_report.series[0]["dates"]), set(expected))
+        for tm in rep.layer_report.layers.values():
+            trades = [t for t in tm.get_trade_list() if str(t.business) != "BUSINESS.INIT"]
+            self.assertGreater(len(trades), 0)
+
+    def test_analysis_report_reference_axis(self):
+        # the playback runs on the reference stock's own dates: the reference stock
+        # sh600000 was suspended on 2011-04-28 while the market traded, and the axis
+        # must skip that day instead of turning it into an empty selection
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        ref = sm['sh600000']
+        ref_dates = list(ref.get_datetime_list(query))
+        mkt_dates = list(sm['sh000001'].get_datetime_list(query))
+        self.assertLess(len(ref_dates), len(mkt_dates))
+        mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, ref)
+        mf.set_param('save_all_factors', True)
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3).prepare()
+        self.assertEqual(rep.layer_report.series[0]["dates"], ref_dates)
+
+    def test_analysis_report_negative_direction_playback(self):
+        # a reversed factor takes the inverted branch end to end: lowest-score group long,
+        # highest-score group real short (G1_S), spread oriented along the IC direction
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        mf = MF_EqualWeight([MA(CLOSE(), n=5) * -1], stks, query, stks[0])
+        mf.set_param('save_all_factors', True)
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
+                                   short=True).prepare()
+        self.assertEqual(rep.conclusion["direction"], "negative")
+        self.assertEqual(rep.layer_report.top, "G3")
+        self.assertEqual(rep.layer_report.bottom, "G1_S")
+        self.assertEqual([s["name"] for s in rep.layer_report.series],
+                         ["G1", "G2", "G3", "G1_S"])
+        self.assertEqual(rep.layer_report.short_layers, {"G1_S"})
+        long_rets = rep.layer_report.rets[
+            [s["name"] for s in rep.layer_report.series].index("G3")]
+        short_rets = rep.layer_report.rets[
+            [s["name"] for s in rep.layer_report.series].index("G1_S")]
+        for a, b, s in zip(long_rets, short_rets, rep.layer_report.spread["values"]):
+            if not (math.isnan(a) or math.isnan(b)):
+                self.assertAlmostEqual(s, a + b)
+        self.assertEqual(len(rep._layer_ann_rets(long_only=True)), 3)
+        tm = rep.layer_report.layers["G1_S"]
+        self.assertIn("BUSINESS.SELL_SHORT", {str(t.business) for t in tm.get_trade_list()})
+        text = "\n".join(rep._conclusion_lines())
+        self.assertIn(f"Real short book (G1_S) ann ret: {rep.layer_report.stats['G1_S']['ann_ret']:.1f}%",
+                      text)
+        if rep.conclusion["verdict"] in ("strong", "effective"):
+            from hikyuu.core import htr
+            self.assertIn(htr(_suggestion(rep.conclusion["verdict"], "negative", short=True)),
+                          rep.conclusion_text())
+        plt.close("all")
+
+    def test_analysis_report_cost_and_adjust(self):
+        # the cost model and the rebalancing parameters reach the layer accounts
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
+        mf.set_param('save_all_factors', True)
+        cost = TC_FixedA()
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
+                                   adjust_cycle=5, adjust_mode="day",
+                                   cost_func=cost).prepare()
+        self.assertEqual(rep.adjust_cycle, 5)
+        self.assertEqual(rep.adjust_mode, "day")
+        for tm in rep.layer_report.layers.values():
+            self.assertIsNotNone(tm.cost_func)
+            self.assertEqual(tm.cost_func.name, "FixedATradeCost")
+        # with short=True, passing TC_MarginInterest still applies only the inner trade
+        # cost model and bills no INTEREST (margin daily settlement stays off)
+        rep_s = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
+                                     short=True,
+                                     cost_func=TC_MarginInterest(
+                                         TC_FixedA(), default_borrow_stock_rate=0.08)).prepare()
+        interest_records = 0
+        for tm in rep_s.layer_report.layers.values():
+            for t in tm.get_trade_list():
+                if str(t.business) == "BUSINESS.INTEREST":
+                    interest_records += 1
+        self.assertEqual(interest_records, 0)
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(adjust_cycle=0)
+
+    def test_analysis_report_nan_warmup(self):
+        # chaining SCFilter_Group must keep SCFilter_IgnoreNan: all-NaN warmup cross
+        # sections are not grouped and no trades execute on those dates
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        mf = MF_EqualWeight([MA(CLOSE(), n=120)], stks, query, stks[0])
+        mf.set_param('save_all_factors', True)
+        dates = list(mf.get_ref_stock().get_datetime_list(query))
+        nan_dates = set()
+        for d in dates[:130]:
+            recs = mf.get_scores(d)
+            if recs and all(math.isnan(r.value) for r in recs):
+                nan_dates.add(d)
+            else:
+                break
+        self.assertGreaterEqual(len(nan_dates), 100)
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
+                                   short=True).prepare()
+        self.assertEqual(len(rep.layer_report.layers), 4)
+        total_trades = 0
+        for tm in rep.layer_report.layers.values():
+            # exclude BUSINESS.INIT account-opening bookkeeping records
+            trades = [t for t in tm.get_trade_list() if str(t.business) != "BUSINESS.INIT"]
+            total_trades += len(trades)
+            self.assertEqual(sum(1 for t in trades if t.datetime in nan_dates), 0)
+        # groups still trade after the warmup (the assertions above are not vacuous)
+        self.assertGreater(total_trades, 0)
+
+    def test_analysis_report_mf_recover_type(self):
+        stks = self._pool()
+        q_forward = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        q_no_recover = Query(Datetime(20110104), Datetime(20111206), Query.DAY,
+                             Query.NO_RECOVER)
+        mf_f = MF_EqualWeight([MA(CLOSE(), n=20)], stks, q_forward, stks[0])
+        mf_f.set_param('save_all_factors', True)
+        mf_n = MF_EqualWeight([MA(CLOSE(), n=20)], stks, q_no_recover, stks[0])
+        mf_n.set_param('save_all_factors', True)
+
+        for bad in (-1, 999, "FORWARD"):
+            with self.assertRaises(ValueError):
+                FactorAnalysisReport(mf_f, stocks=stks, query=q_forward, mf_recover_type=bad)
+
+        # explicit mf_recover_type overrides the MF's own query recovery for scoring
+        rep_explicit = FactorAnalysisReport(mf_f, stocks=stks, query=q_no_recover,
+                                            mf_recover_type=Query.FORWARD).prepare()
+        rep_follow = FactorAnalysisReport(mf_n, stocks=stks, query=q_no_recover,
+                                          mf_recover_type=Query.FORWARD).prepare()
+        # MF follows NO_RECOVER by default here while trading query is passed through unchanged
+        FactorAnalysisReport(mf_n, stocks=stks, query=q_no_recover).prepare()
+        for i in range(1, rep_explicit.n_groups + 1):
+            name = f"G{i}"
+            self.assertAlmostEqual(rep_explicit.layer_report.stats[name]["ann_ret"],
+                                   rep_follow.layer_report.stats[name]["ann_ret"],
+                                   places=12)
+            self.assertTrue(math.isfinite(
+                rep_explicit.layer_report.stats[name]["ann_ret"]))
+
+    def test_analysis_report_ic_overlap_adjustment(self):
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
+        mf.set_param('save_all_factors', True)
+        self.assertEqual(mf.get_param("ic_n"), 5)
+        # the default report follows the factor's ic_n and deflates the t statistic
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3).prepare()
+        naive = ic_stats(rep.ic_report.ic["values"])
+        self.assertAlmostEqual(rep.ic_stats["t"], naive["t"] / math.sqrt(5.0))
+        self.assertAlmostEqual(rep.ic_stats["p"],
+                               math.erfc(abs(rep.ic_stats["t"]) / math.sqrt(2.0)))
+        # an explicit ic_n overrides the configured window
+        rep2 = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
+                                    ic_n=2).prepare()
+        naive2 = ic_stats(rep2.ic_report.ic["values"])
+        self.assertAlmostEqual(rep2.ic_stats["t"], naive2["t"] / math.sqrt(2.0))
+
+    def test_analysis_report_ann_days(self):
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111230), Query.WEEK, Query.FORWARD)
+        mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
+        mf.set_param('save_all_factors', True)
+        # a weekly query derives the 52-period annualization instead of the daily 244
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3).prepare()
+        self.assertEqual(rep.layer_report.ann_days, 52)
+        name = rep.layer_report.series[0]["name"]
+        self.assertAlmostEqual(rep.layer_report.stats[name]["ann_ret"],
+                               return_stats(rep.layer_report.rets[0], 52)["ann_ret"])
+        self.assertNotAlmostEqual(rep.layer_report.stats[name]["ann_ret"],
+                                  return_stats(rep.layer_report.rets[0], 244)["ann_ret"])
+        # an explicit ann_days overrides the ktype-derived value
+        rep2 = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
+                                    ann_days=12).prepare()
+        self.assertEqual(rep2.layer_report.ann_days, 12)
+        self.assertAlmostEqual(rep2.layer_report.stats[name]["ann_ret"],
+                               return_stats(rep2.layer_report.rets[0], 12)["ann_ret"])
+
+    def test_analysis_report_short_diagnostics_sync(self):
+        # the diagnostic target uses the report query / stock universe / recovery,
+        # not the factor's own construction parameters
+        stks = self._pool()
+        q_full = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        q_half = Query(Datetime(20110104), Datetime(20110630), Query.DAY, Query.FORWARD)
+        mf_full = MF_EqualWeight([MA(CLOSE(), n=5)], stks, q_full, stks[0])
+        mf_full.set_param('save_all_factors', True)
+        rep_full = FactorAnalysisReport(mf_full, stocks=stks, query=q_full, n_groups=3,
+                                        short=True).prepare()
+        self.assertTrue(math.isfinite(rep_full.short_holding_match))
+        # a factor constructed on a shorter query still yields the same diagnostic
+        mf_half = MF_EqualWeight([MA(CLOSE(), n=5)], stks, q_half, stks[0])
+        mf_half.set_param('save_all_factors', True)
+        rep_half = FactorAnalysisReport(mf_half, stocks=stks, query=q_full, n_groups=3,
+                                        short=True).prepare()
+        self.assertAlmostEqual(rep_half.short_holding_match, rep_full.short_holding_match)
+        self.assertAlmostEqual(rep_half.short_exposure, rep_full.short_exposure)
+        # a factor constructed on a smaller universe still yields the same diagnostic
+        mf_small = MF_EqualWeight([MA(CLOSE(), n=5)], stks[:4], q_full, stks[0])
+        mf_small.set_param('save_all_factors', True)
+        rep_small = FactorAnalysisReport(mf_small, stocks=stks, query=q_full, n_groups=3,
+                                         short=True).prepare()
+        self.assertAlmostEqual(rep_small.short_holding_match, rep_full.short_holding_match)
+        self.assertAlmostEqual(rep_small.short_exposure, rep_full.short_exposure)
+
+    def test_analysis_report_short_diagnostics_alignment(self):
+        # the parent book mirrors the target selected two reference dates earlier:
+        # the sub-system fills at r+1 and the parent executes at r+2
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        mf = MF_EqualWeight([ROC(CLOSE(), 3) * -1], stks, query, stks[0])
+        mf.set_param('save_all_factors', True)
+        rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
+                                   short=True).prepare()
+        inverted = rep.conclusion["direction"] == "negative"
+        short_group = 0 if inverted else rep.n_groups - 1
+        dates = list(rep.layer_report.dates)
+        tm = rep.layer_report.layers["G1_S" if inverted else "G3_S"]
+        diag = mf.clone()
+        diag.set_param("mode", 0)
+        diag.set_stock_list(stks)
+        diag.set_ref_stock(stks[0])
+        diag.query = query
+
+        def target(d):
+            vals = [r for r in diag.get_scores(d) if math.isfinite(r.value)]
+            vals.sort(key=lambda r: r.value, reverse=True)
+            tot = len(vals)
+            s0 = tot * short_group // rep.n_groups
+            s1 = tot * (short_group + 1) // rep.n_groups
+            return {r.stock.market_code for r in vals[s0:s1]} if s0 < tot else set()
+
+        first_r = next(i for i, d in enumerate(dates) if target(d))
+        sells = [t.datetime for t in tm.get_trade_list()
+                 if str(t.business) == "BUSINESS.SELL_SHORT"]
+        self.assertEqual(min(sells), dates[first_r + 2])
+        events = []
+        for t in tm.get_trade_list():
+            b = str(t.business)
+            if b == "BUSINESS.SELL_SHORT":
+                events.append((t.datetime.start_of_day(), t.datetime,
+                               t.stock.market_code, t.number))
+            elif b == "BUSINESS.BUY_SHORT":
+                events.append((t.datetime.start_of_day(), t.datetime,
+                               t.stock.market_code, -t.number))
+        events.sort(key=lambda e: e[1])
+        held, overlaps, lag0, ti = {}, [], [], 0
+        for i, d in enumerate(dates):
+            while ti < len(events) and events[ti][0] <= d:
+                held[events[ti][2]] = held.get(events[ti][2], 0.0) + events[ti][3]
+                ti += 1
+            cur = {k for k, v in held.items() if v > 1e-6}
+            tgt = target(dates[i - 2]) if i >= 2 else set()
+            if tgt:
+                overlaps.append(len(cur & tgt) / len(cur | tgt))
+            tgt0 = target(d)
+            if tgt0:
+                lag0.append(len(cur & tgt0) / len(cur | tgt0))
+        self.assertAlmostEqual(rep.short_holding_match, sum(overlaps) / len(overlaps))
+        # the same-day comparison is systematically lower
+        self.assertGreater(rep.short_holding_match, sum(lag0) / len(lag0))
+        self.assertTrue(math.isfinite(rep.short_exposure) and rep.short_exposure > 0.0)
+
+    def test_analysis_report_input_validation(self):
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
+        mf.set_param('save_all_factors', True)
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(stocks=stks)  # query missing
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(query=query)  # stocks missing
+        with self.assertRaises(ValueError):
+            # a plain series source cannot drive the layer playback
+            FactorAnalysisReport([0.1, 0.2], stocks=stks, query=query)
+        with self.assertRaises(TypeError):
+            FactorAnalysisReport(mf, stocks=stks, query=[1, 2])
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(mf, stocks=[], query=query)  # empty universe
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(n_groups=1)
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=len(stks) + 1)
+        for bad in (0, -1, 1.5, "52"):
+            with self.assertRaises(ValueError):
+                FactorAnalysisReport(mf, stocks=stks, query=query, ann_days=bad)
+        # a query resolving to no reference dates is rejected instead of indexing []
+        future = Query(Datetime(20990101), Datetime(20991231), Query.DAY, Query.NO_RECOVER)
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(mf, stocks=stks, query=future).prepare()
+        # a partially empty playback (a no-data stock leaves one group empty) is rejected
+        stks_nan = stks + [sm['NASDAQNDX']]
+        mf_nan = MF_EqualWeight([MA(CLOSE(), n=5)], stks_nan, query, stks[0])
+        mf_nan.set_param('save_all_factors', True)
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(mf_nan, stocks=stks_nan, query=query,
+                                 n_groups=len(stks_nan)).prepare()
+        # an all-empty playback (the whole query window stays inside the MA warmup,
+        # so every group only carries the INIT record) is rejected the same way
+        mf_warm = MF_EqualWeight([MA(CLOSE(), n=300)], stks, query, stks[0])
+        mf_warm.set_param('save_all_factors', True)
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(mf_warm, stocks=stks, query=query, n_groups=3).prepare()
+
+    def test_analysis_report_empty_input(self):
+        # the empty source renders nothing instead of raising
+        self.assertEqual(FactorAnalysisReport(None).render(), [])
+        self.assertEqual(FactorAnalysisReport([]).render(), [])
+
+
 def suite():
     return unittest.TestSuite([
         unittest.TestLoader().loadTestsFromTestCase(ReportNormalizeTest),
         unittest.TestLoader().loadTestsFromTestCase(ReportChartsTest),
         unittest.TestLoader().loadTestsFromTestCase(ReportRenderTest),
+        unittest.TestLoader().loadTestsFromTestCase(FactorAnalysisTest),
     ])
 
 

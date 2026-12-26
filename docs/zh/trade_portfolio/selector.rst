@@ -92,7 +92,16 @@
     - 使用 FactorSet: ``SE_MultiFactor2(factor_set, ic_n=5, ic_rolling_n=120, ref_stk=None, mode="MF_ICIRWeight", filter=SCFilter_IgnoreNan())``
     - 使用 Indicator 序列: ``SE_MultiFactor2(indicators, ic_n=5, ic_rolling_n=120, ref_stk=None, mode="MF_ICIRWeight", filter=SCFilter_IgnoreNan())``
 
-    SE_MultiFactor2 有一个单独参数 "mf_recover_type", 使用 set_param 设置。指定 mf 使用固定的复权类型进行计算，比如使用固定前复权
+    SE_MultiFactor2 有一个单独参数 "mf_recover_type", 使用 set_param 设置（可传 ``Query.NO_RECOVER`` / ``Query.FORWARD`` / ``Query.BACKWARD`` 等；默认不设置时跟随驱动 query 的复权类型）。指定 mf 使用固定的复权类型进行计算，比如使用固定前复权。
+
+    注意复权口径的分离：``SYS`` 交易系统回测不建议使用 ``FORWARD`` / ``EQUAL_FORWARD`` 前复权行情下单（以最新日期为复权基准会引入未来函数偏差，引擎会发出 look-ahead bias 警告），而 ``MF`` 多因子截面评分可以使用前向复权以保证指标价格序列连续。因此需要「前复权算因子、不复权做交易」时，用不复权 ``Query`` 驱动组合/选择器，同时通过 ``mf_recover_type`` 指定 MF 使用前向复权::
+
+        # MF 评分用前复权，SYS 子系统下单成交用不复权行情
+        query = Query(start, end, Query.DAY, Query.NO_RECOVER)
+        se = SE_MultiFactor2(mf, SCFilter_IgnoreNan())
+        se.set_param("mf_recover_type", Query.FORWARD)
+        pf = PF_Simple(tm=tm, se=se)
+        pf.run(query)
 
     :param input: 因子输入，可以是 MultiFactorBase 对象、FactorSet 对象或 Indicator 序列
     :param int ic_n: 默认 IC 对应的 N 日收益率

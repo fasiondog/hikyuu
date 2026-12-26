@@ -1103,27 +1103,159 @@ msgstr "AttributionReport 需要 matplotlib 绘图引擎，当前为: {}"
 msgid "AttributionReport: the attribution result is empty, nothing to draw"
 msgstr "AttributionReport: 归因结果为空，无内容可绘制"
 
-#: hikyuu/draw/report/ic_report.py:95
+#: hikyuu/draw/report/ic_report.py:111
 #, python-brace-format
 msgid "FactorICReport requires the matplotlib draw engine, current: {}"
 msgstr "FactorICReport 需要 matplotlib 绘图引擎，当前为: {}"
 
-#: hikyuu/draw/report/ic_report.py:100
+#: hikyuu/draw/report/ic_report.py:116
 msgid "FactorICReport: the IC series is empty, nothing to draw"
 msgstr "FactorICReport: IC 序列为空，无内容可绘制"
 
-#: hikyuu/draw/report/ic_report.py:105
+#: hikyuu/draw/report/ic_report.py:121
 msgid " (call set_param(\"save_all_factors\", True) to save the factors)"
 msgstr " (请调用 set_param(\"save_all_factors\", True) 保存截面因子)"
 
-#: hikyuu/draw/report/layer_report.py:259
+#: hikyuu/draw/report/layer_report.py:278
 #, python-brace-format
 msgid "LayerReturnReport requires the matplotlib draw engine, current: {}"
 msgstr "LayerReturnReport 需要 matplotlib 绘图引擎，当前为: {}"
 
-#: hikyuu/draw/report/layer_report.py:263
+#: hikyuu/draw/report/layer_report.py:282
 msgid "LayerReturnReport: the layer series are empty, nothing to draw"
 msgstr "LayerReturnReport: 分层序列为空，无内容可绘制"
+
+#: hikyuu/draw/report/factor_analysis_report.py:682
+#, python-brace-format
+msgid "FactorAnalysisReport requires the matplotlib draw engine, current: {}"
+msgstr "FactorAnalysisReport 需要 matplotlib 绘图引擎，当前为: {}"
+
+#: hikyuu/draw/report/factor_analysis_report.py:642
+#, python-brace-format
+msgid "=== Factor Analysis Conclusion ({}) ==="
+msgstr "=== 单因子综合分析结论 ({}) ==="
+
+#: hikyuu/draw/report/factor_analysis_report.py:644
+#, python-brace-format
+msgid "Verdict: {} (direction: {}, score {}/{})"
+msgstr "结论: {}（方向: {}，评分 {}/{}）"
+
+#: hikyuu/draw/report/factor_analysis_report.py:646
+#, python-brace-format
+msgid "Suggestion: {}"
+msgstr "建议: {}"
+
+#: hikyuu/draw/report/factor_analysis_report.py:607
+#, python-brace-format
+msgid "IC mean = {m} (t = {t}, p = {p}), ICIR = {ir}, IC>0 = {pos}"
+msgstr "IC 均值 = {m} (t = {t}, p = {p}), ICIR = {ir}, IC>0 占比 = {pos}"
+
+#: hikyuu/draw/report/factor_analysis_report.py:614
+#, python-brace-format
+msgid "Layer ann ret (score high -> low): {}"
+msgstr "分层年化收益（评分由高到低）: {}"
+
+#: hikyuu/draw/report/factor_analysis_report.py:623
+#, python-brace-format
+msgid "Layer monotonicity (rank corr) = {}"
+msgstr "分层单调性（秩相关） = {}"
+
+#: hikyuu/draw/report/factor_analysis_report.py:626
+#, python-brace-format
+msgid "Long-Short: ann = {}, Sharpe = {}, MDD = {}"
+msgstr "多空(LS): 年化 = {}, Sharpe = {}, 最大回撤 = {}"
+
+#: hikyuu/draw/report/factor_analysis_report.py:47
+msgid "strong"
+msgstr "强"
+
+#: hikyuu/draw/report/factor_analysis_report.py:47
+msgid "effective"
+msgstr "有效"
+
+#: hikyuu/draw/report/factor_analysis_report.py:47
+msgid "weak"
+msgstr "弱"
+
+#: hikyuu/draw/report/factor_analysis_report.py:47
+msgid "neutral"
+msgstr "中性"
+
+#: hikyuu/draw/report/factor_analysis_report.py:57
+msgid "positive"
+msgstr "正向"
+
+#: hikyuu/draw/report/factor_analysis_report.py:59
+msgid "negative"
+msgstr "反向"
+
+#: hikyuu/draw/report/factor_analysis_report.py:192
+msgid "none"
+msgstr "无"
+
+#: hikyuu/draw/report/factor_analysis_report.py:58
+msgid ""
+"keep the factor: prefer the top-score group as the long side"
+msgstr "保留该因子：优先以最高分组作为多头层"
+
+#: hikyuu/draw/report/factor_analysis_report.py:60
+msgid ""
+"keep the factor inversely: prefer the bottom-score group as the long side "
+"(or negate the factor)"
+msgstr "反向使用该因子：优先以最低分组作为多头层（或将因子取负）"
+
+#: hikyuu/draw/report/factor_analysis_report.py:63
+msgid "usable: prefer the top-score group as the long side"
+msgstr "可用：优先以最高分组作为多头层"
+
+#: hikyuu/draw/report/factor_analysis_report.py:65
+msgid ""
+"usable inversely: the bottom-score group forms the long side (or negate the "
+"factor)"
+msgstr "反向可用：以最低分组作为多头层（或将因子取负）"
+
+#: hikyuu/draw/report/factor_analysis_report.py:91
+msgid ""
+"weak evidence: refine the factor construction or extend the sample window"
+msgstr "证据较弱：建议改进因子构造或扩大样本区间观察"
+
+#: hikyuu/draw/report/factor_analysis_report.py:92
+msgid "no significant predictive power in the current sample; not recommended"
+msgstr "当前样本区间内无显著预测能力，不建议使用"
+
+#: hikyuu/draw/report/factor_analysis_report.py:70
+msgid ""
+"keep the factor: long the top-score group and short the bottom-score group"
+msgstr "保留该因子：做多最高分组、做空最低分组"
+
+#: hikyuu/draw/report/factor_analysis_report.py:72
+msgid ""
+"keep the factor inversely: long the bottom-score group and short the top-score "
+"group (or negate the factor)"
+msgstr "反向使用该因子：做多最低分组、做空最高分组（或将因子取负）"
+
+#: hikyuu/draw/report/factor_analysis_report.py:75
+msgid "usable: long the top-score group and short the bottom-score group"
+msgstr "可用：做多最高分组、做空最低分组"
+
+#: hikyuu/draw/report/factor_analysis_report.py:77
+msgid ""
+"usable inversely: long the bottom-score group and short the top-score group "
+"(or negate the factor)"
+msgstr "反向可用：做多最低分组、做空最高分组（或将因子取负）"
+
+#: hikyuu/draw/report/factor_analysis_report.py:619
+#, python-brace-format
+msgid "Real short book ({}) ann ret: {}"
+msgstr "真实空头账本（{}）年化收益: {}"
+
+
+#: hikyuu/draw/report/factor_analysis_report.py:630
+#, python-brace-format
+msgid ""
+"Short playback (approximate Mode B): target overlap = {ov}, "
+"short MV/NAV = {ex}"
+msgstr "空头账本为近似回放（Mode B）：目标重合度 = {ov}，空头市值/净资产 = {ex}"
 
 #~ msgid "Account Initial Capital"
 #~ msgstr "帐户初始金额"

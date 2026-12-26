@@ -1216,24 +1216,155 @@ msgstr ""
 msgid "AttributionReport: the attribution result is empty, nothing to draw"
 msgstr ""
 
-#: hikyuu/draw/report/ic_report.py:95
+#: hikyuu/draw/report/ic_report.py:111
 #, python-brace-format
 msgid "FactorICReport requires the matplotlib draw engine, current: {}"
 msgstr ""
 
-#: hikyuu/draw/report/ic_report.py:100
+#: hikyuu/draw/report/ic_report.py:116
 msgid "FactorICReport: the IC series is empty, nothing to draw"
 msgstr ""
 
-#: hikyuu/draw/report/ic_report.py:105
+#: hikyuu/draw/report/ic_report.py:121
 msgid " (call set_param(\"save_all_factors\", True) to save the factors)"
 msgstr ""
 
-#: hikyuu/draw/report/layer_report.py:259
+#: hikyuu/draw/report/layer_report.py:278
 #, python-brace-format
 msgid "LayerReturnReport requires the matplotlib draw engine, current: {}"
 msgstr ""
 
-#: hikyuu/draw/report/layer_report.py:263
+#: hikyuu/draw/report/layer_report.py:282
 msgid "LayerReturnReport: the layer series are empty, nothing to draw"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:682
+#, python-brace-format
+msgid "FactorAnalysisReport requires the matplotlib draw engine, current: {}"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:642
+#, python-brace-format
+msgid "=== Factor Analysis Conclusion ({}) ==="
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:644
+#, python-brace-format
+msgid "Verdict: {} (direction: {}, score {}/{})"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:646
+#, python-brace-format
+msgid "Suggestion: {}"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:607
+#, python-brace-format
+msgid "IC mean = {m} (t = {t}, p = {p}), ICIR = {ir}, IC>0 = {pos}"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:614
+#, python-brace-format
+msgid "Layer ann ret (score high -> low): {}"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:623
+#, python-brace-format
+msgid "Layer monotonicity (rank corr) = {}"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:626
+#, python-brace-format
+msgid "Long-Short: ann = {}, Sharpe = {}, MDD = {}"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:47
+msgid "strong"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:47
+msgid "effective"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:47
+msgid "weak"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:47
+msgid "neutral"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:57
+msgid "positive"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:59
+msgid "negative"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:192
+msgid "none"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:58
+msgid ""
+"keep the factor: prefer the top-score group as the long side"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:60
+msgid ""
+"keep the factor inversely: prefer the bottom-score group as the long side "
+"(or negate the factor)"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:63
+msgid "usable: prefer the top-score group as the long side"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:65
+msgid ""
+"usable inversely: the bottom-score group forms the long side (or negate the "
+"factor)"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:91
+msgid ""
+"weak evidence: refine the factor construction or extend the sample window"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:92
+msgid "no significant predictive power in the current sample; not recommended"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:70
+msgid ""
+"keep the factor: long the top-score group and short the bottom-score group"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:72
+msgid ""
+"keep the factor inversely: long the bottom-score group and short the top-score "
+"group (or negate the factor)"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:75
+msgid "usable: long the top-score group and short the bottom-score group"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:77
+msgid ""
+"usable inversely: long the bottom-score group and short the top-score group "
+"(or negate the factor)"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:619
+#, python-brace-format
+msgid "Real short book ({}) ann ret: {}"
+msgstr ""
+
+#: hikyuu/draw/report/factor_analysis_report.py:630
+#, python-brace-format
+msgid ""
+"Short playback (approximate Mode B): target overlap = {ov}, "
+"short MV/NAV = {ex}"
 msgstr ""

@@ -98,7 +98,16 @@ Built-in Selectors
     - Use a FactorSet: ``SE_MultiFactor2(factor_set, ic_n=5, ic_rolling_n=120, ref_stk=None, mode="MF_ICIRWeight", filter=SCFilter_IgnoreNan())``
     - Use an Indicator sequence: ``SE_MultiFactor2(indicators, ic_n=5, ic_rolling_n=120, ref_stk=None, mode="MF_ICIRWeight", filter=SCFilter_IgnoreNan())``
 
-    SE_MultiFactor2 exposes an additional parameter, "mf_recover_type", which is set via set_param. It forces the MF to be calculated with a fixed recovery (price-adjustment) type, e.g. a fixed forward adjustment.
+    SE_MultiFactor2 exposes an additional parameter, "mf_recover_type", which is set via set_param (pass ``Query.NO_RECOVER`` / ``Query.FORWARD`` / ``Query.BACKWARD`` etc.; by default, when unset, it follows the driving query's recovery). It forces the MF to be calculated with a fixed recovery (price-adjustment) type, e.g. a fixed forward adjustment.
+
+    Keep MF scoring and SYS trading adjustments separate: ``SYS`` trading backtests should not fill orders on ``FORWARD`` / ``EQUAL_FORWARD`` prices (anchoring adjustment to the latest date introduces look-ahead bias and triggers an engine warning), whereas ``MF`` cross-sectional factor scoring may use forward-adjusted prices for a continuous price history. To score MF on forward prices while trading on unadjusted prices, drive the selector/portfolio with a ``NO_RECOVER`` query and set ``mf_recover_type``::
+
+        # MF scores on forward-adjusted prices, SYS order fills on unadjusted prices
+        query = Query(start, end, Query.DAY, Query.NO_RECOVER)
+        se = SE_MultiFactor2(mf, SCFilter_IgnoreNan())
+        se.set_param("mf_recover_type", Query.FORWARD)
+        pf = PF_Simple(tm=tm, se=se)
+        pf.run(query)
 
     :param input: the factor input: a MultiFactorBase object, a FactorSet object, or an Indicator sequence
     :param int ic_n: the N-day return horizon used in the default IC calculation

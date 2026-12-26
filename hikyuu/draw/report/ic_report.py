@@ -40,12 +40,28 @@ from .charts import (MAIN_LINE_COLOR, REF_LINE_COLOR, acf_data, create_sheet, cu
 from .normalize import normalize_ic
 
 
+def resolve_ic_window(source, ic_n=0):
+    """The effective forward-return window of the IC series (1 when unknown)."""
+    if ic_n is not None and ic_n > 0:
+        return int(ic_n)
+    if source is not None and hasattr(source, "have_param"):
+        try:
+            if source.have_param("ic_n"):
+                n = int(source.get_param("ic_n"))
+                if n > 1:
+                    return n
+        except Exception:
+            pass
+    return 1
+
+
 class FactorICReport:
     """The IC/ICIR report: resolves MultiFactorBase.get_ic()/get_icir() results (or any
     plain IC series) into normalized series and composes the report charts.
 
     :param source: MultiFactorBase | Indicator | any series accepted by normalize_ic
-    :param int ic_n: the forward-return window of get_ic (0 uses the configured ic_n)
+    :param int ic_n: the forward-return window of get_ic (0 uses the configured ic_n);
+        the overlap window also deflates the IC t statistic before deriving p
     :param int ir_n: the rolling window of get_icir, None skips the ICIR series
     :param name: the sheet title name (defaults to the source name)
     """
@@ -119,7 +135,7 @@ class FactorICReport:
         if roll is not None:
             plot_series(ax_ic, {"dates": dates, "values": roll},
                         label=f"Rolling {rolling_n} Mean", color=MAIN_LINE_COLOR)
-        stats = ic_stats(values)
+        stats = ic_stats(values, overlap=resolve_ic_window(self.source, self.ic_n))
         if stats:
             ax_ic.axhline(stats["mean"], color=REF_LINE_COLOR, linestyle=":", linewidth=2,
                           label="Mean IC")

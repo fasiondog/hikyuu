@@ -5,14 +5,15 @@
 Design principle: **reuse the existing capabilities, do not reinvent**. The factor storage, the normalization/neutralization, the multi-factor composition, the IC/ICIR, the cross-section scoring, the layered grouping, the attribution regression and the performance statistics are all carried by the existing C++ core; the report layer only does the light reshaping from the results to the chart data, and draws through the `hikyuu.draw` primitives (`Indicator.plot`, `create_figure`, ...) with zero new plotting dependencies; neither the C++ core nor the existing Python interfaces are touched.
 
 ```python
-from hikyuu.draw.report import FactorICReport, LayerReturnReport, AttributionReport, save_png
+from hikyuu.draw.report import (FactorICReport, LayerReturnReport, AttributionReport,
+                                FactorAnalysisReport, save_png)
 ```
 
 The examples below assume `from hikyuu import *` and a prepared context (`stocks`, `query`, `ref_stk`, ...); see `hikyuu/examples/notebook/en/011-FactorReport.ipynb` for a complete runnable sample.
 
 ## FactorICReport: the IC/ICIR report
 
-It takes a `MultiFactorBase` (calling its `get_ic()` / `get_icir()`, with `set_param("save_all_factors", True)` enabled) or any IC series (the ICIR panel is then unavailable) and composes the AlphaPurify-style single-column IC sheet with seven panels: the IC series with the rolling mean and the mean line, the cumulative IC, the ICIR, the IC self-correlation, the IC Q-Q graph, the monthly IC heatmap and the IC statistics heatmap (mean/std/skew/kurt/t/p).
+It takes a `MultiFactorBase` (calling its `get_ic()` / `get_icir()`, with `set_param("save_all_factors", True)` enabled) or any IC series (the ICIR panel is then unavailable) and composes the AlphaPurify-style single-column IC sheet with seven panels: the IC series with the rolling mean and the mean line, the cumulative IC, the ICIR, the IC self-correlation, the IC Q-Q graph, the monthly IC heatmap and the IC statistics heatmap (mean/std/skew/kurt/t/p). When the IC series uses an overlapping forward-return window (`ic_n > 1`), `ic_stats` deflates the naive t statistic by `sqrt(ic_n)` before deriving p, so overlapping observations are not treated as independent; `FactorICReport` resolves the window from the factor's configured `ic_n` (or an explicit `ic_n`).
 
 ```python
 mf = MF_EqualWeight([MA(CLOSE(), n=5), MA(CLOSE(), n=10)], stocks, query, ref_stk)
@@ -25,7 +26,7 @@ figs = rep.show(rolling_n=20, acf_lags=20)   # returns the Figure list, inline i
 
 ## LayerReturnReport: the layered-portfolio return report
 
-It takes the backtest results of the layered portfolios (assembled with `SCFilter_Group` + `SE_MultiFactor2` + `PF_Simple`) and composes the layer return sheet: the layered cumulative NAV, the cumulative long-short return, the optional turnover panel, the monthly long-short return heatmap and the layer statistics heatmap (annualized return/std, Sharpe, Sortino, Calmar, max drawdown, win rate).
+It takes the backtest results of the layered portfolios (assembled with `SCFilter_IgnoreNan` + `SCFilter_Group` + `SE_MultiFactor2` + `PF_Simple`) and composes the layer return sheet: the layered cumulative NAV, the cumulative long-short return, the optional turnover panel, the monthly long-short return heatmap and the layer statistics heatmap (annualized return/std, Sharpe, Sortino, Calmar, max drawdown, win rate).
 
 ```python
 # One portfolio per group: the first layer (group_index=0) is the top-score long side,
@@ -33,7 +34,8 @@ It takes the backtest results of the layered portfolios (assembled with `SCFilte
 layers = {}
 for i in range(n_group):
     tm = crtTM(Datetime(201801020000), 1000000)
-    se = SE_MultiFactor2(mf, filter=SCFilter_Group(n_group, i))
+    # an explicit filter replaces SE_MultiFactor2's default SCFilter_IgnoreNan, so chain it with |
+    se = SE_MultiFactor2(mf, filter=SCFilter_IgnoreNan() | SCFilter_Group(n_group, i))
     proto = SYS_Simple(sg=SG_Cycle(), mm=MM_Nothing())
     for stk in stocks:
         se.add_stock(stk, proto)
@@ -56,10 +58,114 @@ The `layers` values support two forms:
 
 Other optional parameters: `top` / `bottom` (the long/short layers, a name or an index, the
 first and last layer by default), `names` (the layer names for a list/tuple input), `turnover`
-(adding the turnover panel), `ann_days` (the annualization days, 244 by default),
+(adding the turnover panel), `ann_days` (the annualization periods per year, 244 by default for
+daily bars; pass the matching period count for weekly/monthly data — `FactorAnalysisReport`
+derives it from `query.ktype`),
 `updown_scheme` (the up/down color scheme, "intl" for the international convention by default
-or "cn" for the A-share red-up/green-down one) and `name` (the sheet title). The `prepare()`
+or "cn" for the A-share red-up/green-down one), `short_layers` (the name list of the real
+short-book layers: in the spread only the `bottom` side depends on it — a short book contributes
+its own returns and a long book contributes the negated ones — while the `top` side always
+contributes its own returns) and `name` (the sheet title). The `prepare()`
 result is reused by repeated `show()` / `render()` calls.
+
+## FactorAnalysisReport: the one-click single-factor analysis
+
+It takes one single factor (a `MultiFactorBase`, or any IC series) and performs the IC/ICIR
+diagnostics, the optional layered-portfolio playback and the concluding verdict with the usage
+suggestion in one call. Three sheets are composed:
+
+- **IC Sheet**: the seven-panel IC/ICIR diagnostics reused from `FactorICReport`
+- **Layer Return Sheet** (when `stocks` + `query` are given): the score-group portfolios are
+  assembled and played back internally (`SCFilter_IgnoreNan` + `SCFilter_Group` + `SE_MultiFactor2` + `PF_Simple`)
+  and reused from `LayerReturnReport`
+- **Conclusion Sheet**: combines the four evidence points (the IC significance (p), the ICIR
+  strength, the layer-return monotonicity (the rank corr) and the long-short return) into a
+  four-level verdict (strong / effective / weak / neutral), a direction
+  (positive / negative / none) and a usage suggestion
+
+```python
+mf = MF_EqualWeight([MA(CLOSE(), n=5)], stocks, query, ref_stk)
+mf.set_param("save_all_factors", True)
+
+rep = FactorAnalysisReport(mf, stocks=stocks, query=query, n_groups=5, name="MA factor")
+figs = rep.show()   # returns [IC Sheet, Layer Return Sheet, Conclusion Sheet] and prints
+                    # the localized conclusion text
+print(rep.conclusion_text())   # the conclusion text is also available separately
+```
+
+**Backtest caliber**: the playback runs on the factor's reference dates (the reference stock's
+own dates when set, so a reference-stock suspension is skipped instead of becoming an empty
+selection; when no reference stock is set, the superimposed stock calendar
+`StockManager.get_trading_calendar(stocks, query)`, matching the factor's reference calendar)
+and trades with the next-day delay (`trade_on_close=False`). The default is **long-only** — the
+n groups each hold an equal-weight long portfolio and the "long-short (LS)" return stays
+synthetic. `short=True` supports a real long-short book: the group opposite to the long side
+(the bottom-score group for a positive factor, the top-score group for a negative one)
+additionally plays back a **real short book** (`SG_CycleShort` emits a sell signal on the
+rebalancing days; the short is opened on entry and not pyramided; the members leaving the group
+are covered by the zero-quota clearing; `support_borrow_stock` is enabled internally on the
+short sub-systems and the portfolio), and the spread becomes the long book plus the opposite real
+short book. The spread is oriented along the conclusion direction: the long side is the
+top-score group for a positive factor and the bottom-score group for a negative one; without a
+real short book the spread is the long side minus the opposite long book, with `short=True` it
+is the long book plus the opposite real short book, so the spread and the usage suggestion
+always agree. The accounts use `TC_Zero()` by default (no trading fees or borrowing cost); pass
+`cost_func` (e.g. `TC_FixedA()`) to charge the fees defined by the cost model. The playback
+does not enable daily margin settlement (`margin_accounting=False`), so securities lending
+interest is never billed: passing `TC_MarginInterest` here only applies its inner trade cost
+model and ignores its interest rates. Also note that the `short=True` real short book plays back on `PF_Simple` Mode B, where the engine skips net-short sub-account quota calibration: its holdings can deviate from the target score group in some windows or with a large `adjust_cycle`, so the long-short (LS) curve is an **approximate playback**. The conclusion dict then carries `short_holding_match` (mean Jaccard overlap between held shorts and the target group) and `short_exposure` (mean short market value / net assets, near 1 for a fully invested short book), also shown in the conclusion metric lines. The diagnostic target group is recomputed with the report's `query`, `stocks` and `mf_recover_type` (matching the playback caliber rather than the factor's own construction parameters); with `trade_on_close=False` the sub-system fills at the open of the reference date r+1 after the rebalancing date r and the parent mirrors it at r+2, so the holdings at date d are compared with the target of the latest rebalancing date not later than d-2 (dates before the first non-empty target are skipped). An empty playback group (e.g. a no-data stock in the universe leaves one group empty, or the whole query window stays inside the indicator warmup so that no group trades at all) raises `ValueError` in `prepare()` so that a flat 0%-return empty layer is never mistaken for a real backtest result. The layer annualized-return line always lists the long layers from the highest-score group to the lowest-score group, and the real short book's annualized return is shown on its own line with its layer name. The monotonicity evidence always counts the long
+layers only; in the short mode the suggestion is phrased as "long the top-score group and
+short the bottom-score group" for a positive factor (and the reverse for a negative one).
+
+The scoring rules (one point each): the IC t-test is significant (finite p with 0 <= p < 0.05;
+when the IC uses an overlapping window `ic_n > 1`, the naive t is deflated by `sqrt(ic_n)`
+before deriving p, and `factor_verdict` accepts `ic_n` to recompute p from an unadjusted
+`ic_stats` result), finite IR with |ICIR| >= 0.3, the layer annualized returns are monotonic
+along the score direction (|rank corr| >= 0.5 and the correlation sign agrees with the IC
+direction; at least three layers are needed, and with exactly three layers the adjacent order
+must be monotonic along the direction and not all equal — a single adjacent swap already yields
+|rank corr| = 0.5 and does not count) and the long-short annualized return is positive and finite. With
+layer evidence (at least 2 layer returns and/or the long-short statistics): the full score (4) ->
+strong, 3 -> effective, 2 -> weak, otherwise neutral; IC only: 2 points -> effective, 1 point ->
+weak, otherwise neutral. The direction follows the finite IC mean sign (zero or non-finite mean
+yields none): positive means the higher scores earn the higher returns; only `strong` / `effective`
+verdicts carry a directional suggestion (the positive factor suggests its direction, a negative
+factor suggests the inverse usage or negating the factor), `weak` gives refinement advice and
+`neutral` is not recommended. When the direction is none (including
+missing IC data) it is unknown, so neither the IC points nor the monotonicity point can be
+earned and the layer-only evidence stays neutral. Without `stocks`/`query` the layer playback is skipped and the verdict
+relies on the IC evidence only; the threshold constants (`P_THRESHOLD` / `ICIR_THRESHOLD` /
+`MONO_THRESHOLD`) and `factor_verdict` are independently reusable (`from hikyuu.draw.report
+import P_THRESHOLD, ICIR_THRESHOLD, MONO_THRESHOLD, factor_verdict`).
+
+Other optional parameters: `short` (whether to build the real short book, False by default),
+`n_groups` (the group count, 5 by default; must not exceed the stock universe size),
+`init_cash` (the initial cash of each group
+portfolio, 1000000 by default), `ic_n` / `ir_n` (forwarded to `FactorICReport`), `adjust_cycle` /
+`adjust_mode` (the rebalancing parameters forwarded to `PF_Simple`, 1 and "query" by default),
+`cost_func` (the trade cost model of the layer accounts, None keeps `TC_Zero()`),
+`mf_recover_type` (the recovery type of MF scoring in the layer playback, `None` by default
+following `query.recover_type`; MF scoring may use forward adjustment while SYS trading backtests
+should not, so pass this parameter to specify the MF recovery independently of the trading query),
+`ann_days` (the annualization periods per year of the layer statistics, `None` by default to
+derive it from `query.ktype`: 244 daily, 52 weekly, 12 monthly, 4 quarterly, 2 half-yearly, 1
+yearly, and the bars per 4-hour A-share session for intraday bars; a positive int overrides it),
+`updown_scheme` (the up/down color scheme) and `name` (the sheet title, defaulting to the
+factor name).
+
+Separating the two recovery settings (`SYS` order fills should avoid forward adjustment to prevent
+look-ahead bias, while `MF` factor scoring may use forward-adjusted prices for continuity):
+
+```python
+# Unadjusted trading query for SYS fills + explicit forward-adjusted MF scoring
+query = Query(Datetime(20110101), Datetime(20120101), Query.DAY, Query.NO_RECOVER)
+rep = FactorAnalysisReport(mf, stocks=stocks, query=query,
+                           mf_recover_type=Query.FORWARD).prepare()
+```
+
+The report never rewrites `query`: if `query` itself is `FORWARD` / `EQUAL_FORWARD`, trading runs on
+that query as given and triggers the engine's look-ahead bias warning. `mf_recover_type` only
+affects MF scoring in the built-in layer playback; the IC panel always uses `query` as given.
 
 ## AttributionReport: factor and part attribution reports
 
