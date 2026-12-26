@@ -1219,8 +1219,11 @@ class FactorAnalysisTest(unittest.TestCase):
         self.assertEqual(len(score_line.split(": ", 1)[1].split(" / ")), 3)
         self.assertIn(f"{short_st['ann_ret']:.1f}%", short_line)
         self.assertNotIn("top -> bottom", text)
-        self.assertIn("分层年化收益（评分由高到低）", rep.conclusion_text())
-        self.assertIn(f"真实空头账本（{short_name}）", rep.conclusion_text())
+        from hikyuu.core import htr
+        self.assertIn(htr("Layer ann ret (score high -> low): {}").format(""),
+                      rep.conclusion_text())
+        self.assertIn(htr("Real short book ({}) ann ret: {}").format(short_name, ""),
+                      rep.conclusion_text())
         self.assertIn("approximate Mode B", text)
         self.assertIn("target overlap", text)
         self.assertIn(f"{ov:.1%}", rep.conclusion_text())
