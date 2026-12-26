@@ -489,7 +489,7 @@ TEST_CASE("test_Stoploss_invalid_level_opens_without_stop") {
     StockManager &sm = StockManager::instance();
     Stock stock = sm.getStock("sh600000");
     KData kdata = stock.getKData(KQueryByDate(Datetime(200006270000LL), Datetime(200007100000LL),
-                                              KQuery::DAY, KQuery::FORWARD));
+                                              KQuery::DAY, KQuery::NO_RECOVER));
     CHECK_UNARY(!kdata.empty());
     Datetime buy_date(200006270000LL);
 

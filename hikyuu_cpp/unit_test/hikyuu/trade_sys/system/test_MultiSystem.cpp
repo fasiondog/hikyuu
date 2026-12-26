@@ -5058,6 +5058,7 @@ LeverageScenario run_mode_a_leverage_scenario(double max_signal_ratio) {
     auto tm = crtTM(Datetime(199001010000LL), init_cash);
     tm->setParam<bool>("support_borrow_stock", true);
     auto pf = PF_SignalAggregate(tm, se, af, 1, "query", true);  // mode A
+    pf->setParam<bool>("support_borrow_stock", true);
     pf->run(query);
 
     // Everything is valued on the last driven bar, not on the last trade day of an account, so the
@@ -5091,11 +5092,6 @@ LeverageScenario run_mode_a_leverage_scenario(double max_signal_ratio) {
     // What the parent actually took, expressed as a net exposure ratio of the sub equity it funds
     r.effective_a = r.parent_a / (0.5 * r.parent_net);
     r.effective_b = r.parent_b / (0.5 * r.parent_net);
-
-    MESSAGE("max_signal_ratio=" << max_signal_ratio << " sub A ratio=" << r.sub_a_ratio
-                                << " sub B ratio=" << r.sub_b_ratio);
-    MESSAGE("parent A=" << r.parent_a << " B=" << r.parent_b << " net=" << r.parent_net
-                        << " effective A=" << r.effective_a << " B=" << r.effective_b);
     return r;
 }
 
