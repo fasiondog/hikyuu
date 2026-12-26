@@ -130,7 +130,7 @@ class ReportNormalizeTest(unittest.TestCase):
 
     def test_normalize_factor_set(self):
         stks = [sm['sh000001'], sm['sz000001']]
-        q = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        q = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
 
         fs = FactorSet("report_norm_test")
         fs.add("F1", MA(CLOSE(), n=5))
@@ -455,7 +455,7 @@ class ReportChartsTest(unittest.TestCase):
 class ReportRenderTest(unittest.TestCase):
     def _build_mf(self):
         stks = [sm['sh000001'], sm['sz000001']]
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         return mf
@@ -504,7 +504,7 @@ class ReportRenderTest(unittest.TestCase):
     def test_ic_report_requires_save_all_factors(self):
         # without save_all_factors get_ic() is empty; the skip message carries the hint
         stks = [sm['sh000001'], sm['sz000001']]
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -1029,7 +1029,7 @@ class FactorAnalysisTest(unittest.TestCase):
                  "HALFYEAR": 2, Query.YEAR: 1, Query.MIN: 58560, Query.MIN5: 11712,
                  Query.MIN60: 976}
         for ktype, expected in cases.items():
-            q = Query(start, end, ktype, Query.FORWARD)
+            q = Query(start, end, ktype, Query.NO_RECOVER)
             self.assertEqual(_ann_days_for_query(q), expected)
         self.assertEqual(_ann_days_for_query(None), 244)
 
@@ -1146,7 +1146,7 @@ class FactorAnalysisTest(unittest.TestCase):
     def test_analysis_report_full_run(self):
         # the one-click run builds the group portfolios and the layer sheet itself
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         before = (mf.get_stock_list_num(), mf.get_param("mode"))
@@ -1179,7 +1179,7 @@ class FactorAnalysisTest(unittest.TestCase):
         # short=True adds the real short book of the group opposite to the long side
         # and the spread becomes the long book plus the short book
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
@@ -1244,7 +1244,7 @@ class FactorAnalysisTest(unittest.TestCase):
         shf = next(s for s in sm.get_stock_list() if s.market_code == "SHFRB0000")
         czc = next(s for s in sm.get_stock_list() if s.market_code == "CZCSR0000")
         stks = [nyse, shf, czc, self._pool()[0]]
-        query = Query(Datetime(20110104), Datetime(20111231), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111231), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query)
         mf.set_param('save_all_factors', True)
         self.assertTrue(mf.get_ref_stock().is_null())
@@ -1264,7 +1264,7 @@ class FactorAnalysisTest(unittest.TestCase):
         # sh600000 was suspended on 2011-04-28 while the market traded, and the axis
         # must skip that day instead of turning it into an empty selection
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         ref = sm['sh600000']
         ref_dates = list(ref.get_datetime_list(query))
         mkt_dates = list(sm['sh000001'].get_datetime_list(query))
@@ -1278,7 +1278,7 @@ class FactorAnalysisTest(unittest.TestCase):
         # a reversed factor takes the inverted branch end to end: lowest-score group long,
         # highest-score group real short (G1_S), spread oriented along the IC direction
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5) * -1], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
@@ -1311,7 +1311,7 @@ class FactorAnalysisTest(unittest.TestCase):
     def test_analysis_report_cost_and_adjust(self):
         # the cost model and the rebalancing parameters reach the layer accounts
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         cost = TC_FixedA()
@@ -1342,7 +1342,7 @@ class FactorAnalysisTest(unittest.TestCase):
         # chaining SCFilter_Group must keep SCFilter_IgnoreNan: all-NaN warmup cross
         # sections are not grouped and no trades execute on those dates
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=120)], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         dates = list(mf.get_ref_stock().get_datetime_list(query))
@@ -1397,7 +1397,7 @@ class FactorAnalysisTest(unittest.TestCase):
 
     def test_analysis_report_ic_overlap_adjustment(self):
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         self.assertEqual(mf.get_param("ic_n"), 5)
@@ -1415,7 +1415,7 @@ class FactorAnalysisTest(unittest.TestCase):
 
     def test_analysis_report_ann_days(self):
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111230), Query.WEEK, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111230), Query.WEEK, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         # a weekly query derives the 52-period annualization instead of the daily 244
@@ -1437,8 +1437,8 @@ class FactorAnalysisTest(unittest.TestCase):
         # the diagnostic target uses the report query / stock universe / recovery,
         # not the factor's own construction parameters
         stks = self._pool()
-        q_full = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
-        q_half = Query(Datetime(20110104), Datetime(20110630), Query.DAY, Query.FORWARD)
+        q_full = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
+        q_half = Query(Datetime(20110104), Datetime(20110630), Query.DAY, Query.NO_RECOVER)
         mf_full = MF_EqualWeight([MA(CLOSE(), n=5)], stks, q_full, stks[0])
         mf_full.set_param('save_all_factors', True)
         rep_full = FactorAnalysisReport(mf_full, stocks=stks, query=q_full, n_groups=3,
@@ -1463,7 +1463,7 @@ class FactorAnalysisTest(unittest.TestCase):
         # the parent book mirrors the target selected two reference dates earlier:
         # the sub-system fills at r+1 and the parent executes at r+2
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([ROC(CLOSE(), 3) * -1], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         rep = FactorAnalysisReport(mf, stocks=stks, query=query, n_groups=3,
@@ -1519,7 +1519,7 @@ class FactorAnalysisTest(unittest.TestCase):
 
     def test_analysis_report_input_validation(self):
         stks = self._pool()
-        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.FORWARD)
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([MA(CLOSE(), n=5)], stks, query, stks[0])
         mf.set_param('save_all_factors', True)
         with self.assertRaises(ValueError):
