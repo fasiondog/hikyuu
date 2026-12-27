@@ -139,6 +139,18 @@ factor.save_values(stocks, query, replace=False)
 - `get_all_values`: return a list of the Indicators, containing the calculation results of all the securities
 - `get_values`: return a list of the Indicators, the calculation results arranged by the stock order
 
+**Notes:**
+
+- `align`: aligns to `align_dates` (or the trading calendar when it is empty); the result has the same length as the aligned date list, and an unstored factor without K-line data returns a null-value series with the length of the aligned date list.
+- `fill_null`: when aligning dates, whether missing dates are filled with the null value (NaN), otherwise the nearest value earlier than the date is used, with the same semantics as `ALIGN`.
+- `tovalue`: when `True`, returns a single-column value snapshot without the formula subtree, which cannot be rebound or recalculated; when `False`, returns an indicator that keeps the formula subtree and can be bound to new K-line data for further calculation.
+- `need_save_value` affects the data source and the calculation:
+  - When `False`, the factor is calculated from `formula` on every call.
+  - When `True` (ClickHouse only), the saved factor values are read from the database:
+    - `tovalue=True`: the database values are used directly without recalculating the formula (with `align=True` only the date alignment is performed); with `align=False` the result dates come from the dates stored in the database rather than the queried K-line dates.
+    - `tovalue=False`: returns an indicator bound to the real K-line data; the database values are reused only when the real K-line dates match the database records, otherwise the formula is recalculated from the real K-line data, so this branch returns an indicator that can be further calculated and does not guarantee the database values.
+  - A stored factor with no records in the database at all returns empty indicators (size 0); even with `align=True` they are not filled with a null-value series.
+
 #### The Special Factor Value Saving Method ⚠️ Donating user features
 
 For some special factors, whose values are not calculated through the indicator formulas but are pre-prepared data, the special factor value saving method can be used. This method supports two input formats:
@@ -311,6 +323,8 @@ results = factor_set.get_values(stocks, query, align=False, fill_null=False, tov
 - `check` (bool): whether to check that the stock list belongs to the block specified by itself, defaulting to False
 - `align_dates` (DatetimeList): the aligned date list, defaulting to empty
 - `stocks` (sequence): the security list
+
+The parameter meanings and data source rules are the same as the data getting methods of the Factor class (including the behavior differences between unstored and stored factors under each parameter combination).
 
 ### The Iterator Support
 

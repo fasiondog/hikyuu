@@ -139,6 +139,18 @@ factor.save_values(stocks, query, replace=False)
 - `get_all_values`: 返回 Indicator 列表，包含所有证券的计算结果
 - `get_values`: 返回 Indicator 列表，按股票顺序排列的计算结果
 
+**说明:**
+
+- `align`: 对齐日期时以 `align_dates`（为空时取交易日历）为基准，结果长度与对齐日期列表一致；未存值因子查询无 K 线时返回与对齐日期等长的空值序列。
+- `fill_null`: 对齐日期时，缺失日期是否以空值（NaN）填充，否则使用小于对应日期的最近值填充，语义同 `ALIGN`。
+- `tovalue`: 为 `True` 时返回单列数值快照，不含公式子树，不可重新绑定或重算；为 `False` 时返回保留公式子树的指标对象，可绑定新的 K 线数据继续计算。
+- `need_save_value` 影响数据来源与计算:
+  - 为 `False` 时，每次都由 `formula` 现场计算。
+  - 为 `True`（仅 ClickHouse）时，从数据库读取已保存的因子值：
+    - `tovalue=True`: 直接使用数据库值，不再重新计算公式（`align=True` 时仅按日期对齐）；`align=False` 时结果日期取自数据库存储的日期，而非查询的 K 线日期。
+    - `tovalue=False`: 返回绑定真实 K 线的指标对象；仅当真实 K 线日期与数据库记录一致时沿用数据库值，否则按真实 K 线重新计算公式，因此该分支用于返回可继续计算的指标对象，不保证使用数据库值。
+  - 已存值因子在数据库完全无记录时返回空指标（size 为 0），即使 `align=True` 也不会按对齐日期填充空值序列。
+
 #### 特殊因子值保存方法 ⚠️ 捐赠用户功能
 
 对于某些特殊因子，其值不是通过指标公式计算得出，而是预先准备好的数据，可以使用特殊因子值保存方法。该方法支持两种输入格式：
@@ -311,6 +323,8 @@ results = factor_set.get_values(stocks, query, align=False, fill_null=False, tov
 - `check` (bool): 是否检查股票列表属于自身指定的block，默认False
 - `align_dates` (DatetimeList): 对齐日期列表，默认为空
 - `stocks` (sequence): 证券列表
+
+参数含义与数据来源规则同 Factor 的数据获取方法（含未存值/已存值因子在各参数组合下的行为差异）。
 
 ### 迭代器支持
 

@@ -26,6 +26,10 @@ public:
 
     virtual bool selfAlike(const IndicatorImp& other) const noexcept override;
 
+    const Factor& getFactor() const noexcept {
+        return m_factor;
+    }
+
 private:
     Factor m_factor;
 
