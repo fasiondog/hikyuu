@@ -18,6 +18,7 @@
 #include <iostream>
 #include "spdlog/sinks/ostream_sink.h"
 #include "spdlog/sinks/rotating_file_sink.h"
+#include "MultiProcessRotatingFileSink.h"
 
 #if HKU_USE_SPDLOG_ASYNC_LOGGER
 #include <spdlog/async.h>
@@ -92,7 +93,7 @@ std::shared_ptr<spdlog::logger> getHikyuuLogger() {
     return state.current;
 }
 
-HKU_UTILS_API void initLogger(bool not_use_color, const std::string& filename) {
+HKU_UTILS_API void initLogger(bool not_use_color, const std::string& filename, bool multi_process) {
     std::string logname("hikyuu");
     // Drop the previous registration so a repeated initLogger replaces the logger cleanly
     spdlog::drop(logname);
@@ -106,14 +107,16 @@ HKU_UTILS_API void initLogger(bool not_use_color, const std::string& filename) {
     stdout_sink->set_level(spdlog::level::trace);
 
     std::string logfile = filename.empty() ? "./hikyuu.log" : filename;
-    auto rotating_sink =
-      std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logfile, 1024 * 1024 * 10, 3);
-    rotating_sink->set_level(spdlog::level::warn);
-
-    std::vector<spdlog::sink_ptr> sinks{stdout_sink};
-    if (rotating_sink) {
-        sinks.emplace_back(rotating_sink);
+    spdlog::sink_ptr file_sink;
+    if (multi_process) {
+        file_sink = std::make_shared<MultiProcessRotatingFileSink>(logfile, 1024 * 1024 * 10, 3);
+    } else {
+        file_sink =
+          std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logfile, 1024 * 1024 * 10, 3);
     }
+    file_sink->set_level(spdlog::level::warn);
+
+    std::vector<spdlog::sink_ptr> sinks{stdout_sink, file_sink};
 
     std::shared_ptr<spdlog::logger> logger;
 #if HKU_USE_SPDLOG_ASYNC_LOGGER

@@ -82,9 +82,9 @@ bool HKU_API pythonInJupyter() {
 void HKU_API setPythonInJupyter(bool injupyter) {
     g_sys_info->pythonInJupyter = injupyter;
     if (createDir(fmt::format("{}/.hikyuu", getUserDir()))) {
-        initLogger(injupyter, fmt::format("{}/.hikyuu/hikyuu.log", getUserDir()));
+        initLogger(injupyter, fmt::format("{}/.hikyuu/hikyuu.log", getUserDir()), true);
     } else {
-        initLogger(injupyter);
+        initLogger(injupyter, std::string(), true);
     }
 }
 

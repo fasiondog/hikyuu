@@ -84,21 +84,39 @@ public:
     FileLock(FileLock&& other) noexcept;
     FileLock& operator=(FileLock&& other) noexcept;
 
+    /** The result of trying to acquire the lock */
+    enum class LockState {
+        LOCKED,  ///< The lock is acquired
+        BUSY,    ///< Held by another process or another thread of this process
+        FAILED,  ///< The lock file can not be opened or locked (hard failure)
+    };
+
     /**
      * Try to lock (non-blocking)
      * @return true the lock is acquired successfully, false it is already held by another process
-     * or another thread of this process
+     * or another thread of this process, or the lock file can not be opened or locked
      */
     bool tryLock() noexcept;
+
+    /**
+     * Try to lock (non-blocking) and report the failure reason
+     * @param logError whether to print an error message to stderr when the lock file can not be
+     *                 opened or locked
+     * @return LOCKED on success, BUSY when it is held by another process or another thread of this
+     * process, FAILED when the lock file can not be opened or locked (retrying will not help)
+     */
+    LockState tryLockState(bool logError = true) noexcept;
 
     /**
      * Wait for the lock; it tries at most maxAttempts times with an interval of waitTimeMs
      * milliseconds every time
      * @param maxAttempts the maximum number of the attempts
      * @param waitTimeMs the interval in milliseconds between the attempts
-     * @return true the lock is acquired successfully, false the lock is still not acquired after
+     * @return true the lock is acquired successfully, false it is still not acquired after
      * the number of the attempts is exceeded
-     * @note It does not keep waiting after the last attempt
+     * @note It does not keep waiting after the last attempt; it retries on every failure
+     * (including LockState::FAILED), callers that want to stop early on a hard failure should use
+     * tryLockState()
      */
     bool waitLock(int maxAttempts = 10, int waitTimeMs = 100) noexcept;
 
@@ -116,7 +134,7 @@ public:
     }
 
 private:
-    bool lockFile() noexcept;
+    LockState lockFile(bool logError) noexcept;
     void unlockFile() noexcept;
 
 private:

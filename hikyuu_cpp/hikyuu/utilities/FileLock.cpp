@@ -8,6 +8,7 @@
  */
 
 #include <chrono>
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -18,7 +19,6 @@
 #include <cstring>
 
 #include "hikyuu/utilities/FileLock.h"
-#include "hikyuu/utilities/Log.h"
 #include "hikyuu/utilities/os.h"
 #include "hikyuu/utilities/osdef.h"
 
@@ -132,31 +132,36 @@ FileLock& FileLock::operator=(FileLock&& other) noexcept {
 }
 
 bool FileLock::tryLock() noexcept {
+    return tryLockState(true) == LockState::LOCKED;
+}
+
+FileLock::LockState FileLock::tryLockState(bool logError) noexcept {
     if (m_locked) {
-        return true;
+        return LockState::LOCKED;
     }
 
     // After being moved, m_filename is empty and m_localLock has no associated mutex, so no more
     // locking is possible
     if (m_filename.empty()) {
-        return false;
+        return LockState::FAILED;
     }
 
     // Take the in-process mutex first: a POSIX record lock cannot intercept a repeated lock inside
     // the same process
     if (!m_localLock.owns_lock()) {
         if (!m_localLock.try_lock()) {
-            return false;
+            return LockState::BUSY;
         }
     }
 
-    if (!lockFile()) {
+    LockState state = lockFile(logError);
+    if (state != LockState::LOCKED) {
         m_localLock.unlock();
-        return false;
+        return state;
     }
 
     m_locked = true;
-    return true;
+    return LockState::LOCKED;
 }
 
 bool FileLock::waitLock(int maxAttempts, int waitTimeMs) noexcept {
@@ -184,7 +189,7 @@ void FileLock::unlock() noexcept {
 
 #if HKU_OS_WINDOWS
 
-bool FileLock::lockFile() noexcept {
+FileLock::LockState FileLock::lockFile(bool logError) noexcept {
     createParentDir(m_filename);
 
     std::string path = HKU_PATH(m_filename);
@@ -192,8 +197,11 @@ bool FileLock::lockFile() noexcept {
       ::CreateFileA(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                     NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (handle == INVALID_HANDLE_VALUE) {
-        HKU_ERROR("Failed to open lock file: {} ({})", m_filename, ::GetLastError());
-        return false;
+        if (logError) {
+            std::fprintf(stderr, "Failed to open lock file: %s (%lu)\n", m_filename.c_str(),
+                         static_cast<unsigned long>(::GetLastError()));
+        }
+        return LockState::FAILED;
     }
 
     OVERLAPPED overlapped;
@@ -203,14 +211,19 @@ bool FileLock::lockFile() noexcept {
                       MAXDWORD, &overlapped)) {
         DWORD err = ::GetLastError();
         if (err != ERROR_LOCK_VIOLATION) {
-            HKU_ERROR("Failed to lock file: {} ({})", m_filename, err);
+            if (logError) {
+                std::fprintf(stderr, "Failed to lock file: %s (%lu)\n", m_filename.c_str(),
+                             static_cast<unsigned long>(err));
+            }
+            ::CloseHandle(handle);
+            return LockState::FAILED;
         }
         ::CloseHandle(handle);
-        return false;
+        return LockState::BUSY;
     }
 
     m_handle = handle;
-    return true;
+    return LockState::LOCKED;
 }
 
 void FileLock::unlockFile() noexcept {
@@ -221,8 +234,9 @@ void FileLock::unlockFile() noexcept {
     HANDLE handle = static_cast<HANDLE>(m_handle);
     OVERLAPPED overlapped;
     std::memset(&overlapped, 0, sizeof(overlapped));
-    if (!::UnlockFileEx(handle, 0, MAXDWORD, MAXDWORD, &overlapped)) {
-        HKU_WARN("Failed to unlock file: {} ({})", m_filename, ::GetLastError());
+    if (::UnlockFileEx(handle, 0, MAXDWORD, MAXDWORD, &overlapped) == 0) {
+        std::fprintf(stderr, "Failed to unlock file: %s (%lu)\n", m_filename.c_str(),
+                     static_cast<unsigned long>(::GetLastError()));
     }
     ::CloseHandle(handle);
     m_handle = nullptr;
@@ -230,7 +244,7 @@ void FileLock::unlockFile() noexcept {
 
 #else
 
-bool FileLock::lockFile() noexcept {
+FileLock::LockState FileLock::lockFile(bool logError) noexcept {
     createParentDir(m_filename);
 
     // O_CREAT: the lock file is created automatically when it does not exist; O_EXCL is not used
@@ -239,8 +253,11 @@ bool FileLock::lockFile() noexcept {
     // points to and the mutual exclusion would be broken
     int fd = ::open(m_filename.c_str(), O_CREAT | O_RDWR | O_NOFOLLOW, 0666);
     if (fd < 0) {
-        HKU_ERROR("Failed to open lock file: {} ({})", m_filename, std::strerror(errno));
-        return false;
+        if (logError) {
+            std::fprintf(stderr, "Failed to open lock file: %s (%s)\n", m_filename.c_str(),
+                         std::strerror(errno));
+        }
+        return LockState::FAILED;
     }
 
     struct ::flock fl;
@@ -258,15 +275,20 @@ bool FileLock::lockFile() noexcept {
     if (ret == -1) {
         // EACCES/EAGAIN means it is held by another process, which is a normal contention and not
         // recorded as an error
-        if (errno != EACCES && errno != EAGAIN) {
-            HKU_ERROR("Failed to lock file: {} ({})", m_filename, std::strerror(errno));
+        if (errno == EACCES || errno == EAGAIN) {
+            ::close(fd);
+            return LockState::BUSY;
+        }
+        if (logError) {
+            std::fprintf(stderr, "Failed to lock file: %s (%s)\n", m_filename.c_str(),
+                         std::strerror(errno));
         }
         ::close(fd);
-        return false;
+        return LockState::FAILED;
     }
 
     m_handle = fd;
-    return true;
+    return LockState::LOCKED;
 }
 
 void FileLock::unlockFile() noexcept {
@@ -281,7 +303,8 @@ void FileLock::unlockFile() noexcept {
     fl.l_start = 0;
     fl.l_len = 0;
     if (::fcntl(m_handle, F_SETLK, &fl) == -1) {
-        HKU_WARN("Failed to unlock file: {} ({})", m_filename, std::strerror(errno));
+        std::fprintf(stderr, "Failed to unlock file: %s (%s)\n", m_filename.c_str(),
+                     std::strerror(errno));
     }
     ::close(m_handle);
     m_handle = -1;

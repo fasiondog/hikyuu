@@ -42,7 +42,7 @@
     :rtype: pandas.DataFrame
 
 
-.. py:function:: initLogger(not_use_color=False, filename="")
+.. py:function:: initLogger(not_use_color=False, filename="", multi_process=False)
 
     初始化日志输出（也可用于重新设置日志输出）
 
@@ -51,9 +51,12 @@
     但旧日志器及其日志文件句柄会一直保留，不要在循环中频繁调用；日志打印本身不加锁。
 
     多进程下每个进程拥有独立的日志器，需各自调用本函数；首次调用前使用 spdlog 的默认日志器。
+    multi_process 为 True 时使用跨进程安全的轮转文件日志（通过锁文件 "<filename>.lock" 协调），
+    多个进程可以共用同一个日志文件；默认 False 使用 spdlog 的 rotating_file_sink_mt，仅进程内线程安全。
 
     :param bool not_use_color: 是否不使用彩色输出
     :param str filename: 日志文件名，为空时默认输出到当前目录下的 ./hikyuu.log，需保证目录存在且可写
+    :param bool multi_process: 是否启用跨进程安全的日志文件写入与轮转，默认 False
 
 .. py:function:: get_log_level()
 

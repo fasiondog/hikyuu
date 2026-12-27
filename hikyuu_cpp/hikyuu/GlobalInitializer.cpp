@@ -84,9 +84,9 @@ void GlobalInitializer::init() {
 #endif
 
     if (createDir(fmt::format("{}/.hikyuu", getUserDir()))) {
-        initLogger(false, fmt::format("{}/.hikyuu/hikyuu.log", getUserDir()));
+        initLogger(false, fmt::format("{}/.hikyuu/hikyuu.log", getUserDir()), true);
     } else {
-        initLogger();
+        initLogger(false, std::string(), true);
     }
 
     sysinfo_init();

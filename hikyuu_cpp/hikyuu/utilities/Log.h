@@ -69,15 +69,19 @@ enum LOG_LEVEL {
 /**
  * Initialize or replace the logger. Normally called once at startup, before worker threads start.
  * Repeated calls are thread-safe: a logger that is replaced stays alive until process exit, so a
- * thread still logging through the old pointer is safe. Since old loggers (and their log file
- * handles) are kept, do not call this in a loop. Each process has its own logger and must
- * initialize it separately; before the first call spdlog's default logger is used.
+ * thread still logging through the old pointer is safe. Since old loggers are kept, do not call
+ * this in a loop. Each process has its own logger and must initialize it separately; before the
+ * first call spdlog's default logger is used.
  * @param not_use_color do not use the colored output
  * @param filename the log file name; it is "./hikyuu.log" in the current directory by default when
  *                 it is empty; you need to guarantee that the directory exists and is writable
+ * @param multi_process use the cross-process safe rotating sink (coordinated through the lock
+ *                 file "<filename>.lock"); the default uses spdlog's rotating_file_sink_mt,
+ *                 which is only thread-safe within one process
  */
 HKU_UTILS_API void initLogger(bool not_use_color = false,
-                              const std::string& filename = std::string());
+                              const std::string& filename = std::string(),
+                              bool multi_process = false);
 
 /**
  * Get the current log level

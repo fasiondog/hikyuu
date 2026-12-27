@@ -42,7 +42,7 @@ Functions
     :rtype: pandas.DataFrame
 
 
-.. py:function:: initLogger(not_use_color=False, filename="")
+.. py:function:: initLogger(not_use_color=False, filename="", multi_process=False)
 
     Initialize the log output (also used to reconfigure it)
 
@@ -52,10 +52,14 @@ Functions
     log file handles are kept, do not call this in a loop; the logging itself is lock-free.
 
     Each process has its own logger and must initialize it separately; before the first call
-    spdlog's default logger is used.
+    spdlog's default logger is used. When multi_process is True, the cross-process safe rotating
+    file sink is used (coordinated through a lock file named "<filename>.lock"), so multiple
+    processes may share the same log file; the default False uses spdlog's rotating_file_sink_mt,
+    which is only thread-safe within one process.
 
     :param bool not_use_color: whether to disable the colored output
     :param str filename: the log file name; when empty, it defaults to ./hikyuu.log in the current directory, and the directory must exist and be writable
+    :param bool multi_process: whether to enable cross-process safe log file writing and rotation, default False
 
 .. py:function:: get_log_level()
 

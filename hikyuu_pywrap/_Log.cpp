@@ -24,9 +24,11 @@ void export_log(py::module& m) {
 
     m.def(
       "initLogger", initLogger, py::arg("not_use_color") = false,
-      py::arg("filename") = std::string(),
+      py::arg("filename") = std::string(), py::arg("multi_process") = false,
       "Initialize (or replace) the logger; not_use_color disables the colored output, and an empty "
-      "filename defaults to ./hikyuu.log in the current directory.\n\n"
+      "filename defaults to ./hikyuu.log in the current directory. multi_process enables the "
+      "cross-process safe rotating file sink (coordinated through a <filename>.lock file), so "
+      "multiple processes can share the same log file.\n\n"
       "Call it once at startup, before starting worker threads. Repeated calls are thread-safe, "
       "but the replaced loggers are kept alive until process exit (their log file handles stay "
       "open), so avoid calling it in a loop. Each process has its own logger and must initialize "
