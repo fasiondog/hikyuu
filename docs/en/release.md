@@ -1,5 +1,33 @@
 # Release Notes
 
+## 3.0.5 - December 28, 2026
+
+**🚀 New Features**
+
+* feat(report): a new factor analysis report package `hikyuu.draw.report` (`FactorICReport` / `LayerReturnReport` / `AttributionReport`) and the one-click `FactorAnalysisReport`: IC/ICIR diagnostics, layered factor portfolio backtests and a four-tier verdict (`strong` / `effective` / `weak` / `neutral`); the IC t statistic is deflated by `sqrt(ic_n)` for overlapping forward-return windows, with real short-book layers and long/short spread, annualization derived from `query.ktype`, and `mf_recover_type` separating the scoring and trading adjustment conventions; bilingual notebooks and docs included
+* feat(attribution): a new event-driven attribution system and decision ledger, with the recording side and offline engine provided by a donor-user plugin requiring a valid license and enabled via `decision_ledger_dir`; the core library keeps only minimal event hooks, the Python entry point `hikyuu.analysis.attribution` forwards to the plugin bindings; the attribution report gains a part view
+* feat(analysis): `analysisSystemList` gains a system prototype overload, so the Python side no longer needs to pre-clone one system per security
+* feat(pywrap): new `parallel_run_sys_np` / `parallel_run_sys_df`, running systems in parallel and returning all accounts' daily total-asset curves as a single structured numpy array / DataFrame (long or wide format), avoiding per-record Python objects
+* feat(trade_sys): new `SG_CycleShort` rebalance-cycle sell signal, opening a real short on the rebalance dates injected by `MultiSystem` (requires `support_borrow_stock`); members leaving the portfolio are automatically covered by the zero-quota clearing, for building real short books
+* feat(indicator): support for TA-Lib 0.8.4, adding 26 TA indicators (`TA_AC` / `TA_ALLIGATOR` / `TA_ALMA` / `TA_AO` / `TA_BBW` / `TA_CE` / `TA_CKSP` / `TA_DOSC` / `TA_EMV` / `TA_GATOR` / `TA_ICHIMOKU` / `TA_KC` / `TA_KDJ` / `TA_KVO` / `TA_MACDV` / `TA_MAENV` / `TA_PERCENTB` / `TA_PERCENTILE` / `TA_PVO` / `TA_SMI` / `TA_STC` / `TA_SUPERTREND` / `TA_SWAK_BP` / `TA_TSI` / `TA_VIDYA` / `TA_WAVETREND`)
+* feat(multifactor): three robust winsorization and standardization algorithms `NORM_Mad` / `NORM_Quantile_Clip` / `NORM_RobustZscore`
+* feat(utilities): `initLogger` gains a `multi_process` option and a cross-process safe rotating file logger (coordinated via `<filename>.lock`), allowing multiple processes to share the same log file
+
+**⚡️ Improvements**
+
+* perf(trade_manage): optimize funds list replay and share position snapshots
+* perf(factor): optimize factor management for faster reads of stored factor values (including special-value storage), doubling performance when MF uses a stored-value Factor
+* feat(HikyuuTdx): improve HikyuuTdx data downloads to prevent erroneous data and make downloads more stable
+
+**🐞 Bug Fixes**
+
+* fix(sys): make `System::run(KQuery)` virtual so `parallel_run_sys` supports `MultiSystem` portfolios in parallel
+* fix(indicator): `SPEARMAN` returns Null for a zero-variance cross-section and refreshes discard
+* fix(factor): change the `tovalue` default of the `FactorSet` binding `get_all_values` to `False`
+* fix(thread): a forked child drops inherited thread-local state and rebuilds the global thread pool on demand, while preventing unbounded recursion in nested parallel calls on a non-worker helping thread
+* fix(trade_sys): price `MultiSystem` parent orders on the raw source and reuse member K-data
+* fix(agent): retry quotation server connections every 5 seconds and log a warning every 5 seconds on failure
+
 ## 3.0.3 - December 8, 2026
 
 **🚀 New Features**
