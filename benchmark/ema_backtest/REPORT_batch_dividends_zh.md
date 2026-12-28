@@ -12,7 +12,7 @@
 | CPU | Apple M4 (10 threads) |
 | 内存 | 16.0 GB |
 | Python | 3.13.12 |
-| hikyuu | 3.0.3 |
+| hikyuu | 3.0.5 |
 | vectorbt | 1.2.2 |
 | numpy / pandas | 2.5.5 / 3.0.5 |
 

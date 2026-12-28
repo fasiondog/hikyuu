@@ -12,7 +12,7 @@ This report covers: Part 2: Batch/parallel backtest (hikyuu_parallel / hikyuu_mu
 | CPU | Apple M4 (10 threads) |
 | Memory | 16.0 GB |
 | Python | 3.13.12 |
-| hikyuu | 3.0.3 |
+| hikyuu | 3.0.5 |
 | vectorbt | 1.2.2 |
 | numpy / pandas | 2.5.5 / 3.0.5 |
 
