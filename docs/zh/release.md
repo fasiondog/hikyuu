@@ -2,6 +2,35 @@
 
 # 版本发布说明
 
+## 3.0.5 - 2026年12月28日
+
+**🚀 新增特性**
+
+* feat(report): 新增因子分析报告包 `hikyuu.draw.report`（`FactorICReport` / `LayerReturnReport` / `AttributionReport`）与一键式 `FactorAnalysisReport`：自动完成 IC/ICIR 诊断、因子分层组合回测与四档结论评分（`strong` / `effective` / `weak` / `neutral`）；重叠前瞻收益窗口的 IC t 统计量按 `sqrt(ic_n)` 收缩，支持真实空头账本分层与多空价差、按 `query.ktype` 推导年化周期数、`mf_recover_type` 分离评分与交易复权口径，并附中英文 Notebook 与文档
+* feat(attribution): 新增事件驱动的归因体系与决策流水（decision ledger），记录侧与离线引擎由捐赠用户插件提供，需有效插件许可，通过 `decision_ledger_dir` 开启；核心库仅保留最小事件钩子，Python 入口 `hikyuu.analysis.attribution` 转发至插件绑定；归因报告新增部件视图（part view）
+* feat(analysis): `analysisSystemList` 新增系统原型重载，Python 侧无需预克隆逐证券系统实例
+* feat(pywrap): 新增 `parallel_run_sys_np` / `parallel_run_sys_df`，并行运行多个系统并以单个结构化 numpy 数组 / DataFrame 返回每日总资产曲线（长表与宽表可选），避免逐条构造 Python 对象
+* feat(trade_sys): 新增 `SG_CycleShort` 调仓周期卖出信号，在 `MultiSystem` 注入的调仓日开立真实空头（需开启 `support_borrow_stock`），离开组合的成员由零配额清算自动回补，用于构建真实空头组合
+* feat(indicator): 适配 TA-Lib 0.8.4，新增 26 个 TA 指标（`TA_AC` / `TA_ALLIGATOR` / `TA_ALMA` / `TA_AO` / `TA_BBW` / `TA_CE` / `TA_CKSP` / `TA_DOSC` / `TA_EMV` / `TA_GATOR` / `TA_ICHIMOKU` / `TA_KC` / `TA_KDJ` / `TA_KVO` / `TA_MACDV` / `TA_MAENV` / `TA_PERCENTB` / `TA_PERCENTILE` / `TA_PVO` / `TA_SMI` / `TA_STC` / `TA_SUPERTREND` / `TA_SWAK_BP` / `TA_TSI` / `TA_VIDYA` / `TA_WAVETREND`）
+* feat(multifactor): 新增 `NORM_Mad` / `NORM_Quantile_Clip` / `NORM_RobustZscore` 三种稳健去极值与标准化算法
+* feat(utilities): `initLogger` 新增 `multi_process` 选项与跨进程安全的轮转文件日志（通过 `<filename>.lock` 协调），多进程可共用同一日志文件
+
+**⚡️ 优化改进**
+
+* perf(trade_manage): 优化资金列表回放并共享持仓快照
+* perf(factor): 优化因子管理，存储因子值（含特殊值存储）读取性能提升，MF使用已存值Factor时性能翻倍
+* feat(HikyuuTdx): 优化HikyuuTdx数据下载，防止错误数据，下载更稳定
+
+**🐞 缺陷修复**
+
+* fix(sys): `System::run(KQuery)` 改为虚函数，`parallel_run_sys` 支持 `MultiSystem` 组合并行运行
+* fix(indicator): `SPEARMAN` 零方差截面返回 Null 并刷新 discard
+* fix(factor): `FactorSet` 绑定 `get_all_values` 的 `tovalue` 默认值改为 `False`
+* fix(thread): fork 子进程丢弃继承的线程局部状态并按需重建全局线程池，同时防止非工作线程的嵌套并行无限递归
+* fix(trade_sys): `MultiSystem` 父级订单按原始数据源计价并复用成员 K 线数据
+* fix(agent): 行情连接失败按 5 秒间隔重试并每 5 秒打印一次告警
+
+
 ## 3.0.3 - 2026年12月8日
 
 **🚀 新增特性**
