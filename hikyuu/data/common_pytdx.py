@@ -61,16 +61,17 @@ except:
 # 不修改 pytdx 安装文件，运行时替换 SetupCmd3 的报文进行适配；
 # 不同服务器可能要求不同的报文，故版本按服务器探测并随搜索结果返回，不做持久化。
 PYTDX_SETUP_CMD3_VERSIONS = OrderedDict((
-    # pytdx 1.72 原版报文
-    ('std',
-     '0c031899000120002000db0fd5d0c9ccd6a4a8af0000008fc22540130000d500c9ccbdf0d7ea00000002'),
-    # 2026-10 版通达信客户端报文（issue #524 中验证可用）
+    # 2026-10 版通达信客户端报文，优先使用
     ('202610',
      '0c031899000120002000db0fb9fabdf0d6a4c8af000000f628f440000000000000000000000000000004'),
+    # pytdx 1.72 原版报文，作为回退
+    ('std',
+     '0c031899000120002000db0fd5d0c9ccd6a4a8af0000008fc22540130000d500c9ccbdf0d7ea00000002'),
 ))
 
-_applied_setup_cmd3_version = 'std'
-_default_setup_cmd3_payload = PYTDX_SETUP_CMD3_VERSIONS['std']
+DEFAULT_SETUP_CMD3_VERSION = '202610'
+_applied_setup_cmd3_version = DEFAULT_SETUP_CMD3_VERSION
+_default_setup_cmd3_payload = PYTDX_SETUP_CMD3_VERSIONS[DEFAULT_SETUP_CMD3_VERSION]
 # 探测时用于线程局部覆盖报文，使多台服务器可并发探测而互不干扰
 _probe_tls = threading.local()
 
@@ -152,8 +153,8 @@ def detect_pytdx_setup_cmd3_version(ip, port, timeout=1):
     return None
 
 
-# 安装 SetupCmd3 报文分发（默认使用 pytdx 原版报文，各线程可临时覆盖）
-apply_pytdx_setup_cmd3('std')
+# 安装 SetupCmd3 报文分发（默认使用 202610 报文，各线程可临时覆盖）
+apply_pytdx_setup_cmd3(DEFAULT_SETUP_CMD3_VERSION)
 
 
 def to_pytdx_market(market):
@@ -212,6 +213,8 @@ def search_best_tdx():
             if ret and len(ret) > 0:
                 values.setdefault(ret[0]['close'], []).append(host)
             api.close()
+    # 校验逐个 apply 会覆盖进程全局默认，结束后恢复
+    apply_pytdx_setup_cmd3(DEFAULT_SETUP_CMD3_VERSION)
 
     ret = []
     for _, host in values.items():
@@ -225,7 +228,7 @@ class TdxHqApiPool:
 
     hosts 支持 search_best_tdx() 返回的 (ok, elapsed, ip, port, version) 形式，
     也支持 (ip, port, version) 和 (ip, port)。无版本信息的 host 会先调用
-    detect_pytdx_setup_cmd3_version 探测可用 SetupCmd3 报文并缓存，探测失败时回退默认 std 报文。
+    detect_pytdx_setup_cmd3_version 探测可用 SetupCmd3 报文并缓存，探测失败时回退默认 202610 报文。
     接口方法与 TdxHq_API 保持一致，可直接作为 api 参数传入数据导入函数；
     请求发生传输失败（超时、异常、对端断开等）时自动切换到下一个 host 重连并重试当前请求。
     """
@@ -275,11 +278,11 @@ class TdxHqApiPool:
         for _ in range(len(self._hosts)):
             ip, port, version = self._hosts[self._index]
             if version is None:
-                # 版本未知时先探测可用 SetupCmd3 报文并缓存，探测失败回退默认 std
+                # 版本未知时先探测可用 SetupCmd3 报文并缓存，探测失败回退默认 202610
                 version = detect_pytdx_setup_cmd3_version(ip, port)
                 if version is not None:
                     self._hosts[self._index] = (ip, port, version)
-            apply_pytdx_setup_cmd3(version or "std")
+            apply_pytdx_setup_cmd3(version or DEFAULT_SETUP_CMD3_VERSION)
             api = TdxHq_API(multithread=self._multithread, raise_exception=True)
             try:
                 if api.connect(ip, port):

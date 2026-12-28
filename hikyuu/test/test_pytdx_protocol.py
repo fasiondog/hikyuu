@@ -25,6 +25,7 @@ except ImportError:
     SetupCmd3 = None
 
 from hikyuu.data.common_pytdx import (
+    DEFAULT_SETUP_CMD3_VERSION,
     PYTDX_SETUP_CMD3_VERSIONS,
     apply_pytdx_setup_cmd3,
     detect_pytdx_setup_cmd3_version,
@@ -38,7 +39,13 @@ class TestPytdxProtocol(unittest.TestCase):
 
     def tearDown(self):
         # 恢复默认版本，避免影响其他测试
-        apply_pytdx_setup_cmd3('std')
+        apply_pytdx_setup_cmd3(DEFAULT_SETUP_CMD3_VERSION)
+
+    def test_default_version_prefers_202610(self):
+        """默认及探测顺序应优先使用 202610 报文，std 作为回退"""
+        self.assertEqual(DEFAULT_SETUP_CMD3_VERSION, '202610')
+        self.assertEqual(list(PYTDX_SETUP_CMD3_VERSIONS), ['202610', 'std'])
+        self.assertEqual(get_pytdx_setup_cmd3_version(), '202610')
 
     @unittest.skipUnless(SetupCmd3 is not None, "当前 pytdx 缺少 SetupCmd3")
     def test_apply_pytdx_setup_cmd3(self):
@@ -115,13 +122,22 @@ class TestPytdxProtocol(unittest.TestCase):
             common_pytdx._probe_tls.setup_cmd3_payload = None
 
     def test_detect_returns_first_working_version(self):
-        """应在同一服务器上依次尝试，返回首个可用的报文版本"""
+        """应优先尝试 202610，成功时不再尝试 std"""
         with patch('hikyuu.data.common_pytdx.probe_pytdx_setup_cmd3',
-                   side_effect=[False, True]) as mock_probe:
+                   return_value=True) as mock_probe:
             version = detect_pytdx_setup_cmd3_version('127.0.0.1', 7709)
         self.assertEqual(version, '202610')
         tried_versions = [call.args[3] for call in mock_probe.call_args_list]
-        self.assertEqual(tried_versions, ['std', '202610'])
+        self.assertEqual(tried_versions, ['202610'])
+
+    def test_detect_falls_back_to_std(self):
+        """202610 不可用时回退尝试 std"""
+        with patch('hikyuu.data.common_pytdx.probe_pytdx_setup_cmd3',
+                   side_effect=[False, True]) as mock_probe:
+            version = detect_pytdx_setup_cmd3_version('127.0.0.1', 7709)
+        self.assertEqual(version, 'std')
+        tried_versions = [call.args[3] for call in mock_probe.call_args_list]
+        self.assertEqual(tried_versions, ['202610', 'std'])
 
     def test_detect_returns_none_when_all_versions_fail(self):
         """所有版本都失败时应返回 None"""

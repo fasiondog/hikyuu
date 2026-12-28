@@ -32,7 +32,7 @@ import clickhouse_connect
 
 from pytdx.hq import TdxHq_API
 from hikyuu.data.common import MARKET, g_market_list
-from hikyuu.data.common_pytdx import search_best_tdx, apply_pytdx_setup_cmd3
+from hikyuu.data.common_pytdx import DEFAULT_SETUP_CMD3_VERSION, search_best_tdx, apply_pytdx_setup_cmd3
 from hikyuu.data.weight_to_sqlite import qianlong_import_weight
 from hikyuu.data.pytdx_weight_to_sqlite import pytdx_import_weight_to_sqlite
 from hikyuu.data.pytdx_weight_to_mysql import pytdx_import_weight_to_mysql
@@ -45,7 +45,8 @@ from hikyuu.util.check import hku_catch, hku_check
 
 
 class ImportWeightToSqliteTask:
-    def __init__(self, log_queue, queue, config, dest_dir, market, cmd, host, port, setup_cmd3_version='std'):
+    def __init__(self, log_queue, queue, config, dest_dir, market, cmd, host, port,
+                 setup_cmd3_version=DEFAULT_SETUP_CMD3_VERSION):
         self.logger = logging.getLogger(self.__class__.__name__)
         self.log_queue = log_queue
         self.queue = queue

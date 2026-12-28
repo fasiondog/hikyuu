@@ -73,14 +73,14 @@ class TestTdxHqApiPool(unittest.TestCase):
     @patch('hikyuu.data.common_pytdx.detect_pytdx_setup_cmd3_version', return_value=None)
     @patch('hikyuu.data.common_pytdx.apply_pytdx_setup_cmd3')
     @patch('hikyuu.data.common_pytdx.TdxHq_API')
-    def test_versionless_host_fallback_to_std_when_detect_fails(self, mock_api_cls, mock_apply, mock_detect):
+    def test_versionless_host_fallback_to_default_when_detect_fails(self, mock_api_cls, mock_apply, mock_detect):
         ok = make_api()
         mock_api_cls.side_effect = [ok]
         pool = TdxHqApiPool([('127.0.0.1', 7709)])
         self.assertTrue(pool.connect())
         mock_detect.assert_called_once_with('127.0.0.1', 7709)
         self.assertEqual(pool.hosts[0], ('127.0.0.1', 7709, None))
-        mock_apply.assert_called_with('std')
+        mock_apply.assert_called_with('202610')
 
     @patch('hikyuu.data.common_pytdx.apply_pytdx_setup_cmd3')
     @patch('hikyuu.data.common_pytdx.TdxHq_API')
