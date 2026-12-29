@@ -11,8 +11,10 @@
 
 namespace hku {
 
-/** Save the factor */
-void HKU_API saveFactor(const Factor& factor, bool update_before = true);
+/** Save the factor. When update_before is true, update all the saved factor values before
+ * saving. When optimize is true, deduplicate the factor value table synchronously after
+ * updating (the wide table is a plain MergeTree and will not deduplicate automatically) */
+void HKU_API saveFactor(const Factor& factor, bool update_before = true, bool optimize = false);
 
 /** Save the special factor values */
 void HKU_API saveSpecialFactorValues(const Factor& factor, const Stock& stock,
@@ -33,11 +35,14 @@ FactorList HKU_API getAllFactors();
 /** Get all the factor sets */
 FactorSetList HKU_API getAllFactorSets();
 
-/** Update all the saved factor data to the current */
-void HKU_API updateAllFactorsValues(const KQuery::KType& ktype = KQuery::DAY);
+/** Update all the saved factor data to the current. When optimize is true, deduplicate the
+ * factor value table synchronously after updating */
+void HKU_API updateAllFactorsValues(const KQuery::KType& ktype = KQuery::DAY,
+                                    bool optimize = false);
 
-/** Save the factor set */
-void HKU_API saveFactorSet(const FactorSet& set);
+/** Save the factor set. When optimize is true, deduplicate the factor value table
+ * synchronously after updating */
+void HKU_API saveFactorSet(const FactorSet& set, bool optimize = false);
 
 /** Delete the factor set */
 void HKU_API removeFactorSet(const string& name, const KQuery::KType& ktype);

@@ -7,7 +7,7 @@ hikyuu provides a complete factor management system, including the management of
 1. **Naming convention**: the factor names should be descriptive and are not case-sensitive
 2. **Factor set organization**: organize the related factors into the same FactorSet for easy management
 3. **Data validation**: use the `check=True` parameter to verify whether the stock list belongs to the specified block
-4. **Factor update**: after the daily market data download is completed, `update_all_factors_values()` should be called in time to update all the stored factor values, ensuring that the factor data is synchronized with the market data. This method is not integrated into HikyuuTdx and importdata, and needs to be called manually by yourself, because sometimes a data check is needed, and the factor values are saved only after confirming that the data is correct.
+4. **Factor update**: after the daily market data download is completed, `update_all_factors_values()` should be called in time to update all the stored factor values, ensuring that the factor data is synchronized with the market data. This method is not integrated into HikyuuTdx and importdata, and needs to be called manually by yourself, because sometimes a data check is needed, and the factor values are saved only after confirming that the data is correct. The interfaces related to the factor value update and saving all support the `optimize` parameter (defaulting to False); when passing True, the table merge deduplication is executed after the operation is completed (see "Duplicate rows and table optimization" in the Notes).
 5. **Saving the factor values**: for the high-frequency aggregated factor values or the high-frequency factor values, it is recommended to set `need_save_value=True` and save them to the database. Because of Hikyuu's ultra-high calculation speed, the ordinary daily-frequency factor values (such as MA5) are usually not recommended to be saved to the database, because reading the factor values from the storage is slower, **which is different from the habit of the other quantitative frameworks relying on the factor storage to improve the speed**. It is recommended to test and decide by yourself according to your needs. Usually the original factor values are saved directly, without the cross-section, the standardization, etc.; these can be done by the MF. For the factors needing the cross-section values, the corresponding security set usually needs to be specified, which can be specified directly by Factor and FactorSet.
 
 6. **Saving the special factor values**: for the special factor values not calculated through the indicators (such as PRICELIST or Indicator()), you can use the `save_special_values_to_db()` method to save the pre-calculated factor values directly
@@ -21,6 +21,7 @@ hikyuu provides a complete factor management system, including the management of
 - The date alignment of the factor calculation results needs the reference security to synchronize
 - ⚠️ All the database-related operation methods are the donating user features, supporting only the ClickHouse database engine
 - **Block change handling**: when the block (the security set) of a Factor or a FactorSet changes, the system will not automatically update the saved factor values. If the stock set changes, you need to delete the original factor/factor set and recreate it yourself, or directly create a new factor/factor set. It is recommended to explicitly specify a fixed security set at the creation, avoiding the later changes.
+- **Duplicate rows and table optimization**: the factor value wide table (such as `hku_data.factor_day`) is a plain MergeTree table without automatic deduplication, and duplicate rows may be produced during the update. Duplicate rows do not affect the correctness of the read results (the reads automatically deduplicate by the last written value). For physically cleaning the storage, you can manually execute `OPTIMIZE TABLE hku_data.factor_day FINAL DEDUPLICATE BY market, code, date;` (the other K-line types correspond to the `factor_{ktype}` tables), or pass `optimize=True` (defaulting to False, executed synchronously) when calling `update_all_factors_values()`, `save_factor()`, `save_to_db()`, `save_factorset()`.
 
 ## The Factor Class
 
@@ -90,8 +91,10 @@ is_null = factor.is_null()
 </div>
 
 ```
-# Save the factor metadata to the database ⚠️ Donating user feature
-factor.save_to_db()
+# Save the factor to the database ⚠️ Donating user feature
+# update_before: whether to update the existing factor values before saving, defaulting to True
+# optimize: whether to execute the table merge deduplication after saving, defaulting to False
+factor.save_to_db(update_before=True, optimize=False)
 
 # Delete the factor and its data from the database ⚠️ Donating user feature
 factor.remove_from_db()
@@ -453,7 +456,7 @@ weekly_factor = get_factor("MA5", KQuery.WEEK)
 
 **Return value:** the factor object; if it does not exist, return an empty factor
 
-#### save_factor(factor[, update_before=True]) ⚠️ Donating user feature
+#### save_factor(factor[, update_before=True[, optimize=False]]) ⚠️ Donating user feature
 
 Save the factor to the database
 
@@ -469,6 +472,7 @@ save_factor(ma5_factor)
 
 - `factor` (Factor): the factor object to save
 - `update_before` (bool): whether to check and update the existing factor before saving, defaulting to True. Note: it usually must be true, otherwise it will cause the data errors, unless it is certain that all the factor values have been updated
+- `optimize` (bool): whether to execute the table merge deduplication (`OPTIMIZE ... DEDUPLICATE`) after saving, defaulting to False. Duplicate rows do not affect the correctness of the read results; this parameter is only used for physically cleaning the storage
 
 **Note:** with `name + ktype` as the unique identifier
 
@@ -504,7 +508,7 @@ for factor in all_factors:
 
 **Return value:** the list of all the factor objects
 
-#### update_all_factors_values([ktype=KQuery.DAY]) ⚠️ Donating user feature
+#### update_all_factors_values([ktype=KQuery.DAY[, optimize=False]]) ⚠️ Donating user feature
 
 Update all the factor values (an incremental update)
 
@@ -512,13 +516,14 @@ Update all the factor values (an incremental update)
 # Update all the daily-line factor values ⚠️ Donating user feature
 update_all_factors_values()
 
-# Update all the weekly-line factor values ⚠️ Donating user feature
-update_all_factors_values(KQuery.WEEK)
+# Update all the weekly-line factor values, and execute the table merge deduplication after the update ⚠️ Donating user feature
+update_all_factors_values(KQuery.WEEK, True)
 ```
 
 **Parameter descriptions:**
 
 - `ktype` (KQuery.KType): the K-line type, defaulting to the daily line
+- `optimize` (bool): whether to execute the table merge deduplication (`OPTIMIZE ... DEDUPLICATE`) after the update, defaulting to False. Duplicate rows do not affect the correctness of the read results; this parameter is only used for physically cleaning the storage
 
 **Usage scenario:** after the daily market data download is completed, this function can be called to update all the stored factor values. This operation is an incremental update, calculating only the newly added data part, improving the update efficiency.
 
@@ -544,7 +549,7 @@ print(f"MA5 是否为合法因子名称: {is_valid}")
 
 ### The Factor Set Database Operations ⚠️ Donating user features
 
-#### save_factorset(set) ⚠️ Donating user feature
+#### save_factorset(set[, optimize=False]) ⚠️ Donating user feature
 
 Save the factor set to the database
 
@@ -559,6 +564,7 @@ save_factorset(factor_set)
 **Parameter descriptions:**
 
 - `set` (FactorSet): the factor set object to save
+- `optimize` (bool): whether to execute the table merge deduplication (`OPTIMIZE ... DEDUPLICATE`) after saving, defaulting to False. Duplicate rows do not affect the correctness of the read results; this parameter is only used for physically cleaning the storage
 
 **Note:** with `name + ktype` as the unique identifier
 

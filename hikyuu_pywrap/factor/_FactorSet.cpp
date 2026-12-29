@@ -143,14 +143,19 @@ void export_FactorSet(py::module& m) {
 
       .def(
         "save_to_db",
-        [](FactorSet& self) {
+        [](FactorSet& self, bool optimize) {
             ScopeGilRelease gil(!self.hasPythonPart());
-            self.save_to_db();
+            self.save_to_db(optimize);
         },
-        R"(save_to_db(self)
+        py::arg("optimize") = false,
+        R"(save_to_db(self[, optimize=False])
     
     Save the factor set to the database
     
+    :param bool optimize: deduplicate the factor value table synchronously after updating
+        (the wide table is a plain MergeTree and will not deduplicate automatically); the
+        duplicates do not affect the correctness of reading, only costing a little extra
+        scanning
     :note: with name + ktype as the unique identifier)")
 
       .def("remove_from_db", &FactorSet::remove_from_db,

@@ -38,7 +38,7 @@ Factor HKU_API getFactor(const string& name, const KQuery::KType& ktype) {
     return ret;
 }
 
-void HKU_API saveFactor(const Factor& factor, bool update_before) {
+void HKU_API saveFactor(const Factor& factor, bool update_before, bool optimize) {
     HKU_CHECK(isValidFactorName(factor.name()), "{}",
               htr("When saving factor values, factor names must consist of English letters, "
                   "numbers and underscores, and cannot start with a number!"));
@@ -49,7 +49,7 @@ void HKU_API saveFactor(const Factor& factor, bool update_before) {
     auto* plugin = sm.getPlugin<DataDriverPluginInterface>(HKU_PLUGIN_CLICKHOUSE_DRIVER);
     HKU_ERROR_IF_RETURN(!plugin, void(),
                         htr("Can't find {} plugin!", HKU_PLUGIN_CLICKHOUSE_DRIVER));
-    plugin->saveFactor(factor, update_before);
+    plugin->saveFactor(factor, update_before, optimize);
 }
 
 void HKU_API saveSpecialFactorValues(const Factor& factor, const Stock& stock,
@@ -103,7 +103,7 @@ FactorSetList HKU_API getAllFactorSets() {
     return ret;
 }
 
-void HKU_API updateAllFactorsValues(const KQuery::KType& ktype) {
+void HKU_API updateAllFactorsValues(const KQuery::KType& ktype, bool optimize) {
     auto& sm = StockManager::instance();
     const string& driver_type =
       StockManager::instance().getKDataDriverParameter().get<const string&>("type");
@@ -111,10 +111,10 @@ void HKU_API updateAllFactorsValues(const KQuery::KType& ktype) {
     auto* plugin = sm.getPlugin<DataDriverPluginInterface>(HKU_PLUGIN_CLICKHOUSE_DRIVER);
     HKU_ERROR_IF_RETURN(!plugin, void(),
                         htr("Can't find {} plugin!", HKU_PLUGIN_CLICKHOUSE_DRIVER));
-    plugin->updateAllFactorsValues(ktype);
+    plugin->updateAllFactorsValues(ktype, optimize);
 }
 
-void HKU_API saveFactorSet(const FactorSet& set) {
+void HKU_API saveFactorSet(const FactorSet& set, bool optimize) {
     HKU_CHECK(isValidFactorName(set.name()), "{}",
               htr("When saving factor values, factor names must consist of English letters, "
                   "numbers and underscores, and cannot start with a number!"));
@@ -125,7 +125,7 @@ void HKU_API saveFactorSet(const FactorSet& set) {
     auto* plugin = sm.getPlugin<DataDriverPluginInterface>(HKU_PLUGIN_CLICKHOUSE_DRIVER);
     HKU_ERROR_IF_RETURN(!plugin, void(),
                         htr("Can't find {} plugin!", HKU_PLUGIN_CLICKHOUSE_DRIVER));
-    plugin->saveFactorSet(set);
+    plugin->saveFactorSet(set, optimize);
 }
 
 void HKU_API removeFactorSet(const string& name, const KQuery::KType& ktype) {

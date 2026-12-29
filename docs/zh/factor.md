@@ -7,7 +7,7 @@ hikyuu提供了完善的因子管理体系，包括单个因子 Factor 和因子
 1. **命名规范**: 因子名称应具有描述性且不区分大小写
 2. **因子集组织**: 将相关的因子组织到同一个FactorSet中便于管理
 3. **数据验证**: 使用 `check=True` 参数验证股票列表是否属于指定板块
-4. **因子更新**: 每日行情数据下载完成后，应及时调用 `update_all_factors_values()` 更新所有存储的因子值，确保因子数据与行情数据同步。该方法未集成到 HikyuuTdx 和 importdata 中，需要自行手工调用，原因是有时需要进行数据检查，确认数据无误后再进行因子值保存。
+4. **因子更新**: 每日行情数据下载完成后，应及时调用 `update_all_factors_values()` 更新所有存储的因子值，确保因子数据与行情数据同步。该方法未集成到 HikyuuTdx 和 importdata 中，需要自行手工调用，原因是有时需要进行数据检查，确认数据无误后再进行因子值保存。因子值更新与保存相关接口均支持 `optimize` 参数（默认 False），传入 True 时在操作完成后执行表合并去重（详见注意事项中"重复行与表优化"）。
 5. **因子值保存**: 对于高频聚合的因子值或高频因子值，建议设置 `need_save_value=True` 并保存到数据库。由于 Hikyuu的超高计算速度，普通的日频因子值(如MA5)，通常不建议保存到数据库，因为从存储中读取因子值速度更更慢，**这和其他的量化框架依赖因子存储来提升速度的习惯有所不同**。建议自行根据需要测试决定。通常直接保存原始因子值，不需要进行截面、标准化等处理，可以由 MF 完成。对需要截面值的因子，通常需要指定对应的证券集，Factor和FactorSet直接指定。
 
 6. **特殊因子值保存**: 对于不通过指标计算的特殊因子值（如PRICELIST或Indicator()），可以使用 `save_special_values_to_db()` 方法直接保存预计算的因子值
@@ -21,6 +21,7 @@ hikyuu提供了完善的因子管理体系，包括单个因子 Factor 和因子
 - 因子计算结果的日期对齐需要参考证券进行同步
 - ⚠️ 所有涉及数据库的操作方法均为捐赠用户功能，仅支持ClickHouse数据库引擎
 - **Block变更处理**：当Factor或FactorSet的block（证券集合）发生变化时，系统不会自动更新已保存的因子值。如果股票集发生变化，需要自行删除原有因子/因子集后重新创建，或直接创建新的因子/因子集。建议在创建时就明确指定固定的证券集合，避免后续变更。
+- **重复行与表优化**：因子值宽表（如 `hku_data.factor_day`）为普通 MergeTree 表，不会自动去重，更新过程中可能产生重复行。重复行不影响读取结果的正确性（读取时自动按最后写入的值去重）。如需物理清理存储，可手动执行 `OPTIMIZE TABLE hku_data.factor_day FINAL DEDUPLICATE BY market, code, date;`（其他K线周期对应 `factor_{ktype}` 表），或在调用 `update_all_factors_values()`、`save_factor()`、`save_to_db()`、`save_factorset()` 时传入 `optimize=True`（默认为 False，同步执行）。
 
 ## Factor类
 
@@ -90,8 +91,10 @@ is_null = factor.is_null()
 </div>
 
 ```
-# 保存因子元数据到数据库 ⚠️ 捐赠用户功能
-factor.save_to_db()
+# 保存因子到数据库 ⚠️ 捐赠用户功能
+# update_before: 是否在保存前更新已有因子值，默认 True
+# optimize: 保存后是否执行表合并去重，默认 False
+factor.save_to_db(update_before=True, optimize=False)
 
 # 从数据库中删除因子及其数据 ⚠️ 捐赠用户功能
 factor.remove_from_db()
@@ -453,7 +456,7 @@ weekly_factor = get_factor("MA5", KQuery.WEEK)
 
 **返回值:** 因子对象，如果不存在则返回空因子
 
-#### save_factor(factor[, update_before=True]) ⚠️ 捐赠用户功能
+#### save_factor(factor[, update_before=True[, optimize=False]]) ⚠️ 捐赠用户功能
 
 保存因子到数据库
 
@@ -469,6 +472,7 @@ save_factor(ma5_factor)
 
 - `factor` (Factor): 要保存的因子对象
 - `update_before` (bool): 是否在保存前检查并更新已有因子，默认为True。注意：通常必须为true，否则会导致数据错误，除非确定所有因子值都已更新
+- `optimize` (bool): 是否在保存完成后执行表合并去重（OPTIMIZE ... DEDUPLICATE），默认为False。重复行不影响读取结果的正确性，该参数仅用于物理清理存储空间
 
 **注意:** 以 `name + ktype` 作为唯一标识
 
@@ -504,7 +508,7 @@ for factor in all_factors:
 
 **返回值:** 所有因子对象列表
 
-#### update_all_factors_values([ktype=KQuery.DAY]) ⚠️ 捐赠用户功能
+#### update_all_factors_values([ktype=KQuery.DAY[, optimize=False]]) ⚠️ 捐赠用户功能
 
 更新所有因子值（增量更新）
 
@@ -512,13 +516,14 @@ for factor in all_factors:
 # 更新所有日线因子值 ⚠️ 捐赠用户功能
 update_all_factors_values()
 
-# 更新所有周线因子值 ⚠️ 捐赠用户功能
-update_all_factors_values(KQuery.WEEK)
+# 更新所有周线因子值，并在更新完成后执行表合并去重 ⚠️ 捐赠用户功能
+update_all_factors_values(KQuery.WEEK, True)
 ```
 
 **参数说明:**
 
 - `ktype` (KQuery.KType): K线类型，默认为日线
+- `optimize` (bool): 是否在更新完成后执行表合并去重（OPTIMIZE ... DEDUPLICATE），默认为False。重复行不影响读取结果的正确性，该参数仅用于物理清理存储空间
 
 **使用场景:** 每日行情数据下载完成后，可以调用此函数更新所有存储的因子值。该操作为增量更新，只计算新增数据部分，提高更新效率。
 
@@ -544,7 +549,7 @@ print(f"MA5 是否为合法因子名称: {is_valid}")
 
 ### 因子集数据库操作 ⚠️ 捐赠用户功能
 
-#### save_factorset(set) ⚠️ 捐赠用户功能
+#### save_factorset(set[, optimize=False]) ⚠️ 捐赠用户功能
 
 保存因子集到数据库
 
@@ -559,6 +564,7 @@ save_factorset(factor_set)
 **参数说明:**
 
 - `set` (FactorSet): 要保存的因子集对象
+- `optimize` (bool): 是否在保存完成后执行表合并去重（OPTIMIZE ... DEDUPLICATE），默认为False。重复行不影响读取结果的正确性，该参数仅用于物理清理存储空间
 
 **注意:** 以 `name + ktype` 作为唯一标识
 

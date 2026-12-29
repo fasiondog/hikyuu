@@ -143,11 +143,11 @@ IndicatorList Factor::getAllValues(const KQuery& query, bool align, bool fill_nu
     return getValues(stocks, query, align, fill_null, tovalue, false, align_dates);
 }
 
-void Factor::save_to_db(bool update_before) {
+void Factor::save_to_db(bool update_before, bool optimize) {
     HKU_CHECK(isValidFactorName(name()), "{}",
               htr("When saving factor values, factor names must consist of English letters, "
                   "numbers and underscores, and cannot start with a number!"));
-    saveFactor(*this, update_before);
+    saveFactor(*this, update_before, optimize);
 }
 
 void Factor::save_special_values_to_db(const Stock& stock, const DatetimeList& dates,

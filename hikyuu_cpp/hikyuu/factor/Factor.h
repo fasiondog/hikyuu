@@ -155,8 +155,10 @@ public:
      * @param update_before whether to check and update the existing factor before saving, true by
      * default. Note: it usually must be true, otherwise the data will be wrong, unless you are sure
      * that all the factor values have been updated
+     * @param optimize whether to deduplicate the factor value table after saving, false by
+     * default (the wide table is a plain MergeTree and will not deduplicate automatically)
      */
-    void save_to_db(bool update_before = true);
+    void save_to_db(bool update_before = true, bool optimize = false);
 
     /**
      * Save the values of a special factor to the database; its values are not obtained through the

@@ -27,18 +27,18 @@ public:
     virtual bool isValidFactorName(const string& name) noexcept = 0;
     virtual FactorList getAllFactors() = 0;
     virtual FactorSetList getAllFactorSets() = 0;
-    virtual void updateAllFactorsValues(const KQuery::KType& ktype) = 0;
+    virtual void updateAllFactorsValues(const KQuery::KType& ktype, bool optimize = false) = 0;
 
     virtual bool hasFactor(const string& name, const KQuery::KType& ktype) = 0;
     virtual Factor getFactor(const string& name, const KQuery::KType& ktype) = 0;
-    virtual void saveFactor(const Factor& factor, bool update_before) = 0;
+    virtual void saveFactor(const Factor& factor, bool update_before, bool optimize = false) = 0;
     virtual void removeFactor(const string& name, const KQuery::KType& ktype) = 0;
     virtual void saveSpecialFactorValues(const Factor& factor, const Stock& stock,
                                          const DatetimeList& dates, const PriceList& values,
                                          bool replace) = 0;
 
     virtual FactorSet getFactorSet(const string& name, const KQuery::KType& ktype) = 0;
-    virtual void saveFactorSet(const FactorSet& set) = 0;
+    virtual void saveFactorSet(const FactorSet& set, bool optimize = false) = 0;
     virtual void removeFactorSet(const string& name, const KQuery::KType& ktype) = 0;
 
     virtual IndicatorList getValues(const Factor& factor, const StockList& stocks,

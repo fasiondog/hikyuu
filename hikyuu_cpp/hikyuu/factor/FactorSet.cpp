@@ -170,11 +170,11 @@ const Factor& FactorSet::get(const string& name) const {
     return m_data->factors[it->second];
 }
 
-void FactorSet::save_to_db() const {
+void FactorSet::save_to_db(bool optimize) const {
     HKU_CHECK(isValidFactorName(name()), "{}",
               htr("When saving factor values, factor names must consist of English letters, "
                   "numbers and underscores, and cannot start with a number!"));
-    saveFactorSet(*this);
+    saveFactorSet(*this, optimize);
 }
 
 void FactorSet::remove_from_db() const {

@@ -93,18 +93,19 @@ void export_Factor(py::module& m) {
 
       .def(
         "save_to_db",
-        [](Factor& self, bool update_before) {
+        [](Factor& self, bool update_before, bool optimize) {
             ScopeGilRelease gil(!self.formula().hasPythonPart());
-            self.save_to_db(update_before);
+            self.save_to_db(update_before, optimize);
         },
-        py::arg("update_before") = true,
-        R"(save_to_db(self[, update_before=True])
+        py::arg("update_before") = true, py::arg("optimize") = false,
+        R"(save_to_db(self[, update_before=True[, optimize=False]])
     
     Save the factor metadata to the database; if the factor already exists, update it, otherwise insert a new record
     
     :note: the factor name is not case-sensitive, with name + ktype as the unique identifier
     
-    :param bool update_before: whether to check and update the existing factor before saving, defaulting to True). Note: it usually must be true, otherwise it will cause the data errors, unless you are certain that all the factor values have been updated)")
+    :param bool update_before: whether to check and update the existing factor before saving, defaulting to True). Note: it usually must be true, otherwise it will cause the data errors, unless you are certain that all the factor values have been updated
+    :param bool optimize: deduplicate the factor value table synchronously after updating (the wide table is a plain MergeTree and will not deduplicate automatically); the duplicates do not affect the correctness of reading, only costing a little extra scanning)")
 
       .def(
         "save_special_values_to_db",

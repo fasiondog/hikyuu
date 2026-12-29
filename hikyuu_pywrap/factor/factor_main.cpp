@@ -39,12 +39,14 @@ void export_factor_main(py::module& m) {
     :rtype: Factor)");
 
     m.def("save_factor", &saveFactor, py::arg("factor"), py::arg("update_before") = true,
-          R"(save_factor(factor[, update_before=True])
+          py::arg("optimize") = false,
+          R"(save_factor(factor[, update_before=True[, optimize=False]])
     
     Save the factor to the database
 
     :param Factor factor: the factor object to save
     :param bool update_before: whether to check and update the existing factor before saving, defaulting to True). Note: it usually must be true, otherwise it will cause the data errors, unless you are certain that all the factor values have been updated
+    :param bool optimize: deduplicate the factor value table synchronously after updating (the wide table is a plain MergeTree and will not deduplicate automatically); the duplicates do not affect the correctness of reading, only costing a little extra scanning
     :note: with name + ktype as the unique identifier)");
 
     m.def("remove_factor", &removeFactor, py::arg("name"), py::arg("ktype"),
@@ -65,18 +67,25 @@ void export_factor_main(py::module& m) {
     :rtype: list)");
 
     m.def("update_all_factors_values", &updateAllFactorsValues, py::arg("ktype") = KQuery::DAY,
-          R"(update_all_factors_values([ktype=KQuery.DAY])
+          py::arg("optimize") = false,
+          R"(update_all_factors_values([ktype=KQuery.DAY[, optimize=False]])
     
     Update all the factor values
 
-    :param KQuery.KType ktype: the K-line type, defaulting to the daily line)");
+    :param KQuery.KType ktype: the K-line type, defaulting to the daily line
+    :param bool optimize: deduplicate the factor value table synchronously after updating
+        (the wide table is a plain MergeTree and will not deduplicate automatically); the
+        duplicates do not affect the correctness of reading, only costing a little extra
+        scanning)");
 
-    m.def("save_factorset", &saveFactorSet, py::arg("set"),
-          R"(save_factorset(set)
+    m.def("save_factorset", &saveFactorSet, py::arg("set"), py::arg("optimize") = false,
+          R"(save_factorset(set[, optimize=False])
     
     Save the factor set to the database
 
     :param FactorSet set: the factor set object to save
+    :param bool optimize: deduplicate the factor value table synchronously after updating,
+        see also update_all_factors_values
     :note: with name + ktype as the unique identifier)");
 
     m.def("get_factorset", &getFactorSet, py::arg("name"), py::arg("ktype") = KQuery::DAY,

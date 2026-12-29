@@ -142,7 +142,7 @@ public:
 
     const FactorList& getAllFactors() const;
 
-    void save_to_db() const;
+    void save_to_db(bool optimize = false) const;
     void remove_from_db() const;
     void load_from_db();
 
