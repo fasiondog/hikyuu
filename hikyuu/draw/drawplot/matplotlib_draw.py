@@ -1626,6 +1626,8 @@ def DRAWSL(cond: Indicator, price: Indicator, slope: Union[Indicator, float, int
         axes = create_figure() if new else gca()
 
     for i in range(cond.discard, len(cond)):
+        if not cond[i] > 0.:
+            continue
         val = price[i]
         if not isnan(val):
             if slope[i] < 10000:

@@ -238,6 +238,29 @@ If the figure does not appear after "Loading widgets ...", the dependency versio
 incompatible; try updating the jupyterlab, notebook and ipywidgets packages with pip.
 
 
+ECharts figures are blank
+-------------------------
+
+After ``use_draw_engine('echarts')``, ``k.plot()`` returns a pyecharts chart object. Non-HTML
+frontends such as terminal IPython only print the object; use ``display(k.plot())`` there, or export
+an HTML file with ``k.plot().render('kline.html')`` and open it in a browser.
+
+The exported HTML loads the ECharts JavaScript library. If the default
+``https://assets.pyecharts.org/assets/v6/echarts.min.js`` is unreachable, the browser raises
+``echarts is not defined`` and leaves the chart area blank. Set ``CurrentConfig.ONLINE_HOST`` to a
+reachable CDN before rendering:
+
+::
+
+    from pyecharts.globals import CurrentConfig
+    CurrentConfig.ONLINE_HOST = 'https://cdn.jsdelivr.net/npm/echarts@6/dist/'
+    # Alternatively: 'https://cdn.bootcdn.net/ajax/libs/echarts/5.6.0/'
+    k.plot().render('kline.html')
+
+This must be set before calling ``render()`` (or before displaying the chart in Jupyter). In offline
+environments, a local ``echarts.min.js`` can be inlined into the generated HTML instead.
+
+
 Qt is unavailable on Ubuntu (Wayland)
 -------------------------------------
 

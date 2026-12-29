@@ -188,6 +188,23 @@ matplotlib 默认每次绘图后，都要调用 plt.show() 显示图形，这在
 如果使用 ipympl 绘图时，出现 "Loading widgets ..." 后，不显示图像，可能是依赖包版本不兼容，可尝试使用 pip 更新 jupyterlab, notebook, ipywidgets 包。
 
 
+使用 echarts 绘图引擎时图表空白
+-----------------------------------
+
+执行 ``use_draw_engine('echarts')`` 后，``k.plot()`` 返回 pyecharts 图表对象；在非 HTML 前端（如终端 IPython）中只会显示对象本身，可使用 ``display(k.plot())`` 显示，或通过 ``k.plot().render('kline.html')`` 导出 HTML 后在浏览器打开。
+
+导出的 HTML 需要加载 ECharts 脚本。若默认的 ``https://assets.pyecharts.org/assets/v6/echarts.min.js`` 无法访问，浏览器会报 ``echarts is not defined``，图表区域为空白。此时可在绘图前将 ``CurrentConfig.ONLINE_HOST`` 指向可访问的 CDN：
+
+::
+
+    from pyecharts.globals import CurrentConfig
+    CurrentConfig.ONLINE_HOST = 'https://cdn.jsdelivr.net/npm/echarts@6/dist/'
+    # 国内也可使用：'https://cdn.bootcdn.net/ajax/libs/echarts/5.6.0/'
+    k.plot().render('kline.html')
+
+该设置需在调用 ``render()``（或在 Jupyter 中显示图表）之前完成。离线环境下，也可将本地 ``echarts.min.js`` 内联进生成的 HTML。
+
+
 Ubuntu wayland 平台上 QT 不可用
 -----------------------------------
 
