@@ -31,7 +31,12 @@ conclusion; and never let a full-market validation become waiting.**
   multi-strategy research**: on an Orange Pi 5 Plus (an ARM single-board computer), a full `SYS_Simple` run
   for each of the 3,547 currently valid non-index securities over the eleven years 2015–2026 — the EMA5
   self-cross with its own EMA10 from `SG_Flex(EMA(C, 5), slow_n=10)` plus `MM_FixedCount(100)`, each on its
-  own ledger, on warm data and walking them in a single serial process — takes about 13 seconds.
+  own ledger, on warm data and walking them in a single serial process — takes about 13 seconds. See the
+  [per-stock benchmark report](benchmark/ema_backtest/REPORT_per_stock.md) and the
+  [batch/parallel benchmark report](benchmark/ema_backtest/REPORT_batch.md) for measurements under the same
+  strategy, execution rules and cost conventions: per-stock backtests are 2.6–49× faster than vectorbt_loop
+  and several-fold to hundreds of times faster than the remaining engines; batch/parallel asset curves are
+  on par with vectorbt and performance statistics are about 1.7–4× faster.
 * **Across the complete trade chain, the computation and rules of financial semantics are what safeguard
   strategy correctness**: under arbitrarily complex strategy compositions, every link — fills, costs,
   ex-rights adjustments and performance conventions — still runs by the real rules and is booked trade by
@@ -247,8 +252,8 @@ are constrained the same way: a non-finite or non-positive size, or a non-positi
 discarded; a negative rebalance cycle raises immediately. Nulls and finite values are a **global contract
 rather than a per-part choice** — new parts inherit the same convention automatically.
 
-These three layers are not documentation promises: 1,300+ explicit guards in the core code catch rule and
-input-boundary violations; 1,600+ doctest cases with 16,000+ assertions are organized "one suite per
+These three layers are not documentation promises: 2,200+ explicit guards in the core code catch rule and
+input-boundary violations; 2,000+ doctest cases with 21,000+ assertions are organized "one suite per
 module, one case per boundary", covering empty inputs, `Null<T>()`, non-finite values and out-of-range
 exceptions; `small-test` runs on the three-platform CI without real market data.
 
