@@ -9,7 +9,6 @@ bokeh>=3.4.0
 gitpython
 SQLAlchemy
 mysql-connector-python
-pyperclip
 requests
 flatbuffers>=24.3.25
 pynng
