@@ -34,11 +34,12 @@ The one-click single-factor analysis report
 import math
 
 from hikyuu import Query
-from hikyuu.core import DatetimeList, Days, StockManager, htr
+from hikyuu.core import DatetimeList, Days, Factor, Indicator, StockManager, htr
 from ..drawplot import get_current_draw_engine
 from .charts import create_sheet, ic_stats
 from .ic_report import FactorICReport, resolve_ic_window
 from .layer_report import LayerReturnReport
+from .normalize import factor_source_name, factor_to_mf
 
 # The annualization periods of the daily-or-coarser Query ktypes
 _ANN_DAYS_BY_KTYPE = {"DAY": 244, "WEEK": 52, "MONTH": 12, "QUARTER": 4, "HALFYEAR": 2, "YEAR": 1}
@@ -266,7 +267,9 @@ class FactorAnalysisReport:
     book can cover with the short-sale proceeds.
 
     :param factor: MultiFactorBase (set_param("save_all_factors", True) enables the
-        IC panel) | any IC series accepted by FactorICReport
+        IC panel) | Factor | Indicator (with stocks and query, wrapped directly into a
+        Factor and resolved into a one-factor MF_EqualWeight) | any IC series accepted
+        by FactorICReport (an Indicator without stocks/query is consumed as an IC series)
     :param stocks: the stock universe of the built-in layer playback (with query);
         the n_groups score-group portfolios are assembled with
         SCFilter_IgnoreNan | SCFilter_Group + SE_MultiFactor2 + PF_Simple and fed into
@@ -283,7 +286,8 @@ class FactorAnalysisReport:
         exceed the stock universe size (otherwise GroupSCFilter would leave empty groups,
         and an empty group in the playback raises ValueError)
     :param init_cash: the initial cash of each layer portfolio (1000000)
-    :param int ic_n: the forward-return window of get_ic (0 uses the configured ic_n)
+    :param int ic_n: the forward-return window of get_ic (0 uses the configured ic_n;
+        for a Factor/Indicator input the default window is 1)
     :param int ir_n: the rolling window of get_icir, None skips the ICIR panel
     :param updown_scheme: the up/down color scheme of the return-like panels, "intl"
         (default) or "cn" (the A-share red up, green down convention)
@@ -309,21 +313,28 @@ class FactorAnalysisReport:
         derives it from query.ktype: 244 for daily, 52 weekly, 12 monthly, 4 quarterly,
         2 half-yearly, 1 yearly, and 244 * bars per A-share session (4 trading hours)
         for intraday bars)
+    :param ref_stk: the reference security of a Factor/Indicator factor input (None uses
+        the merged trading calendar of stocks)
     """
 
     def __init__(self, factor=None, stocks=None, query=None, n_groups=5, init_cash=1000000,
                  ic_n=0, ir_n=20, updown_scheme="intl", name=None, short=False,
                  adjust_cycle=1, adjust_mode="query", cost_func=None, mf_recover_type=None,
-                 ann_days=None):
+                 ann_days=None, ref_stk=None):
         if (stocks is None) != (query is None):
             raise ValueError("stocks and query must be provided together")
-        if stocks is not None and not hasattr(factor, "get_ic"):
-            raise ValueError("the layer playback requires a MultiFactorBase-like factor "
-                             "carrying get_ic")
         if stocks is not None and not isinstance(query, Query):
             raise TypeError("the layer playback query must be a hikyuu Query")
         if stocks is not None and len(stocks) == 0:
             raise ValueError("stocks must not be empty")
+        self._input_name = factor_source_name(factor)
+        if isinstance(factor, Factor) or (isinstance(factor, Indicator) and stocks is not None):
+            if stocks is None:
+                raise ValueError("a Factor input requires stocks and query")
+            factor = factor_to_mf(factor, stocks, query, ref_stk, ic_n if ic_n > 0 else 1)
+        elif stocks is not None and not hasattr(factor, "get_ic"):
+            raise ValueError("the layer playback requires a MultiFactorBase-like factor "
+                             "carrying get_ic")
         if n_groups < 2:
             raise ValueError("n_groups must be at least 2 to form the long-short spread")
         if stocks is not None and n_groups > len(stocks):
@@ -337,6 +348,7 @@ class FactorAnalysisReport:
         self.factor = factor
         self.stocks = stocks
         self.query = query
+        self.ref_stk = ref_stk
         self.n_groups = n_groups
         self.init_cash = init_cash
         self.ic_n = ic_n
@@ -364,7 +376,7 @@ class FactorAnalysisReport:
         """Resolve the IC/ICIR data, run the optional layer playback and build the
         verdict."""
         self.ic_report = FactorICReport(self.factor, ic_n=self.ic_n, ir_n=self.ir_n,
-                                        name=self.name).prepare()
+                                        name=self.name or self._input_name).prepare()
         self.ic_stats = self._compute_ic_stats()
         self.layer_report = None
         self.short_holding_match = None
@@ -638,7 +650,7 @@ class FactorAnalysisReport:
         if self.conclusion is None or self.ic_report is None:
             self.prepare()
         conc = self.conclusion
-        name = self.name or getattr(self.factor, "name", None)
+        name = self.name or self._input_name
         lines = [htr("=== Factor Analysis Conclusion ({}) ===").format(name or "")]
         lines += self._conclusion_metric_lines(localized=True)
         lines.append(htr("Verdict: {} (direction: {}, score {}/{})").format(
@@ -665,7 +677,7 @@ class FactorAnalysisReport:
                 verticalalignment="top", fontsize=10, family="monospace")
         ax.set_title("Conclusion")
         fig = ax.figure
-        name = self.name or getattr(self.factor, "name", None)
+        name = self.name or self._input_name
         fig.suptitle(f"Factor Conclusion ({name})" if name else "Factor Conclusion")
         fig.tight_layout(rect=(0, 0, 1, 0.99))
         return fig

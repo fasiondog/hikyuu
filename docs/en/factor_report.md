@@ -13,7 +13,7 @@ The examples below assume `from hikyuu import *` and a prepared context (`stocks
 
 ## FactorICReport: the IC/ICIR report
 
-It takes a `MultiFactorBase` (calling its `get_ic()` / `get_icir()`, with `set_param("save_all_factors", True)` enabled) or any IC series (the ICIR panel is then unavailable) and composes the AlphaPurify-style single-column IC sheet with seven panels: the IC series with the rolling mean and the mean line, the cumulative IC, the ICIR, the IC self-correlation, the IC Q-Q graph, the monthly IC heatmap and the IC statistics heatmap (mean/std/skew/kurt/t/p). When the IC series uses an overlapping forward-return window (`ic_n > 1`), `ic_stats` deflates the naive t statistic by `sqrt(ic_n)` before deriving p, so overlapping observations are not treated as independent; `FactorICReport` resolves the window from the factor's configured `ic_n` (or an explicit `ic_n`).
+It takes a `MultiFactorBase` (calling its `get_ic()` / `get_icir()`, with `set_param("save_all_factors", True)` enabled), a `Factor` (the factor input subject), or any IC series (the ICIR panel is then unavailable) and composes the AlphaPurify-style single-column IC sheet with seven panels: the IC series with the rolling mean and the mean line, the cumulative IC, the ICIR, the IC self-correlation, the IC Q-Q graph, the monthly IC heatmap and the IC statistics heatmap (mean/std/skew/kurt/t/p). When the IC series uses an overlapping forward-return window (`ic_n > 1`), `ic_stats` deflates the naive t statistic by `sqrt(ic_n)` before deriving p, so overlapping observations are not treated as independent; `FactorICReport` resolves the window from the factor's configured `ic_n` (or an explicit `ic_n`).
 
 ```python
 mf = MF_EqualWeight([MA(CLOSE(), n=5), MA(CLOSE(), n=10)], stocks, query, ref_stk)
@@ -22,7 +22,20 @@ mf.set_param("save_all_factors", True)   # get_ic() needs the saved cross-sectio
 
 rep = FactorICReport(mf, ic_n=0, ir_n=10, name="MA factor")
 figs = rep.show(rolling_n=20, acf_lags=20)   # returns the Figure list, inline in the notebook
+
+# Pass a Factor directly (or an Indicator), both need stocks + query as the context
+factor = Factor("ROC5", ROC(CLOSE(), n=5), "DAY")
+rep = FactorICReport(factor, ic_n=5, stocks=stocks, query=query, ref_stk=ref_stk)
 ```
+
+A `Factor` source, or an `Indicator` given together with `stocks` + `query` (an optional
+`ref_stk` sets the reference security of the date alignment), is treated as a factor input: the
+`Indicator` is first wrapped directly into a `Factor` (`Factor(name, indicator,
+ktype=query.ktype)`), then both are resolved into a single-factor `MF_EqualWeight`
+(`save_all_factors=True`) to compute the IC/ICIR, matching the equivalent
+`MF_EqualWeight([formula], stocks, query, ref_stk, ic_n, ...)`; the default forward window of a
+`Factor`/`Indicator` input is 1 when `ic_n=0`. An `Indicator` passed without `stocks`/`query`
+keeps being consumed as a plain IC series.
 
 ## LayerReturnReport: the layered-portfolio return report
 
@@ -70,7 +83,7 @@ result is reused by repeated `show()` / `render()` calls.
 
 ## FactorAnalysisReport: the one-click single-factor analysis
 
-It takes one single factor (a `MultiFactorBase`, or any IC series) and performs the IC/ICIR
+It takes one single factor (a `Factor`, or an `Indicator` given together with `stocks` + `query` and wrapped directly into a `Factor`; a `MultiFactorBase` or any IC series remains supported) and performs the IC/ICIR
 diagnostics, the optional layered-portfolio playback and the concluding verdict with the usage
 suggestion in one call. Three sheets are composed:
 
@@ -91,7 +104,23 @@ rep = FactorAnalysisReport(mf, stocks=stocks, query=query, n_groups=5, name="MA 
 figs = rep.show()   # returns [IC Sheet, Layer Return Sheet, Conclusion Sheet] and prints
                     # the localized conclusion text
 print(rep.conclusion_text())   # the conclusion text is also available separately
+
+# Use a Factor as the input subject (an Indicator works too, wrapped into a Factor;
+# stocks + query are required)
+factor = Factor("ROC5", ROC(CLOSE(), n=5), "DAY")
+rep = FactorAnalysisReport(factor, stocks=stocks, query=query, ref_stk=ref_stk,
+                           n_groups=5)
 ```
+
+A `Factor` / `Indicator` factor input requires both `stocks` and `query` (`ref_stk` is optional,
+defaulting to the merged trading calendar of the stocks); it is resolved into a single-factor
+`MF_EqualWeight` (`save_all_factors=True`) and then runs the same IC/ICIR, layer playback and
+verdict paths as a multi-factor input, matching the equivalent
+`MF_EqualWeight([formula], stocks, query, ref_stk, ic_n, ...)`. The `Factor` ktype must match
+`query.ktype`, and a null / formula-less `Factor` raises `ValueError` at construction. When
+`ic_n=0` the default forward window of a `Factor` / `Indicator` input is 1 (a `MultiFactorBase`
+input keeps using its configured `ic_n`); an `Indicator` without `stocks`/`query` stays a plain
+IC series; the sheet title defaults to the `Factor` / `Indicator` name.
 
 **Backtest caliber**: the playback runs on the factor's reference dates (the reference stock's
 own dates when set, so a reference-stock suspension is skipped instead of becoming an empty
@@ -144,7 +173,7 @@ Other optional parameters: `short` (whether to build the real short book, False 
 portfolio, 1000000 by default), `ic_n` / `ir_n` (forwarded to `FactorICReport`), `adjust_cycle` /
 `adjust_mode` (the rebalancing parameters forwarded to `PF_Simple`, 1 and "query" by default),
 `cost_func` (the trade cost model of the layer accounts, None keeps `TC_Zero()`),
-`mf_recover_type` (the recovery type of MF scoring in the layer playback, `None` by default
+`ref_stk` (the reference security of the date alignment for a `Factor` / `Indicator` input, the merged trading calendar of the stocks by default), `mf_recover_type` (the recovery type of MF scoring in the layer playback, `None` by default
 following `query.recover_type`; MF scoring may use forward adjustment while SYS trading backtests
 should not, so pass this parameter to specify the MF recovery independently of the trading query),
 `ann_days` (the annualization periods per year of the layer statistics, `None` by default to

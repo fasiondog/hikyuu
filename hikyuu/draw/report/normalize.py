@@ -46,7 +46,8 @@ series stays aligned for plotting.
 """
 import numpy as np
 
-from hikyuu.core import Indicator, KData, KRecordList, krecords_to_np
+from hikyuu.core import (Factor, FactorSet, Indicator, KData, KRecordList, MF_EqualWeight,
+                         krecords_to_np)
 
 # The ohlc/volume/amount field names of the normalized k-line output
 KLINE_FIELDS = ("open", "high", "low", "close", "volume", "amount")
@@ -214,6 +215,63 @@ def normalize_ic(ic, name=None):
     :return: the normalized series dict
     """
     return to_series(ic, name=name or "IC")
+
+
+def to_factor(source, ktype=None, name=None):
+    """Return a Factor for a Factor or Indicator input.
+
+    A Factor passes through unchanged (its ktype must match ``ktype`` when given);
+    an Indicator is wrapped directly into a Factor (the ktype defaults to DAY).
+
+    :param source: Factor | Indicator
+    :param ktype: the expected K-line type (None skips the check on a Factor)
+    :param name: the Factor name used when wrapping an Indicator
+    :return: Factor
+    """
+    if isinstance(source, Factor):
+        if source.is_null():
+            raise ValueError("the Factor input is null or carries no formula; "
+                             "construct it with Factor(name, formula, ktype)")
+        if ktype is not None and str(source.ktype) != str(ktype):
+            raise ValueError(f"the Factor ktype ({source.ktype}) does not match "
+                             f"the query ktype ({ktype})")
+        return source
+    if not isinstance(source, Indicator):
+        raise TypeError("the factor input must be a Factor or an Indicator, "
+                        f"got {type(source).__name__}")
+    factor_name = name or source.name or "FACTOR"
+    return Factor(factor_name, source, str(ktype) if ktype is not None else "DAY")
+
+
+def factor_to_mf(source, stocks, query, ref_stk=None, ic_n=1, spearman=True):
+    """Resolve a Factor or Indicator input into a single-factor MultiFactorBase.
+
+    An Indicator is wrapped directly into a Factor first; the Factor is then wrapped
+    into a one-factor MF_EqualWeight with save_all_factors=True so that get_ic() /
+    get_icir() and the layer playback run on the same MultiFactorBase path.
+
+    :param source: Factor | Indicator
+    :param sequence(stock) stocks: the security universe
+    :param Query query: the query condition (its ktype must match the Factor)
+    :param Stock ref_stk: the reference security used for the date alignment (optional)
+    :param int ic_n: the forward-return window of the resolved MultiFactorBase
+    :param bool spearman: whether the IC uses the Spearman rank correlation
+    :return: MultiFactorBase
+    """
+    if stocks is None or query is None:
+        raise ValueError("a Factor or Indicator input requires stocks and query")
+    factor = to_factor(source, ktype=query.ktype)
+    fs = FactorSet([factor], query.ktype, factor.block)
+    return MF_EqualWeight(fs, stocks, query, ref_stk, int(ic_n), bool(spearman), 0, True)
+
+
+def factor_source_name(source, name=None):
+    """The display name of a factor analysis source (Factor/Indicator/MF/series)."""
+    if name:
+        return name
+    if isinstance(source, (Factor, Indicator)):
+        return source.name
+    return getattr(source, "name", None)
 
 
 def normalize_factor_set(factor_set, stocks=None, query=None):

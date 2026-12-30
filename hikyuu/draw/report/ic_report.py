@@ -31,13 +31,13 @@
 """
 The IC/ICIR report
 """
-from hikyuu.core import htr
+from hikyuu.core import Factor, Indicator, Query, htr
 from ..drawplot import get_current_draw_engine
 from .charts import (MAIN_LINE_COLOR, REF_LINE_COLOR, acf_data, create_sheet, cum_sum,
                      draw_acf, draw_monthly_heatmap, draw_placeholder, draw_qq,
                      draw_stats_heatmap, ic_stats, monthly_mean_matrix, plot_series,
                      qq_data, rolling_mean)
-from .normalize import normalize_ic
+from .normalize import factor_source_name, factor_to_mf, normalize_ic, to_factor
 
 
 def resolve_ic_window(source, ic_n=0):
@@ -59,24 +59,58 @@ class FactorICReport:
     """The IC/ICIR report: resolves MultiFactorBase.get_ic()/get_icir() results (or any
     plain IC series) into normalized series and composes the report charts.
 
-    :param source: MultiFactorBase | Indicator | any series accepted by normalize_ic
-    :param int ic_n: the forward-return window of get_ic (0 uses the configured ic_n);
-        the overlap window also deflates the IC t statistic before deriving p
+    A Factor is resolved into a one-factor MF_EqualWeight before the IC is computed;
+    an Indicator is treated as a factor formula when stocks and query are given (wrapped
+    directly into a Factor), otherwise it is consumed as a plain IC series.
+
+    :param source: MultiFactorBase | Factor | Indicator | any series accepted by normalize_ic
+    :param int ic_n: the forward-return window of get_ic (0 uses the configured ic_n;
+        for a Factor/Indicator input the default window is 1); the overlap window also
+        deflates the IC t statistic before deriving p
     :param int ir_n: the rolling window of get_icir, None skips the ICIR series
     :param name: the sheet title name (defaults to the source name)
+    :param stocks: the stock universe of a Factor/Indicator factor input
+    :param query: the Query of a Factor/Indicator factor input
+    :param ref_stk: the reference security of a Factor/Indicator factor input
     """
 
-    def __init__(self, source, ic_n=0, ir_n=20, name=None):
+    def __init__(self, source, ic_n=0, ir_n=20, name=None, stocks=None, query=None,
+                 ref_stk=None):
+        if (stocks is None) != (query is None):
+            raise ValueError("stocks and query must be provided together")
+        if query is not None and not isinstance(query, Query):
+            raise TypeError("query must be a hikyuu Query")
+        if stocks is not None and len(stocks) == 0:
+            raise ValueError("stocks must not be empty")
+        if isinstance(source, Factor) and stocks is None:
+            raise ValueError("a Factor source requires stocks and query")
+        if isinstance(source, Factor) or (isinstance(source, Indicator) and stocks is not None):
+            to_factor(source, ktype=query.ktype)
         self.source = source
+        self.stocks = stocks
+        self.query = query
+        self.ref_stk = ref_stk
         self.ic_n = ic_n
         self.ir_n = ir_n
         self.name = name
+        self._default_name = factor_source_name(source)
+        self._mf = None
         self.ic = None
         self.icir = None
 
+    def _resolve_source(self):
+        """Resolve a Factor/Indicator factor input into a single-factor MF; others pass through."""
+        src = self.source
+        if isinstance(src, Factor) or (isinstance(src, Indicator) and self.stocks is not None):
+            if self._mf is None:
+                self._mf = factor_to_mf(src, self.stocks, self.query, self.ref_stk,
+                                        self.ic_n if self.ic_n > 0 else 1)
+            return self._mf
+        return src
+
     def prepare(self):
         """Resolve the ic/icir series into plain python structures."""
-        src = self.source
+        src = self._resolve_source()
         if src is None:
             self.ic = None
             self.icir = None
@@ -135,7 +169,7 @@ class FactorICReport:
         if roll is not None:
             plot_series(ax_ic, {"dates": dates, "values": roll},
                         label=f"Rolling {rolling_n} Mean", color=MAIN_LINE_COLOR)
-        stats = ic_stats(values, overlap=resolve_ic_window(self.source, self.ic_n))
+        stats = ic_stats(values, overlap=resolve_ic_window(self._resolve_source(), self.ic_n))
         if stats:
             ax_ic.axhline(stats["mean"], color=REF_LINE_COLOR, linestyle=":", linewidth=2,
                           label="Mean IC")
@@ -179,7 +213,7 @@ class FactorICReport:
             draw_placeholder(ax_stats, "No stats panel available", title="IC Statistics")
 
         fig = ax_ic.figure
-        name = self.name or getattr(self.source, "name", None)
+        name = self.name or self._default_name
         fig.suptitle(f"IC Sheet ({name})" if name else "IC Sheet")
         fig.tight_layout(rect=(0, 0, 1, 0.99))
         return [fig]

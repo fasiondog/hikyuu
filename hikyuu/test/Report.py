@@ -475,6 +475,58 @@ class ReportRenderTest(unittest.TestCase):
         self.assertEqual(rep.ic["values"], [0.1, 0.2, 0.3])
         self.assertIsNone(rep.icir)
 
+    def test_ic_report_prepare_from_factor_and_indicator(self):
+        # a Factor / Indicator factor input is wrapped into a single-factor MF and
+        # yields the same IC / ICIR series as the equivalent MF_EqualWeight
+        stks = [sm['sh000001'], sm['sz000001']]
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
+        ind = MA(CLOSE(), n=5)
+        factor = Factor("ft_ic_input", ind, "DAY")
+        mf = MF_EqualWeight([ind], stks, query, stks[0], 5, True, 0, True)
+        rep_mf = FactorICReport(mf, ic_n=5).prepare()
+        rep_f = FactorICReport(factor, ic_n=5, stocks=stks, query=query,
+                               ref_stk=stks[0]).prepare()
+        rep_i = FactorICReport(ind, ic_n=5, stocks=stks, query=query,
+                               ref_stk=stks[0]).prepare()
+        self.assertGreater(len(rep_f.ic["values"]), 0)
+        self.assertTrue(np.allclose(rep_mf.ic["values"], rep_f.ic["values"], equal_nan=True))
+        self.assertTrue(np.allclose(rep_mf.ic["values"], rep_i.ic["values"], equal_nan=True))
+        self.assertTrue(np.allclose(rep_mf.icir["values"], rep_f.icir["values"], equal_nan=True))
+        # the default window of a Factor input is 1
+        rep_default = FactorICReport(factor, stocks=stks, query=query,
+                                     ref_stk=stks[0]).prepare()
+        mf1 = MF_EqualWeight([ind], stks, query, stks[0], 1, True, 0, True)
+        self.assertTrue(np.allclose(rep_default.ic["values"],
+                                    FactorICReport(mf1).prepare().ic["values"], equal_nan=True))
+        # the default title uses the Factor / Indicator name
+        figs = FactorICReport(factor, stocks=stks, query=query, ref_stk=stks[0]).show()
+        self.assertEqual(figs[0]._suptitle.get_text(), "IC Sheet (FT_IC_INPUT)")
+        figs_i = FactorICReport(ind, stocks=stks, query=query, ref_stk=stks[0]).show()
+        self.assertEqual(figs_i[0]._suptitle.get_text(), "IC Sheet (MA)")
+        plt.close("all")
+
+    def test_ic_report_factor_input_validation(self):
+        stks = [sm['sh000001'], sm['sz000001']]
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
+        ind = MA(CLOSE(), n=5)
+        factor = Factor("ft_ic_validation", ind, "DAY")
+        with self.assertRaises(ValueError):
+            FactorICReport(factor)  # a Factor input needs stocks and query
+        with self.assertRaises(ValueError):
+            FactorICReport(factor, stocks=stks)
+        with self.assertRaises(TypeError):
+            FactorICReport(factor, stocks=stks, query=[1, 2])
+        with self.assertRaises(ValueError):
+            FactorICReport(factor, stocks=[], query=query)
+        with self.assertRaises(ValueError):
+            FactorICReport(Factor("ft_ic_week", ind, "WEEK"), stocks=stks, query=query)
+        with self.assertRaises(ValueError):
+            FactorICReport(Factor("NO_SUCH_FACTOR_FT_IC", "DAY"), stocks=stks, query=query)
+        # an Indicator without stocks/query stays a plain IC series
+        rep = FactorICReport(PRICELIST([0.1, -0.1, 0.2])).prepare()
+        self.assertEqual(rep.ic["values"], [0.1, -0.1, 0.2])
+        self.assertIsNone(rep.icir)
+
     def test_ic_report_render(self):
         mf = self._build_mf()
         figs = FactorICReport(mf).show()
@@ -1115,7 +1167,7 @@ class FactorAnalysisTest(unittest.TestCase):
             self.assertEqual(layered["direction"], "none")
             self.assertEqual(layered["verdict"], "neutral")
             self.assertIn("not recommended", _suggestion(layered["verdict"],
-                                                        layered["direction"]))
+                                                         layered["direction"]))
 
     def test_suggestion(self):
         self.assertIn("top-score group", _suggestion("effective", "positive"))
@@ -1557,6 +1609,60 @@ class FactorAnalysisTest(unittest.TestCase):
         mf_warm.set_param('save_all_factors', True)
         with self.assertRaises(ValueError):
             FactorAnalysisReport(mf_warm, stocks=stks, query=query, n_groups=3).prepare()
+
+    def test_analysis_report_factor_and_indicator_input(self):
+        # Factor / Indicator inputs run the same IC + layer playback as the equivalent MF
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
+        ind = MA(CLOSE(), n=5)
+        factor = Factor("ft_analysis_input", ind, "DAY")
+        mf = MF_EqualWeight([ind], stks, query, stks[0], 5, True, 0, True)
+        rep_mf = FactorAnalysisReport(mf, stocks=stks, query=query, ic_n=5,
+                                      n_groups=3).prepare()
+        rep_f = FactorAnalysisReport(factor, stocks=stks, query=query, ic_n=5, n_groups=3,
+                                     ref_stk=stks[0]).prepare()
+        rep_i = FactorAnalysisReport(ind, stocks=stks, query=query, ic_n=5, n_groups=3,
+                                     ref_stk=stks[0]).prepare()
+        self.assertEqual(rep_f.conclusion["verdict"], rep_mf.conclusion["verdict"])
+        self.assertEqual(rep_f.conclusion["direction"], rep_mf.conclusion["direction"])
+        self.assertEqual(rep_f.conclusion["score"], rep_mf.conclusion["score"])
+        self.assertEqual(rep_f.ic_stats, rep_mf.ic_stats)
+        self.assertEqual(rep_f._layer_ann_rets(), rep_mf._layer_ann_rets())
+        self.assertTrue(np.allclose(rep_f.ic_report.ic["values"],
+                                    rep_mf.ic_report.ic["values"], equal_nan=True))
+        self.assertTrue(np.allclose(rep_i.ic_report.ic["values"],
+                                    rep_mf.ic_report.ic["values"], equal_nan=True))
+        self.assertEqual(rep_i._layer_ann_rets(), rep_mf._layer_ann_rets())
+        # the default title uses the Factor / Indicator name
+        self.assertEqual(rep_f._input_name, "FT_ANALYSIS_INPUT")
+        self.assertEqual(rep_i._input_name, "MA")
+        figs = rep_f.show()
+        self.assertEqual(figs[0]._suptitle.get_text(), "IC Sheet (FT_ANALYSIS_INPUT)")
+        self.assertEqual(figs[-1]._suptitle.get_text(),
+                         "Factor Conclusion (FT_ANALYSIS_INPUT)")
+        self.assertIn("FT_ANALYSIS_INPUT", rep_f.conclusion_text())
+        plt.close("all")
+
+    def test_analysis_report_factor_input_validation(self):
+        stks = self._pool()
+        query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
+        ind = MA(CLOSE(), n=5)
+        factor = Factor("ft_analysis_validation", ind, "DAY")
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(factor)  # a Factor input needs stocks and query
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(factor, stocks=stks)
+        with self.assertRaises(TypeError):
+            FactorAnalysisReport(factor, stocks=stks, query=[1, 2])
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(Factor("ft_analysis_week", ind, "WEEK"),
+                                 stocks=stks, query=query)
+        with self.assertRaises(ValueError):
+            FactorAnalysisReport(Factor("NO_SUCH_FACTOR_FT_ANALYSIS", "DAY"),
+                                 stocks=stks, query=query)
+        # a plain IC series without stocks/query keeps the existing IC-only path
+        rep = FactorAnalysisReport([0.1, -0.1, 0.15], name="demo").prepare()
+        self.assertIn(rep.conclusion["verdict"], VERDICTS)
 
     def test_analysis_report_empty_input(self):
         # the empty source renders nothing instead of raising
