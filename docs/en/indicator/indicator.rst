@@ -1182,13 +1182,14 @@ Parameter domain (n and the window)
     :rtype: Indicator
 
 
-.. py:function:: HSL(kdata)
+.. py:function:: HSL(kdata[, use_amount=False])
 
-    Get the turnover rate (the percentage x%), equal to VOL(k) / CAPITAL(k)
+    Get the turnover rate (a ratio, multiplying by 100 gives the percentage). By default it equals VOL(k) / CAPITAL(k) * 0.01; when use_amount is True it uses turnover amount / circulating market value, i.e. transAmount / (freeCount * closePrice).
 
-    The transCount unit is normalized by the query ktype: lots (x 100) on the daily line and above, shares below it; the result is a consistent turnover ratio across all periods.
+    The transCount unit is normalized by the query ktype: lots (x 100) on the daily line and above, shares below it; the result is a consistent turnover ratio across all periods. In the amount mode, when the context KData is recovered, the close price is taken from raw (unadjusted) data because transAmount itself is not adjusted.
 
     :param KData kdata: the K-line data
+    :param bool use_amount: whether to calculate from the turnover amount and circulating market value, default False
     :rtype: Indicator
 
 .. py:function:: IC(ind, stks[, n=1, spearman=True, strict=True])

@@ -1160,13 +1160,14 @@
     :rtype: Indicator
 
 
-.. py:function:: HSL(kdata)
+.. py:function:: HSL(kdata[, use_amount=False])
 
-    获取换手率(百分比 x%)，等于 VOL(k) / CAPITAL(k)
+    获取换手率(比例，x 100 为百分比)。默认等于 VOL(k) / CAPITAL(k) * 0.01；use_amount 为 True 时改用「成交额 ÷ 流通市值」，即 transAmount / (freeCount * closePrice)。
 
-    transCount 单位随查询 ktype 自动归一化：日线及以上为「手」（x 100），以下为「股」；结果在任何周期下均为一致的换手率。
+    transCount 单位随查询 ktype 自动归一化：日线及以上为「手」（x 100），以下为「股」；结果在任何周期下均为一致的换手率。成交额口径下，如上下文 KData 使用复权价，收盘价会自动改用未复权数据（成交额本身不复权）。
 
     :param KData kdata: k线数据
+    :param bool use_amount: 是否使用成交额 ÷ 流通市值计算换手率，默认 False
     :rtype: Indicator
 
 .. py:function:: IC(ind, stks[, n=1, spearman=True, strict=True])

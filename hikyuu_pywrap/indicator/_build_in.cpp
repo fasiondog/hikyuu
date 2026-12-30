@@ -182,8 +182,8 @@ Indicator (*CVAL_2)(const Indicator&, double, int) = CVAL;
 Indicator (*LIUTONGPAN_1)() = LIUTONGPAN;
 Indicator (*LIUTONGPAN_2)(const KData&) = LIUTONGPAN;
 
-Indicator (*HSL_1)() = HSL;
-Indicator (*HSL_2)(const KData&) = HSL;
+Indicator (*HSL_1)(bool) = HSL;
+Indicator (*HSL_2)(const KData&, bool) = HSL;
 
 Indicator (*IF_1)(const Indicator&, const Indicator&, const Indicator&) = IF;
 Indicator (*IF_2)(const Indicator&, Indicator::value_t, const Indicator&) = IF;
@@ -1122,14 +1122,15 @@ void export_Indicator_build_in(py::module& m) {
    :param KData kdata: the K-line data
    :rtype: Indicator)");
 
-    m.def("HSL", HSL_1);
-    m.def("HSL", HSL_2, R"(HSL(kdata)
+    m.def("HSL", HSL_1, py::arg("use_amount") = false);
+    m.def("HSL", HSL_2, py::arg("kdata"), py::arg("use_amount") = false, R"(HSL(kdata[, use_amount=False])
 
-    Get the turnover rate; multiplying by 100 gives the percentage, equal to VOL(k) / CAPITAL(k) * 0.01
+    Get the turnover rate; multiplying by 100 gives the percentage. By default it equals VOL(k) / CAPITAL(k) * 0.01; when use_amount is true, it equals turnover amount / circulating market value, i.e. transAmount / (freeCount * closePrice).
 
-    The transCount unit is normalized by the query ktype: lots (x 100) on the daily line and above, shares below it; the result is a consistent turnover ratio across all periods.
+    The transCount unit is normalized by the query ktype: lots (x 100) on the daily line and above, shares below it; the result is a consistent turnover ratio across all periods. In the amount mode, when the context KData is recovered, the close price is taken from raw (unadjusted) data because transAmount itself is not adjusted.
 
     :param KData kdata: the K-line data
+    :param bool use_amount: if true, calculate from the turnover amount and circulating market value instead of volume and circulating share capital
     :rtype: Indicator)");
 
     m.def("WEAVE", [](const py::sequence& seq) {
