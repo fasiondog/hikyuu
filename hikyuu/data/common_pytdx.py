@@ -25,6 +25,7 @@
 import os
 import socket
 import struct
+import sys
 import threading
 import time
 from collections import OrderedDict
@@ -42,7 +43,6 @@ except ImportError:
 
 try:
     # Try to get the hosts configuration in the user directory
-    import sys
     import importlib
     config_path = "{}/.hikyuu".format(os.path.expanduser('~'))
     host_file = f"{config_path}/hosts.py"
@@ -155,6 +155,27 @@ def detect_pytdx_setup_cmd3_version(ip, port, timeout=1):
 
 # 安装 SetupCmd3 报文分发（默认使用 202610 报文，各线程可临时覆盖）
 apply_pytdx_setup_cmd3(DEFAULT_SETUP_CMD3_VERSION)
+
+
+def _fixed_pytdx_get_volume(ivol):
+    """按 IEEE 754 小端 float32 解码，替代 pytdx get_volume 的错误手写实现。"""
+    return struct.unpack('<f', struct.pack('<I', ivol))[0]
+
+
+def apply_pytdx_volume_fix():
+    """替换 pytdx.helper 及已加载 parser 模块中的 get_volume 引用。"""
+    import pytdx.helper
+    orig = pytdx.helper.get_volume
+    if getattr(orig, '_hku_fixed', False):
+        return
+    _fixed_pytdx_get_volume._hku_fixed = True
+    pytdx.helper.get_volume = _fixed_pytdx_get_volume
+    for name, module in list(sys.modules.items()):
+        if name.startswith('pytdx') and getattr(module, 'get_volume', None) is orig:
+            module.get_volume = _fixed_pytdx_get_volume
+
+
+apply_pytdx_volume_fix()
 
 
 def to_pytdx_market(market):

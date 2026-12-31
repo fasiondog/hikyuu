@@ -9,7 +9,9 @@
 
 除 search_best_tdx 用例外，不依赖网络。
 """
+import math
 import os
+import struct
 import sys
 import unittest
 from unittest.mock import patch, MagicMock
@@ -27,7 +29,9 @@ except ImportError:
 from hikyuu.data.common_pytdx import (
     DEFAULT_SETUP_CMD3_VERSION,
     PYTDX_SETUP_CMD3_VERSIONS,
+    _fixed_pytdx_get_volume,
     apply_pytdx_setup_cmd3,
+    apply_pytdx_volume_fix,
     detect_pytdx_setup_cmd3_version,
     get_pytdx_setup_cmd3_version,
     probe_pytdx_setup_cmd3,
@@ -169,8 +173,61 @@ class TestPytdxProtocol(unittest.TestCase):
             self.assertEqual(search_best_tdx(), [])
 
 
+class TestPytdxVolumeFix(unittest.TestCase):
+
+    def test_small_volume_not_inflated(self):
+        """按 IEEE float32 解码，小额值不再被放大"""
+        self.assertAlmostEqual(_fixed_pytdx_get_volume(0x30010000), 2.0 ** -31 + 2.0 ** -38, delta=1e-20)
+        self.assertLess(_fixed_pytdx_get_volume(0x21400000), 1e-10)
+        values = [_fixed_pytdx_get_volume((lp << 24) | 0x400000) for lp in range(0x30, 0x46)]
+        self.assertTrue(all(b > a for a, b in zip(values, values[1:])))
+
+    def test_ieee_float32_edge_cases(self):
+        """负数、NaN、subnormal 与零按 IEEE float32 语义解码"""
+        self.assertEqual(_fixed_pytdx_get_volume(0x00000000), 0.0)
+        self.assertEqual(_fixed_pytdx_get_volume(0xBF800000), -1.0)
+        self.assertAlmostEqual(_fixed_pytdx_get_volume(0x00000001), 2.0 ** -149, delta=0)
+        self.assertTrue(math.isnan(_fixed_pytdx_get_volume(0xFFFFFFFF)))
+
+    def test_known_volume_values_unchanged(self):
+        """正常量级的解码结果与 pytdx 原版一致"""
+        self.assertEqual(_fixed_pytdx_get_volume(0x49a4a9a8), 1348917.0)
+        self.assertEqual(_fixed_pytdx_get_volume(0x520d5210), 151741792256.0)
+
+    def test_all_parser_modules_patched(self):
+        """K 线、行情报价、证券列表等 get_volume 调用点全部生效"""
+        import pytdx.helper
+        import pytdx.parser.get_index_bars as get_index_bars
+        import pytdx.parser.get_security_bars as get_security_bars
+        import pytdx.parser.get_security_list as get_security_list
+        import pytdx.parser.get_security_quotes as get_security_quotes
+        import pytdx.parser.get_xdxr_info as get_xdxr_info
+
+        for module in (pytdx.helper, get_index_bars, get_security_bars,
+                       get_security_list, get_security_quotes, get_xdxr_info):
+            self.assertIs(module.get_volume, _fixed_pytdx_get_volume)
+        apply_pytdx_volume_fix()
+        self.assertIs(pytdx.helper.get_volume, _fixed_pytdx_get_volume)
+
+    def test_bars_parser_end_to_end(self):
+        """合成日K响应包，验证 parser 层实际产出不再膨胀"""
+        from pytdx.parser.get_security_bars import GetSecurityBarsCmd
+
+        amount_raw = 0x21400000
+        body = struct.pack('<HI', 1, 20261231) + b'\x00' * 8 + struct.pack('<II', amount_raw, amount_raw)
+        cmd = GetSecurityBarsCmd(None)
+        cmd.category = 9
+        bar = cmd.parseResponse(body)[0]
+        self.assertAlmostEqual(bar['amount'], _fixed_pytdx_get_volume(amount_raw), delta=1e-24)
+        self.assertLess(bar['amount'], 1e-10)
+
+
 def suite():
-    return unittest.TestLoader().loadTestsFromTestCase(TestPytdxProtocol)
+    loader = unittest.TestLoader()
+    return unittest.TestSuite([
+        loader.loadTestsFromTestCase(TestPytdxProtocol),
+        loader.loadTestsFromTestCase(TestPytdxVolumeFix),
+    ])
 
 
 if __name__ == '__main__':
