@@ -21,6 +21,7 @@
 #include <hikyuu/trade_sys/environment/crt/EV_Manual.h>
 #include <hikyuu/trade_sys/condition/crt/CN_Manual.h>
 #include <hikyuu/trade_sys/signal/crt/SG_Manual.h>
+#include <hikyuu/plugin/interface/AttributionRecorderInterface.h>
 
 using namespace hku;
 
@@ -868,6 +869,112 @@ TEST_CASE("test_MoneyManager_ev_cn_from_system") {
     sys->readyForRun();
     CHECK_UNARY(!mm->getEV());
     CHECK_UNARY(!mm->getCN());
+}
+
+/** Recording AttributionRecorder stub for the lot-alignment cut checks */
+class CountingRecorder : public AttributionRecorder {
+public:
+    uint32_t nodeId() const noexcept override {
+        return 1;
+    }
+    uint64_t sysSn() const noexcept override {
+        return 1;
+    }
+    void resetDecision() override {}
+    uint16_t nextIntentId() override {
+        return ++last_id;
+    }
+    uint16_t lastIntentId() const noexcept override {
+        return last_id;
+    }
+    void setPendingIntentId(uint16_t) override {}
+    void clearPendingIntentId() override {}
+    uint16_t takePendingIntentId() override {
+        return 0;
+    }
+    void setLastDecisionCause(AttributionDecisionCause) override {}
+    AttributionDecisionCause lastDecisionCause() const noexcept override {
+        return AttributionDecisionCause::None;
+    }
+    uint16_t recordIntent(const Datetime &, const Stock &, SystemPart, double, price_t, bool,
+                          double) override {
+        return nextIntentId();
+    }
+    void recordCut(const Datetime &, const Stock &, double, double, price_t, bool,
+                   AttributionDecisionCause cause, bool, uint16_t) override {
+        if (cause == AttributionDecisionCause::LotSize) {
+            lot_cuts++;
+        }
+    }
+    void recordMoneyManagerTarget(const Datetime &, const Stock &, double, double, bool) override {}
+    void recordFill(const TradeRecord &, double, price_t, uint16_t) override {}
+    void recordReject(const Datetime &, const Stock &, double, price_t, bool, uint16_t,
+                      AttributionDecisionCause, bool, double) override {}
+    void recordDelay(const Datetime &, const Stock &, double, price_t, bool, uint16_t, SystemPart,
+                     double, bool) override {}
+    void recordLotRound(const Datetime &, const Stock &, double, double, price_t, bool,
+                        uint16_t) override {}
+    void recordGateExit(const Datetime &, const Stock &, SystemPart, double, bool, price_t,
+                        AttributionDecisionCause, uint16_t) override {}
+    void recordGateTarget(const Datetime &, const Stock &) override {}
+    void recordPathExit(const Datetime &, const Stock &, double, double, SystemPart) override {}
+    void finish(const KData &, TradeManagerBase &) override {}
+
+    uint16_t last_id{0};
+    int lot_cuts{0};
+};
+
+/** Restore a stock's minTradeNumber after a test overrides it */
+struct MmMinTradeGuard {
+    Stock stk;
+    double old;
+    MmMinTradeGuard(const Stock &s, double m) : stk(s), old(s.minTradeNumber()) {
+        stk.minTradeNumber(m);
+    }
+    ~MmMinTradeGuard() {
+        stk.minTradeNumber(old);
+    }
+};
+
+/** @par Test points */
+TEST_CASE("test_MoneyManager_fractional_lot_alignment") {
+    Datetime dt(202001010000);
+    Stock frac01 = getStock("sz000001");
+    REQUIRE(!frac01.isNull());
+    MmMinTradeGuard lot_guard(frac01, 0.1);
+    auto tm = crtTM(dt, 100000.0, TC_Zero());
+    auto mm = MM_FixedCount(0.7);
+    mm->setTM(tm);
+    mm->setParam<bool>("auto_checkin", true);
+    CountingRecorder recorder;
+    mm->setAttributionRecorder(&recorder);
+
+    /** @arg 0.7 @0.1 aligns to 7 lots instead of losing one lot to 6.999999999999999 */
+    CHECK(nearly_equal(mm->getBuyNumber(dt, frac01, 1.0, 0.5, PART_SIGNAL), 0.7));
+    CHECK(nearly_equal(mm->getSellShortNumber(dt, frac01, 1.0, 0.5, PART_SIGNAL), 0.7));
+
+    /** @arg an already aligned input does not emit a no-op LotSize cut */
+    CHECK_EQ(recorder.lot_cuts, 0);
+
+    /** @arg 0.69 @0.1 aligns down to 0.6; 0.05 is rejected as below one lot */
+    mm->setParam<double>("n", 0.69);
+    CHECK(nearly_equal(mm->getBuyNumber(dt, frac01, 1.0, 0.5, PART_SIGNAL), 0.6));
+    CHECK_EQ(recorder.lot_cuts, 1);
+    mm->setParam<double>("n", 0.05);
+    CHECK_EQ(mm->getBuyNumber(dt, frac01, 1.0, 0.5, PART_SIGNAL), 0.0);
+
+    /** @arg 1.15 @0.01 aligns to 115 lots */
+    frac01.minTradeNumber(0.01);
+    mm->setParam<double>("n", 1.15);
+    CHECK(nearly_equal(mm->getBuyNumber(dt, frac01, 1.0, 0.5, PART_SIGNAL), 1.15));
+
+    /** @arg a genuine cut (0.75 @0.1 -> 0.7) emits a LotSize cut */
+    frac01.minTradeNumber(0.1);
+    mm->setParam<double>("n", 0.75);
+    int before = recorder.lot_cuts;
+    CHECK(nearly_equal(mm->getBuyNumber(dt, frac01, 1.0, 0.5, PART_SIGNAL), 0.7));
+    CHECK_EQ(recorder.lot_cuts, before + 1);
+    mm->setAttributionRecorder(nullptr);
 }
 
 /** @} */

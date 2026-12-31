@@ -145,6 +145,8 @@ PF 部件说明:
     超额配置（如 ``fixed_amount`` 超过父可用现金）会在注资时截断并一次性告警，不会形成隐性杠杆。
     两本账的现金**不做守恒约束**（配额现金不与父现金对账）；若需要“每子硬预算 / 可审计承诺”，属于独立的“资金承诺台账”方案。
 
+    镜像时序与执行定价：子系统 ``buy_delay`` / ``sell_delay`` 保持各自语义；``trade_on_close=False`` 时子系统开盘成交在**同一开盘阶段立即镜像**（沿用成员成交价），收盘成交排队至**次一开盘执行**（按次一开盘行情 + 子系统 ``sp`` 重定价，跨日排队镜像指令做可交易性门控）；``trade_on_close=True`` 时子系统开盘成交在当日收盘镜像（按当日收盘行情 + 子系统 ``sp`` 重定价），同收盘成员成交沿用成员成交价。父层 ``sp`` 仅作用于父层强制指令（配额校准/减持/未选中清算等），**不叠加到镜像指令**，且计算不依赖 ``setTO``；实盘策略入口默认清空父层 ``sp``。正滑点导致的缩量/拒单缺口不自动在次开盘补单，等下一调仓日重采样。详见 :doc:`../trade_sys/system`。
+
     调仓模式 adjust_mode 说明：
     - "query" 模式，跟随输入参数 query 中的 ktype，此时 adjust_cycle 为以 query 中的 ktype 决定周期间隔；
     - "day" 模式，adjust_cycle 为调仓间隔天数；
@@ -160,7 +162,7 @@ PF 部件说明:
     :param int adjust_cycle: 调仓周期（周期模式为周期内第 n 个日历日）；负值抛异常，``0`` 告警并按 1 处理，超出周期长度仅告警、不钳制
     :param str adjust_mode: 调仓模式 "query" | "day" | "week" | "month" | "quarter" | "year"
     :param bool delay_to_trading_day: 如果当日不是交易日将会被顺延至当前周期内的第一个交易日
-    :param bool trade_on_close: 交易是否在收盘时进行
+    :param bool trade_on_close: 父层是否在收盘阶段执行；模式 B 下还决定镜像阶段（False 同开盘镜像开盘成交、收盘成交排队到次开盘；True 收盘镜像）
     :param bool sell_at_not_selected: 调仓日未选中的标的是否强制卖出，默认 ``True`` 对齐旧 ``SimplePortfolio``
     :rtype: MultiSystem
 

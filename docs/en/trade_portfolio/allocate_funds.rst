@@ -261,6 +261,19 @@ Notes:
         **not** redistributed to the other instruments, so the final gross exposure may stay well below
         ``max_total_position`` (e.g. 10 equal-weight instruments with a 0.05 per-instrument cap end up with
         a gross of only 0.5 x the net assets)
+    * - Minimum trade unit grid alignment
+      - Mode A delta conversion (``_toTargets``) and L3 clipping results are rounded down to integer
+        multiples of the instrument's ``minTradeNumber`` (with floating-point tolerance for fractional
+        ``min_trade``, so ``0.7@0.1`` does not lose a lot); a delta below one lot emits no suggestion.
+        A flat-target (zero) closing leg is issued in full without rounding, and the target-side leg of
+        a crossing branch is aligned separately (omitted when below one lot); a residual odd lot is
+        liquidated in one full-close order when the target goes to zero. ``min_trade <= 0`` disables
+        the constraint
+    * - Slippage shrinkage / rejection is not auto-reordered
+      - Target shares are derived at the suggestion layer from the planned price; the extra cost from
+        slippage is absorbed by the executor within available cash (``cash_scale`` / margin buying power)
+        without rewriting ``target_shares``. The shortfall is not automatically re-ordered at the next
+        open and is corrected at the next rebalancing day
 
 
 The market environment judgment (EV) and the dynamic total control

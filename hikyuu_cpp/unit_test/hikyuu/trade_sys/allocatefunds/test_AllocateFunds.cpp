@@ -339,7 +339,8 @@ TEST_CASE("test_AllocateFunds_L2_reversal_legs") {
     auto tm = crtTM(Datetime(200001010000LL), 100000.0);
     tm->setParam<bool>("support_borrow_stock", true);
     auto af = AF_EqualWeight();
-    af->setParam<double>("fixed_amount", 2500.0);  // pin the target value: -2500 -> -250 shares
+    af->setParam<double>("fixed_amount",
+                         2500.0);  // pin the target value: -2500 -> -250 shares, aligned to 200
     Datetime date(200001010000LL);
     Stock stk = getStock("sz000001");
     REQUIRE(!stk.isNull());
@@ -362,7 +363,7 @@ TEST_CASE("test_AllocateFunds_L2_reversal_legs") {
     CHECK_EQ(suggestions[0].number, doctest::Approx(500.0));
     CHECK(suggestions[1].type == SuggestionType::SELL);
     CHECK_UNARY(suggestions[1].short_side);
-    CHECK_EQ(suggestions[1].number, doctest::Approx(250.0));
+    CHECK_EQ(suggestions[1].number, doctest::Approx(200.0));
 
     /** @arg an opening leg below one lot is dropped: -50 shares still sells the long 500 but
      *  emits no sub-lot short leg */
@@ -402,12 +403,13 @@ TEST_CASE("test_AllocateFunds_L2_plan_price_first") {
     CHECK_EQ(suggestions[0].plan_price, doctest::Approx(10.0));
     CHECK_EQ(suggestions[0].number, doctest::Approx(5000.0));
 
-    /** @arg the position decides, not the value: reversed, 50000 / 12 = 4166.67 shares */
+    /** @arg the position decides, not the value: reversed, 50000 / 12 -> 4100 shares on the
+     *  min_trade=100 grid */
     TradeSuggestionList reversed{s2, s};
     af->_toTargets(date, tm, reversed, weights, KQuery(), "A");
     REQUIRE_EQ(reversed.size(), 1);
     CHECK_EQ(reversed[0].plan_price, doctest::Approx(12.0));
-    CHECK_EQ(reversed[0].number, doctest::Approx(50000.0 / 12.0));
+    CHECK_EQ(reversed[0].number, doctest::Approx(4100.0));
 }
 
 /** @par Test points */
@@ -767,6 +769,255 @@ TEST_CASE("test_AllocateFunds_ev_driven_scale") {
     af->_allocate(Datetime(200001020000LL), tm, plain, KQuery(), "B");
     CHECK_EQ(plain[0].quota, doctest::Approx(50000.0));
     CHECK_EQ(plain[1].quota, doctest::Approx(50000.0));
+}
+
+/** Restore a stock's minTradeNumber after a test overrides it */
+struct MinTradeGuard {
+    Stock stk;
+    double old;
+    MinTradeGuard(const Stock& s, double m) : stk(s), old(s.minTradeNumber()) {
+        stk.minTradeNumber(m);
+    }
+    ~MinTradeGuard() {
+        stk.minTradeNumber(old);
+    }
+};
+
+/** @par Test points */
+TEST_CASE("test_AllocateFunds_delta_lot_alignment") {
+    Datetime date(200001010000LL);
+    Stock stk = getStock("sz000001");
+    REQUIRE(!stk.isNull());
+    auto sys = create_test_sys(3, 5);
+    std::unordered_map<SYSPtr, double> weights{{sys, 1.0}};
+    auto af = AF_EqualWeight();
+
+    TradeSuggestion input;
+    input.stock = stk;
+    input.sys = sys;
+    input.plan_price = 10.0;
+    auto call = [&](const TradeManagerPtr& tm, double ratio, double fixed_amount) {
+        af->setParam<double>("fixed_amount", fixed_amount);
+        TradeSuggestion s = input;
+        // fixed_amount derives the target direction from the sign of the ratio
+        s.target_position_ratio = (fixed_amount > 0.0) ? ((ratio < 0.0) ? -1.0 : 1.0) : ratio;
+        TradeSuggestionList list{s};
+        af->_toTargets(date, tm, list, weights, KQuery(), "A");
+        return list;
+    };
+
+    /** @arg a long SELL delta of 151.4 @100 is aligned down to 100 (net assets 100000) */
+    {
+        auto tm = crtTM(date, 100000.0);
+        REQUIRE(!tm->buy(date, stk, 10.0, 500.0).isNull());
+        auto list = call(tm, 1.0, 3486.0);  // target 348.6 shares, delta -151.4
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(list[0].type == SuggestionType::SELL);
+        CHECK_UNARY(!list[0].short_side);
+        CHECK_EQ(list[0].number, doctest::Approx(100.0));
+    }
+
+    /** @arg a flat target closes the full odd lot (150 @100) without rounding */
+    {
+        auto tm = crtTM(date, 100000.0);
+        REQUIRE(!tm->buy(date, stk, 10.0, 150.0).isNull());
+        auto list = call(tm, 0.0, 0.0);
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(list[0].type == SuggestionType::SELL);
+        CHECK_EQ(list[0].number, doctest::Approx(150.0));
+    }
+
+    /** @arg a flat target with a sub-lot residual (e.g. a dividend) emits CLEAR with that residual
+     */
+    {
+        auto tm = crtTM(date, 100000.0);
+        {
+            MinTradeGuard buy_lot(stk, 50.0);
+            REQUIRE(!tm->buy(date, stk, 10.0, 50.0).isNull());
+        }
+        auto list = call(tm, 0.0, 0.0);
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(list[0].type == SuggestionType::CLEAR);
+        CHECK_EQ(list[0].number, doctest::Approx(50.0));
+    }
+
+    /** @arg a flat target closes an odd short lot (150 @100) with a full cover */
+    {
+        auto tm = crtTM(date, 100000.0);
+        tm->setParam<bool>("support_borrow_stock", true);
+        REQUIRE(!tm->sellShort(date, stk, 10.0, 150.0).isNull());
+        auto list = call(tm, 0.0, 0.0);
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(list[0].type == SuggestionType::BUY);
+        CHECK_UNARY(list[0].short_side);
+        CHECK_EQ(list[0].number, doctest::Approx(150.0));
+    }
+
+    /** @arg a non-zero target below one lot leaves the sub-lot residual: delta 120 -> 100 */
+    {
+        auto tm = crtTM(date, 100000.0);
+        REQUIRE(!tm->buy(date, stk, 10.0, 150.0).isNull());
+        auto list = call(tm, 0.003, 0.0);  // target 0.003 x 100000 / 10 = 30 shares
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(list[0].type == SuggestionType::SELL);
+        CHECK_EQ(list[0].number, doctest::Approx(100.0));
+        // After selling that lot, the residual 50 is below one lot and stays untraded
+        REQUIRE(!tm->sell(date, stk, 10.0, list[0].number).isNull());
+        auto again = call(tm, 0.003, 0.0);
+        CHECK_UNARY(again.empty());
+    }
+
+    /** @arg cross branch: the target-side short leg below one lot is not emitted */
+    {
+        auto tm = crtTM(date, 100000.0);
+        tm->setParam<bool>("support_borrow_stock", true);
+        REQUIRE(!tm->buy(date, stk, 10.0, 500.0).isNull());
+        auto list = call(tm, -0.003, 0.0);  // -300 / 10 = -30 shares
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(list[0].type == SuggestionType::SELL);
+        CHECK_UNARY(!list[0].short_side);
+        CHECK_EQ(list[0].number, doctest::Approx(500.0));
+    }
+
+    /** @arg min_trade <= 0 leaves the continuous delta untouched */
+    {
+        MinTradeGuard guard(stk, 0.0);
+        auto tm = crtTM(date, 100000.0);
+        REQUIRE(!tm->buy(date, stk, 10.0, 500.0).isNull());
+        auto list = call(tm, 1.0, 2500.0);  // target 250, delta -250
+        REQUIRE_EQ(list.size(), 1);
+        CHECK_EQ(list[0].number, doctest::Approx(250.0));
+    }
+
+    /** @arg delta == 0 emits no leg at all, also when min_trade <= 0 (no zero-quantity order) */
+    {
+        MinTradeGuard guard(stk, 0.0);
+        auto tm = crtTM(date, 100000.0);
+        REQUIRE(!tm->buy(date, stk, 10.0, 250.0).isNull());
+        auto list = call(tm, 1.0, 2500.0);  // target 250 == holding 250, delta 0
+        CHECK_UNARY(list.empty());
+    }
+}
+
+/** @par Test points */
+TEST_CASE("test_AllocateFunds_fractional_min_trade_alignment") {
+    Datetime date(200001010000LL);
+    Stock stk = getStock("sz000001");
+    REQUIRE(!stk.isNull());
+    auto sys = create_test_sys(3, 5);
+    std::unordered_map<SYSPtr, double> weights{{sys, 1.0}};
+    auto af = AF_EqualWeight();
+
+    /** @arg 0.7 @0.1 keeps the 7th lot despite 0.7 / 0.1 = 6.999999999999999 */
+    {
+        MinTradeGuard guard(stk, 0.1);
+        auto tm = crtTM(date, 100000.0);
+        af->setParam<double>("fixed_amount", 0.7);
+        TradeSuggestion s;
+        s.stock = stk;
+        s.sys = sys;
+        s.plan_price = 1.0;
+        s.target_position_ratio = 0.000007;
+        TradeSuggestionList list{s};
+        af->_toTargets(date, tm, list, weights, KQuery(), "A");
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(nearly_equal(list[0].number, 0.7));
+        CHECK(nearly_equal(list[0].number / 0.1, 7.0));
+    }
+
+    /** @arg 0.69 @0.1 floors to 0.6 (ULP tolerance must not round up a real shortfall) */
+    {
+        MinTradeGuard guard(stk, 0.1);
+        auto tm = crtTM(date, 100000.0);
+        af->setParam<double>("fixed_amount", 0.69);
+        TradeSuggestion s;
+        s.stock = stk;
+        s.sys = sys;
+        s.plan_price = 1.0;
+        s.target_position_ratio = 1.0;
+        TradeSuggestionList list{s};
+        af->_toTargets(date, tm, list, weights, KQuery(), "A");
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(nearly_equal(list[0].number, 0.6));
+    }
+
+    /** @arg 1.15 @0.01 keeps the 115th lot; 0.3 @0.1 keeps the 3rd lot */
+    {
+        MinTradeGuard guard(stk, 0.01);
+        auto tm = crtTM(date, 100000.0);
+        af->setParam<double>("fixed_amount", 1.15);
+        TradeSuggestion s;
+        s.stock = stk;
+        s.sys = sys;
+        s.plan_price = 1.0;
+        s.target_position_ratio = 1.0;
+        TradeSuggestionList list{s};
+        af->_toTargets(date, tm, list, weights, KQuery(), "A");
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(nearly_equal(list[0].number, 1.15));
+    }
+    {
+        MinTradeGuard guard(stk, 0.1);
+        auto tm = crtTM(date, 100000.0);
+        af->setParam<double>("fixed_amount", 0.3);
+        TradeSuggestion s;
+        s.stock = stk;
+        s.sys = sys;
+        s.plan_price = 1.0;
+        s.target_position_ratio = 1.0;
+        TradeSuggestionList list{s};
+        af->_toTargets(date, tm, list, weights, KQuery(), "A");
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(nearly_equal(list[0].number, 0.3));
+    }
+
+    /** @arg the AF:547 one-lot boundary (one ULP below one lot) is rescued by align-then-check */
+    {
+        MinTradeGuard guard(stk, 0.1);
+        auto tm = crtTM(date, 100000.0);
+        REQUIRE(!tm->buy(date, stk, 1.0, 0.9).isNull());
+        af->setParam<double>("fixed_amount", 1.0);
+        TradeSuggestion s;
+        s.stock = stk;
+        s.sys = sys;
+        s.plan_price = 1.0;
+        s.target_position_ratio = 1.0;
+        TradeSuggestionList list{s};
+        af->_toTargets(date, tm, list, weights, KQuery(), "A");
+        REQUIRE_EQ(list.size(), 1);
+        CHECK(nearly_equal(list[0].number, 0.1));
+    }
+}
+
+/** @par Test points */
+TEST_CASE("test_AllocateFunds_L3_clip_lot_alignment") {
+    Datetime date(200001010000LL);
+    Stock stk = getStock("sz000001");
+    REQUIRE(!stk.isNull());
+    auto tm = crtTM(date, 100000.0);
+    auto sys = create_test_sys(3, 5);
+    std::unordered_map<SYSPtr, double> weights{{sys, 1.0}};
+    auto af = AF_EqualWeight();
+    af->setParam<double>("max_single_position", 0.076190476);  // cap 7619.0476 / 10 = 761.90476
+
+    TradeSuggestion s;
+    s.stock = stk;
+    s.sys = sys;
+    s.plan_price = 10.0;
+    s.target_position_ratio = 1.6;
+    TradeSuggestionList list{s};
+    af->allocateTargets(date, tm, list, weights, KQuery(), "A");
+    REQUIRE_EQ(list.size(), 1);
+    /** @arg the L3 clip is aligned down to the min_trade=100 grid and plan_cash follows */
+    CHECK_EQ(list[0].number, doctest::Approx(700.0));
+    CHECK_EQ(list[0].plan_cash, doctest::Approx(7000.0));
+
+    /** @arg a clip leaving less than one lot becomes a zero suggestion (existing 0 semantics) */
+    af->setParam<double>("max_single_position", 0.0099);  // cap 990 / 10 = 99 -> below one lot
+    TradeSuggestionList tiny{s};
+    af->allocateTargets(date, tm, tiny, weights, KQuery(), "A");
+    REQUIRE_EQ(tiny.size(), 1);
+    CHECK_EQ(tiny[0].number, doctest::Approx(0.0));
 }
 
 /** @} */

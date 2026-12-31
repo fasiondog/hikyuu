@@ -300,8 +300,8 @@ class FactorAnalysisReport:
         holdings can deviate from the target score group (more visibly over long windows
         or large adjust_cycle), so LS is an approximate playback. conclusion then adds
         "short_holding_match" (mean target-group Jaccard overlap, compared against the
-        target selected two reference dates earlier because the sub-system fills at the
-        next open and the parent mirrors it at the following open) and "short_exposure"
+        target selected one reference date earlier because the sub-system fills at the
+        next open and the parent mirrors it in the same open stage) and "short_exposure"
         (mean short market value / net assets), also shown in the conclusion metrics
     :param int adjust_cycle: the rebalancing cycle forwarded to PF_Simple (1)
     :param adjust_mode: the rebalancing mode forwarded to PF_Simple ("query")
@@ -533,9 +533,10 @@ class FactorAnalysisReport:
         """Consistency of the Mode B short book with its target score group.
 
         With trade_on_close=False the target selected on a rebalancing date r reaches
-        the parent book at the open of reference date r+2 (the sub-system fills at r+1
-        and the parent mirrors it at r+2), so the holdings at date d are compared with
-        the target of the latest rebalancing date at least two reference dates earlier.
+        the parent book at the open of reference date r+1 (the sub-system fills at r+1
+        and the parent mirrors it in the same open stage), so the holdings at date d are
+        compared with the target of the latest rebalancing date at least one reference
+        date earlier.
 
         :return: (mean Jaccard overlap with the target group, mean short MV / net assets)
             over the reference dates after the first non-empty rebalancing target
@@ -559,7 +560,7 @@ class FactorAnalysisReport:
                 code = events[ti][2]
                 held[code] = held.get(code, 0.0) + events[ti][3]
                 ti += 1
-            while ri < len(rebal) and rebal[ri] <= i - 2:
+            while ri < len(rebal) and rebal[ri] <= i - 1:
                 vals = [r for r in factor.get_scores(dates[rebal[ri]])
                         if math.isfinite(r.value)]
                 vals.sort(key=lambda r: r.value, reverse=True)

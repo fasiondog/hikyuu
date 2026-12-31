@@ -276,6 +276,42 @@ inline double truncToMultiple(double number, double unit) {
     return static_cast<int64_t>(quotient) * unit;
 }
 
+/**
+ * Round a non-negative quantity down to an integer multiple of unit, tolerating a few ULPs of
+ * quotient error (e.g. 0.7 / 0.1). Returns NaN when the quotient is non-finite or beyond the
+ * int64 range; callers must reject the order then. The result is the grid value units * unit,
+ * which may exceed number by 1 ULP on the IEEE754 grid.
+ */
+inline double floorToMultiple(double number, double unit) {
+    double ratio = number / unit;
+    if (!std::isfinite(ratio) ||
+        !(ratio < static_cast<double>(std::numeric_limits<int64_t>::max()))) [[unlikely]] {
+        return Null<double>();
+    }
+    double units = std::floor(ratio);
+    if (units + 1.0 > units && nearly_equal(ratio, units + 1.0)) {
+        units += 1.0;
+    }
+    return units * unit;
+}
+
+/**
+ * Round a non-negative quantity up to an integer multiple of unit, tolerating a few ULPs of
+ * quotient error (e.g. 3 * 0.1 / 0.1). Returns NaN on a non-finite or out-of-range quotient.
+ */
+inline double ceilToMultiple(double number, double unit) {
+    double ratio = number / unit;
+    if (!std::isfinite(ratio) ||
+        !(ratio < static_cast<double>(std::numeric_limits<int64_t>::max()))) [[unlikely]] {
+        return Null<double>();
+    }
+    double units = std::ceil(ratio);
+    if (units > 0.0 && nearly_equal(ratio, units - 1.0)) {
+        units -= 1.0;
+    }
+    return units * unit;
+}
+
 /** Convert an ASCII string to lowercase */
 inline void to_lower(std::string &s) noexcept {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });

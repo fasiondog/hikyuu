@@ -274,4 +274,45 @@ TEST_CASE("test_truncToMultiple") {
     CHECK_UNARY(std::isnan(truncToMultiple(std::numeric_limits<double>::quiet_NaN(), 100.0)));
 }
 
+/** @par Test points */
+TEST_CASE("test_floorToMultiple") {
+    /** @arg integer lot grid: ordinary floor and exact multiple */
+    CHECK_EQ(floorToMultiple(333.0, 100.0), 300.0);
+    CHECK_EQ(floorToMultiple(200.0, 100.0), 200.0);
+    CHECK_EQ(floorToMultiple(99.0, 100.0), 0.0);
+    CHECK_EQ(floorToMultiple(0.0, 100.0), 0.0);
+
+    /** @arg fractional lot grid: 8-ULP quotient tolerance rescues lost lots */
+    CHECK_UNARY(nearly_equal(floorToMultiple(0.7, 0.1), 0.7));
+    CHECK_UNARY(nearly_equal(floorToMultiple(0.3, 0.1), 0.3));
+    CHECK_UNARY(nearly_equal(floorToMultiple(1.15, 0.01), 1.15));
+    CHECK_UNARY(nearly_equal(floorToMultiple(0.7, 0.1) / 0.1, 7.0));
+    /** @arg a genuine non-multiple is not rounded up */
+    CHECK_UNARY(nearly_equal(floorToMultiple(0.69, 0.1), 0.6));
+    CHECK_UNARY(nearly_equal(floorToMultiple(151.437, 0.1), 151.4));
+    CHECK_UNARY(nearly_equal(floorToMultiple(0.09999999999999999, 0.1), 0.1));
+
+    /** @arg non-finite or out-of-range quotients return NaN for the caller to reject */
+    CHECK_UNARY(std::isnan(floorToMultiple(std::numeric_limits<double>::quiet_NaN(), 0.1)));
+    CHECK_UNARY(std::isnan(floorToMultiple(std::numeric_limits<double>::infinity(), 0.1)));
+    CHECK_UNARY(std::isnan(floorToMultiple(1e30, 100.0)));
+}
+
+/** @par Test points */
+TEST_CASE("test_ceilToMultiple") {
+    /** @arg integer lot grid: ordinary ceil and exact multiple */
+    CHECK_EQ(ceilToMultiple(333.0, 100.0), 400.0);
+    CHECK_EQ(ceilToMultiple(200.0, 100.0), 200.0);
+    CHECK_EQ(ceilToMultiple(0.0, 100.0), 0.0);
+
+    /** @arg a back-multiplied grid value does not consume an extra lot */
+    CHECK_UNARY(nearly_equal(ceilToMultiple(3 * 0.1, 0.1), 3 * 0.1));
+    CHECK_UNARY(nearly_equal(ceilToMultiple(115 * 0.01, 0.01), 115 * 0.01));
+    CHECK_UNARY(nearly_equal(ceilToMultiple(0.31, 0.1), 0.4));
+
+    /** @arg non-finite or out-of-range quotients return NaN */
+    CHECK_UNARY(std::isnan(ceilToMultiple(std::numeric_limits<double>::quiet_NaN(), 0.1)));
+    CHECK_UNARY(std::isnan(ceilToMultiple(1e30, 100.0)));
+}
+
 /** @} */

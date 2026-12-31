@@ -32,7 +32,11 @@
  *    over-quota part, inject the gap), so the sub-system trades with the exact allocated quota; the
  * parent mirrors the real instructions of the sub-systems (L2 pass-through) on its own account. The
  * shadow accounts start from zero and follow the cost function of the parent account, keeping in
- * step with the parent trades.
+ * step with the parent trades. A mirror leg is priced at the parent's own execution time without
+ * adding the parent SP: a same-time mirror keeps the member's real fill price, while a cross-time
+ * mirror is repriced with that sub-system's SP; only the parent's own forced legs use the parent
+ * SP. Member buy_delay/sell_delay are left untouched; with trade_on_close=false an open fill of a
+ * member is mirrored in the very same open stage, while a close fill is queued to the next open.
  *
  *  - **Mode C "Shared Account Compatibility" (the legacy Portfolio behavior)**: no shadow account
  *    is created, every sub-system trades DIRECTLY on the single real account of the parent
@@ -561,9 +565,23 @@ private:
     void _reduceCompositeToQuota(const SystemPtr& sys, const Datetime& date,
                                  price_t need_back_funds, KQuery::KType ktype,
                                  TradeRecordList& out_executed);
+    /** Resolve the execution-time price of a suggestion leg: a same-time mirror keeps the member's
+     *  real fill price, otherwise the leg's plan price is passed through the given SP and fixup */
+    price_t _slippagePrice(const SlippagePtr& sp, const Stock& stock, const Datetime& date,
+                           price_t plan_price, const KRecord& src_today, bool buy,
+                           bool short_side) const;
+
+    /** Get the raw source bar at date (invalid KRecord when no bar exists) */
+    KRecord _getSrcBar(const Datetime& date, const Stock& stock);
+
+    /** Resolve the execution price of a parent suggestion leg: mirror legs use their sub-system's
+     *  SP (same-time mirrors keep the member's real price), parent legs use the parent SP */
+    price_t _suggestionExecPrice(const Datetime& date, const TradeSuggestion& s);
+
     /** Execute the converted suggestions on the parent real account (sell first then buy) */
     void _executeSuggestions(const Datetime& date, const TradeSuggestionList& suggestions,
-                             KQuery::KType ktype, TradeRecordList& out_trades);
+                             KQuery::KType ktype, TradeRecordList& out_trades,
+                             bool check_tradable_all = false);
 
     /** Net the opposite legs of the same instrument in one batch: a same-bar open fill and a close
      * reversal cancel out instead of leaving a phantom parent position */
@@ -713,12 +731,12 @@ private:
     price_t _getOpenPrice(const Datetime& date, const Stock& stock);
 
 protected:
-    /** The reason the given side cannot fill on the bar, AttributionDecisionCause::None when it can:
-     *  a one-price bar
-     *  blocks only the locked-out side (the buy on a limit-up lock, the sell on a limit-down lock)
-     *  unless can_trade_when_high_eq_low, and a bar without any trade (a padded suspension bar, or
-     *  a zero-volume minute) never fills. @param preday the previous bar, null when the bar is the
-     *  first one (a one-price bar is then indistinguishable from a suspension) */
+    /** The reason the given side cannot fill on the bar, AttributionDecisionCause::None when it
+     * can: a one-price bar blocks only the locked-out side (the buy on a limit-up lock, the sell on
+     * a limit-down lock) unless can_trade_when_high_eq_low, and a bar without any trade (a padded
+     * suspension bar, or a zero-volume minute) never fills. @param preday the previous bar, null
+     * when the bar is the first one (a one-price bar is then indistinguishable from a suspension)
+     */
     AttributionDecisionCause _untradableReason(const KRecord& today, const KRecord* preday,
                                                bool is_buy) const;
 
@@ -815,9 +833,10 @@ private:
 
     /** Flatten the instrument recursively over the sub-system books (a dead instrument can never
      *  be traded again and would keep distorting the quota calibration; a margin-called position
-     *  must not survive on the shadow books once the parent no longer holds it) */
+     *  must not survive on the shadow books once the parent no longer holds it). src_today is the
+     *  bar that produced the caller's price, paired with it for the slippage clamp */
     void _clearStockInSubTree(const SystemPtr& sys, const Stock& stock, const Datetime& date,
-                              price_t price, const string& remark);
+                              price_t price, const KRecord& src_today, const string& remark);
 
     /** Drop the queued batch kept for the next open (the batch and its bookkeeping, the calibration
      *  legs are left untouched) */
