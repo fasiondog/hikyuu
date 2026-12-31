@@ -188,6 +188,21 @@ matplotlib 默认每次绘图后，都要调用 plt.show() 显示图形，这在
 如果使用 ipympl 绘图时，出现 "Loading widgets ..." 后，不显示图像，可能是依赖包版本不兼容，可尝试使用 pip 更新 jupyterlab, notebook, ipywidgets 包。
 
 
+切换绘图引擎（bokeh / echarts）
+-----------------------------------
+
+hikyuu 默认使用 matplotlib 绘图，可通过 ``use_draw_engine('bokeh')`` 或 ``use_draw_engine('echarts')`` 切换为 bokeh 或 pyecharts 引擎。
+
+bokeh 与 pyecharts 属于可选依赖，pip 安装 hikyuu 时默认不会安装。缺失对应依赖时执行切换，会打印安装提示并保持当前引擎不变（``use_draw_engine`` 返回 ``False``），此时需自行安装：
+
+::
+
+    pip install 'bokeh>=3.4.0'      # bokeh 引擎
+    pip install 'pyecharts>=2.0.9'  # echarts 引擎
+
+安装后重新执行 ``use_draw_engine(...)`` 即可切换成功，无需重启 Python。
+
+
 使用 echarts 绘图引擎时图表空白
 -----------------------------------
 

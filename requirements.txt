@@ -5,7 +5,6 @@ seaborn>=0.13.2
 pandas>=2.3.0
 pytdx
 tables>=3.9.0
-bokeh>=3.4.0
 gitpython
 SQLAlchemy
 mysql-connector-python
@@ -13,7 +12,6 @@ requests
 flatbuffers>=24.3.25
 pynng
 akshare
-pyecharts>=2.0.9
 pipdeptree
 h5py>=3.14.0
 tqdm>=4.67.1

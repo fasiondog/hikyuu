@@ -59,49 +59,67 @@ from .matplotlib_draw import (DRAWNULL, STICKLINE, DRAWBAND, RGB, PLOYLINE,
                               DRAWLINE, DRAWTEXT, DRAWNUMBER, DRAWTEXT_FIX, DRAWNUMBER_FIX, DRAWSL,
                               DRAWIMG, DRAWICON, DRAWBMP, SHOWICONS, DRAWRECTREL)
 
-from .bokeh_draw import gcf as bk_gcf
-from .bokeh_draw import gca as bk_gca
-from .bokeh_draw import create_figure as bk_create_figure
-from .bokeh_draw import show_gcf as bk_show_gcf
-from .bokeh_draw import kplot as bk_kplot
-from .bokeh_draw import mkplot as bk_mkplot
-from .bokeh_draw import iplot as bk_iplot
-from .bokeh_draw import ibar as bk_ibar
-from .bokeh_draw import iheatmap as bk_iheatmap
-from .bokeh_draw import ax_draw_macd as bk_ax_draw_macd
-from .bokeh_draw import ax_draw_macd2 as bk_ax_draw_macd2
-from .bokeh_draw import sgplot as bk_sgplot
-from .bokeh_draw import evplot as bk_evplot
-from .bokeh_draw import cnplot as bk_cnplot
-from .bokeh_draw import sysplot as bk_sysplot
-from .bokeh_draw import tm_performance as bk_tm_performance
-from .bokeh_draw import sys_performance as bk_sys_performance
-from .bokeh_draw import tm_heatmap as bk_tm_heatmap
-from .bokeh_draw import tm_year_profit as bk_tm_year_profit
-from .bokeh_draw import sys_heatmap as bk_sys_heatmap
-from .bokeh_draw import (STICKLINE as bk_STICKLINE, DRAWBAND as bk_DRAWBAND, PLOYLINE as bk_PLOYLINE,
-                         DRAWLINE as bk_DRAWLINE, DRAWTEXT as bk_DRAWTEXT, DRAWTEXT_FIX as bk_DRAWTEXT_FIX,
-                         DRAWNUMBER as bk_DRAWNUMBER, DRAWNUMBER_FIX as bk_DRAWNUMBER_FIX,
-                         DRAWSL as bk_DRAWSL, DRAWIMG as bk_DRAWIMG, DRAWICON as bk_DRAWICON,
-                         DRAWBMP as bk_DRAWBMP, SHOWICONS as bk_SHOWICONS, DRAWRECTREL as bk_DRAWRECTREL)
-from .bokeh_draw import use_bokeh_in_notebook
-
-from .echarts_draw import (create_figure as ec_create_figure, kplot as ec_kplot, mkplot as ec_mkplot,
-                           iplot as ec_iplot, ibar as ec_ibar, iheatmap as ec_iheatmap,
-                           ax_draw_macd as ec_ax_draw_macd, ax_draw_macd2 as ec_ax_draw_macd2,
-                           sgplot as ec_sgplot, evplot as ec_evplot, cnplot as ec_cnplot,
-                           sysplot as ec_sysplot, tm_performance as ec_tm_performance,
-                           sys_performance as ec_sys_performance, tm_heatmap as ec_tm_heatmap,
-                           tm_year_profit as ec_tm_year_profit, sys_heatmap as ec_sys_heatmap,
-                           STICKLINE as ec_STICKLINE, DRAWBAND as ec_DRAWBAND, PLOYLINE as ec_PLOYLINE,
-                           DRAWLINE as ec_DRAWLINE, DRAWTEXT as ec_DRAWTEXT, DRAWTEXT_FIX as ec_DRAWTEXT_FIX,
-                           DRAWNUMBER as ec_DRAWNUMBER, DRAWNUMBER_FIX as ec_DRAWNUMBER_FIX,
-                           DRAWSL as ec_DRAWSL, DRAWIMG as ec_DRAWIMG, DRAWICON as ec_DRAWICON,
-                           DRAWBMP as ec_DRAWBMP, SHOWICONS as ec_SHOWICONS, DRAWRECTREL as ec_DRAWRECTREL)
-
+import importlib
 from functools import wraps
 
 g_draw_engine = 'matplotlib'
+g_engine_modules = {}
+g_engine_requirements = {
+    'bokeh': ('bokeh', 'bokeh>=3.4.0'),
+    'echarts': ('pyecharts', 'pyecharts>=2.0.9'),
+}
+
+
+def _load_engine_module(engine):
+    if engine in g_engine_modules:
+        return g_engine_modules[engine]
+    package, requirement = g_engine_requirements[engine]
+    try:
+        module = importlib.import_module(f'.{engine}_draw', __name__)
+    except ModuleNotFoundError as e:
+        if e.name == package or (e.name or '').startswith(f'{package}.'):
+            g_engine_modules[engine] = None
+            return None
+        raise
+    except ImportError:
+        print(htr("Failed to import the '{}' draw engine, please check the installed '{}' version (requires {})")
+              .format(engine, package, requirement))
+        raise
+    g_engine_modules[engine] = module
+    return module
+
+
+def _print_missing_hint(engine):
+    package, requirement = g_engine_requirements[engine]
+    print(htr("Draw engine '{}' requires the '{}' package, please install it: pip install '{}'")
+          .format(engine, package, requirement))
+
+
+def _get_engine_module(engine, retry=False):
+    if retry and g_engine_modules.get(engine, True) is None:
+        del g_engine_modules[engine]
+        importlib.invalidate_caches()
+    return _load_engine_module(engine)
+
+
+def _get_bokeh_module(retry=False):
+    return _get_engine_module('bokeh', retry)
+
+
+def _get_echarts_module(retry=False):
+    return _get_engine_module('echarts', retry)
+
+
+def __getattr__(name):
+    if name.startswith('bk_'):
+        module = _get_bokeh_module()
+        if module is not None:
+            return getattr(module, name[3:])
+    elif name.startswith('ec_'):
+        module = _get_echarts_module()
+        if module is not None:
+            return getattr(module, name[3:])
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def get_current_draw_engine():
@@ -109,32 +127,34 @@ def get_current_draw_engine():
     return g_draw_engine
 
 
-def _make_engine_draw_func(mpl_func, ec_func, bk_func):
+def _make_engine_draw_func(name, mpl_func):
     @wraps(mpl_func)
     def _func(*args, **kwargs):
         engine = get_current_draw_engine()
         if engine == 'echarts':
-            return ec_func(*args, **kwargs)
-        if engine == 'bokeh':
-            return bk_func(*args, **kwargs)
-        return mpl_func(*args, **kwargs)
+            module = _get_echarts_module()
+        elif engine == 'bokeh':
+            module = _get_bokeh_module()
+        else:
+            return mpl_func(*args, **kwargs)
+        return getattr(module, name)(*args, **kwargs) if module is not None else None
     return _func
 
 
-STICKLINE = _make_engine_draw_func(STICKLINE, ec_STICKLINE, bk_STICKLINE)
-DRAWBAND = _make_engine_draw_func(DRAWBAND, ec_DRAWBAND, bk_DRAWBAND)
-PLOYLINE = _make_engine_draw_func(PLOYLINE, ec_PLOYLINE, bk_PLOYLINE)
-DRAWLINE = _make_engine_draw_func(DRAWLINE, ec_DRAWLINE, bk_DRAWLINE)
-DRAWTEXT = _make_engine_draw_func(DRAWTEXT, ec_DRAWTEXT, bk_DRAWTEXT)
-DRAWTEXT_FIX = _make_engine_draw_func(DRAWTEXT_FIX, ec_DRAWTEXT_FIX, bk_DRAWTEXT_FIX)
-DRAWNUMBER = _make_engine_draw_func(DRAWNUMBER, ec_DRAWNUMBER, bk_DRAWNUMBER)
-DRAWNUMBER_FIX = _make_engine_draw_func(DRAWNUMBER_FIX, ec_DRAWNUMBER_FIX, bk_DRAWNUMBER_FIX)
-DRAWSL = _make_engine_draw_func(DRAWSL, ec_DRAWSL, bk_DRAWSL)
-DRAWIMG = _make_engine_draw_func(DRAWIMG, ec_DRAWIMG, bk_DRAWIMG)
-DRAWICON = _make_engine_draw_func(DRAWICON, ec_DRAWICON, bk_DRAWICON)
-DRAWBMP = _make_engine_draw_func(DRAWBMP, ec_DRAWBMP, bk_DRAWBMP)
-SHOWICONS = _make_engine_draw_func(SHOWICONS, ec_SHOWICONS, bk_SHOWICONS)
-DRAWRECTREL = _make_engine_draw_func(DRAWRECTREL, ec_DRAWRECTREL, bk_DRAWRECTREL)
+STICKLINE = _make_engine_draw_func('STICKLINE', STICKLINE)
+DRAWBAND = _make_engine_draw_func('DRAWBAND', DRAWBAND)
+PLOYLINE = _make_engine_draw_func('PLOYLINE', PLOYLINE)
+DRAWLINE = _make_engine_draw_func('DRAWLINE', DRAWLINE)
+DRAWTEXT = _make_engine_draw_func('DRAWTEXT', DRAWTEXT)
+DRAWTEXT_FIX = _make_engine_draw_func('DRAWTEXT_FIX', DRAWTEXT_FIX)
+DRAWNUMBER = _make_engine_draw_func('DRAWNUMBER', DRAWNUMBER)
+DRAWNUMBER_FIX = _make_engine_draw_func('DRAWNUMBER_FIX', DRAWNUMBER_FIX)
+DRAWSL = _make_engine_draw_func('DRAWSL', DRAWSL)
+DRAWIMG = _make_engine_draw_func('DRAWIMG', DRAWIMG)
+DRAWICON = _make_engine_draw_func('DRAWICON', DRAWICON)
+DRAWBMP = _make_engine_draw_func('DRAWBMP', DRAWBMP)
+SHOWICONS = _make_engine_draw_func('SHOWICONS', SHOWICONS)
+DRAWRECTREL = _make_engine_draw_func('DRAWRECTREL', DRAWRECTREL)
 
 
 def set_current_draw_engine(engine):
@@ -143,40 +163,48 @@ def set_current_draw_engine(engine):
 
 
 def use_draw_engine(engine='matplotlib'):
+    """Switch the drawing engine; returns True on success, False if the engine is unknown or
+    its dependency package is missing (the current engine is kept in that case)."""
     if engine == 'matplotlib':
-        use_draw_with_matplotlib()
+        return use_draw_with_matplotlib()
     elif engine == 'bokeh':
-        use_draw_with_bokeh()
+        return use_draw_with_bokeh()
     elif engine == 'echarts':
-        use_draw_with_echarts()
+        return use_draw_with_echarts()
     else:
         print(htr("Unknown engine: {}").format(engine))
+        return False
 
 
 def use_draw_with_bokeh():
+    bk = _get_bokeh_module(retry=True)
+    if bk is None:
+        _print_missing_hint('bokeh')
+        return False
     if in_ipython_frontend():
-        use_bokeh_in_notebook(True)
+        bk.use_bokeh_in_notebook(True)
     set_current_draw_engine('bokeh')
 
-    KData.plot = bk_kplot
-    KData.kplot = bk_kplot
-    KData.mkplot = bk_mkplot
+    KData.plot = bk.kplot
+    KData.kplot = bk.kplot
+    KData.mkplot = bk.mkplot
 
-    Indicator.plot = bk_iplot
-    Indicator.bar = bk_ibar
-    Indicator.heatmap = bk_iheatmap
+    Indicator.plot = bk.iplot
+    Indicator.bar = bk.ibar
+    Indicator.heatmap = bk.iheatmap
 
-    SignalBase.plot = bk_sgplot
+    SignalBase.plot = bk.sgplot
 
-    EnvironmentBase.plot = bk_evplot
-    ConditionBase.plot = bk_cnplot
+    EnvironmentBase.plot = bk.evplot
+    ConditionBase.plot = bk.cnplot
 
-    TradeManager.performance = bk_tm_performance
-    System.plot = bk_sysplot
-    System.performance = bk_sys_performance
-    TradeManager.heatmap = bk_tm_heatmap
-    TradeManager.year_profit_bar = bk_tm_year_profit
-    System.heatmap = bk_sys_heatmap
+    TradeManager.performance = bk.tm_performance
+    System.plot = bk.sysplot
+    System.performance = bk.sys_performance
+    TradeManager.heatmap = bk.tm_heatmap
+    TradeManager.year_profit_bar = bk.tm_year_profit
+    System.heatmap = bk.sys_heatmap
+    return True
 
 
 def use_draw_with_matplotlib():
@@ -202,29 +230,43 @@ def use_draw_with_matplotlib():
     TradeManager.heatmap = mpl_tm_heatmap
     TradeManager.year_profit_bar = mpl_tm_year_profit
     System.heatmap = mpl_sys_heatmap
+    return True
 
 
 def use_draw_with_echarts():
+    ec = _get_echarts_module(retry=True)
+    if ec is None:
+        _print_missing_hint('echarts')
+        return False
     set_current_draw_engine('echarts')
 
-    KData.plot = ec_kplot
-    KData.kplot = ec_kplot
-    KData.mkplot = ec_mkplot
+    KData.plot = ec.kplot
+    KData.kplot = ec.kplot
+    KData.mkplot = ec.mkplot
 
-    Indicator.plot = ec_iplot
-    Indicator.bar = ec_ibar
-    Indicator.heatmap = ec_iheatmap
+    Indicator.plot = ec.iplot
+    Indicator.bar = ec.ibar
+    Indicator.heatmap = ec.iheatmap
 
-    SignalBase.plot = ec_sgplot
-    EnvironmentBase.plot = ec_evplot
-    ConditionBase.plot = ec_cnplot
+    SignalBase.plot = ec.sgplot
+    EnvironmentBase.plot = ec.evplot
+    ConditionBase.plot = ec.cnplot
 
-    TradeManager.performance = ec_tm_performance
-    System.plot = ec_sysplot
-    System.performance = ec_sys_performance
-    TradeManager.heatmap = ec_tm_heatmap
-    TradeManager.year_profit_bar = ec_tm_year_profit
-    System.heatmap = ec_sys_heatmap
+    TradeManager.performance = ec.tm_performance
+    System.plot = ec.sysplot
+    System.performance = ec.sys_performance
+    TradeManager.heatmap = ec.tm_heatmap
+    TradeManager.year_profit_bar = ec.tm_year_profit
+    System.heatmap = ec.sys_heatmap
+    return True
+
+
+def use_bokeh_in_notebook(in_notebook=False):
+    bk = _get_bokeh_module(retry=True)
+    if bk is not None:
+        bk.use_bokeh_in_notebook(in_notebook)
+    else:
+        _print_missing_hint('bokeh')
 
 
 def create_figure(n=1, figsize=None):
@@ -239,9 +281,11 @@ def create_figure(n=1, figsize=None):
     if engine == 'matplotlib':
         return mpl_create_figure(n, figsize if figsize else (10, 8))
     elif engine == 'bokeh':
-        return bk_create_figure(n, figsize if figsize else (800, 800))
+        module = _get_bokeh_module()
+        return module.create_figure(n, figsize if figsize else (800, 800)) if module else None
     elif engine == 'echarts':
-        return ec_create_figure(n, figsize if figsize else (10, 8))
+        module = _get_echarts_module()
+        return module.create_figure(n, figsize if figsize else (10, 8)) if module else None
     else:
         print(htr("Unknown engine: {}").format(engine))
 
@@ -251,7 +295,8 @@ def gcf():
     if engine == 'matplotlib':
         return mpl_gcf()
     elif engine == 'bokeh':
-        return bk_gcf()
+        module = _get_bokeh_module()
+        return module.gcf() if module else None
     elif engine == 'echarts':
         return None
     else:
@@ -263,7 +308,8 @@ def gca():
     if engine == 'matplotlib':
         return mpl_gca()
     elif engine == 'bokeh':
-        return bk_gca()
+        module = _get_bokeh_module()
+        return module.gca() if module else None
     elif engine == 'echarts':
         return None
     else:
@@ -275,7 +321,9 @@ def show_gcf():
     if engine == 'matplotlib':
         pass
     elif engine == 'bokeh':
-        bk_show_gcf()
+        module = _get_bokeh_module()
+        if module:
+            module.show_gcf()
     elif engine == 'echarts':
         pass
     else:
@@ -295,9 +343,11 @@ def ax_draw_macd(axes, kdata, n1=12, n2=26, n3=9):
     if engine == 'matplotlib':
         return mpl_ax_draw_macd(axes, kdata, n1, n2, n3)
     elif engine == 'bokeh':
-        return bk_ax_draw_macd(axes, kdata, n1, n2, n3)
+        module = _get_bokeh_module()
+        return module.ax_draw_macd(axes, kdata, n1, n2, n3) if module else None
     elif engine == 'echarts':
-        return ec_ax_draw_macd(axes, kdata, n1, n2, n3)
+        module = _get_echarts_module()
+        return module.ax_draw_macd(axes, kdata, n1, n2, n3) if module else None
     else:
         print(htr("Unknown engine: {}").format(engine))
 
@@ -319,9 +369,11 @@ def ax_draw_macd2(axes, ref, kdata, n1=12, n2=26, n3=9):
     if engine == 'matplotlib':
         return mpl_ax_draw_macd2(axes, ref, kdata, n1, n2, n3)
     elif engine == 'bokeh':
-        return bk_ax_draw_macd2(axes, ref, kdata, n1, n2, n3)
+        module = _get_bokeh_module()
+        return module.ax_draw_macd2(axes, ref, kdata, n1, n2, n3) if module else None
     elif engine == 'echarts':
-        return ec_ax_draw_macd2(axes, ref, kdata, n1, n2, n3)
+        module = _get_echarts_module()
+        return module.ax_draw_macd2(axes, ref, kdata, n1, n2, n3) if module else None
     else:
         print(htr("Unknown engine: {}").format(engine))
 

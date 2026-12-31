@@ -238,6 +238,24 @@ If the figure does not appear after "Loading widgets ...", the dependency versio
 incompatible; try updating the jupyterlab, notebook and ipywidgets packages with pip.
 
 
+Switching the drawing engine (bokeh / echarts)
+----------------------------------------------
+
+hikyuu uses matplotlib by default. Call ``use_draw_engine('bokeh')`` or ``use_draw_engine('echarts')``
+to switch to the bokeh or pyecharts engine.
+
+bokeh and pyecharts are optional dependencies and are not installed by ``pip install hikyuu``.
+When the corresponding package is missing, switching prints an install hint and keeps the current
+engine (``use_draw_engine`` returns ``False``). Install them manually:
+
+::
+
+    pip install 'bokeh>=3.4.0'      # bokeh engine
+    pip install 'pyecharts>=2.0.9'  # echarts engine
+
+After installation, call ``use_draw_engine(...)`` again to switch; no Python restart is needed.
+
+
 ECharts figures are blank
 -------------------------
 

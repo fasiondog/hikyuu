@@ -29,6 +29,11 @@ pip 安装
 
 .. note::
 
+    hikyuu 默认不安装可选的绘图引擎依赖 bokeh（>=3.4.0）与 pyecharts（>=2.0.9），需要使用
+    ``use_draw_engine('bokeh')`` / ``use_draw_engine('echarts')`` 时请自行安装。
+
+.. note::
+
     **2.6.8/2.6.9 版本，部分 x86 cpu 不支持 avx 指令集的老旧机器, 会崩溃。建议升级到 2.7.0 以上版本。**
 
 

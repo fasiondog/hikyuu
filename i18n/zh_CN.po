@@ -3,8 +3,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hikyuu\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 03:22+0800\n"
-"PO-Revision-Date: 2026-12-27 03:22+0800\n"
+"POT-Creation-Date: 2026-12-31 17:51+0800\n"
+"PO-Revision-Date: 2026-12-31 17:51+0800\n"
 "Last-Translator: \n"
 "Language-Team: hikyuu.org\n"
 "Language: zh\n"
@@ -152,39 +152,45 @@ msgid "signal_part"
 msgstr "信号来源"
 
 #: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
-#: hikyuu/draw/drawplot/bokeh_draw.py:191
-#: hikyuu/draw/drawplot/bokeh_draw.py:302
-#: hikyuu/draw/drawplot/bokeh_draw.py:403
+#: hikyuu/draw/drawplot/bokeh_draw.py:309
+#: hikyuu/draw/drawplot/bokeh_draw.py:388
+#: hikyuu/draw/drawplot/bokeh_draw.py:483
+#: hikyuu/draw/drawplot/bokeh_draw.py:587
+#: hikyuu/draw/drawplot/bokeh_draw.py:1095
 msgid "Date"
 msgstr "日期"
 
 #: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
-#: hikyuu/draw/drawplot/bokeh_draw.py:191
+#: hikyuu/draw/drawplot/bokeh_draw.py:309
+#: hikyuu/draw/drawplot/bokeh_draw.py:389
 msgid "Open"
 msgstr "开盘价"
 
 #: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3120
-#: hikyuu/draw/drawplot/bokeh_draw.py:192
+#: hikyuu/draw/drawplot/bokeh_draw.py:310
+#: hikyuu/draw/drawplot/bokeh_draw.py:389
 msgid "High"
 msgstr "最高价"
 
 #: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
-#: hikyuu/draw/drawplot/bokeh_draw.py:192
+#: hikyuu/draw/drawplot/bokeh_draw.py:310
+#: hikyuu/draw/drawplot/bokeh_draw.py:390
 msgid "Low"
 msgstr "最低价"
 
 #: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
-#: hikyuu/draw/drawplot/bokeh_draw.py:192
+#: hikyuu/draw/drawplot/bokeh_draw.py:310
+#: hikyuu/draw/drawplot/bokeh_draw.py:390
 msgid "Close"
 msgstr "收盘价"
 
 #: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
-#: hikyuu/draw/drawplot/bokeh_draw.py:193
+#: hikyuu/draw/drawplot/bokeh_draw.py:311
 msgid "Amount"
 msgstr "成交金额"
 
 #: hikyuu_cpp/hikyuu/trade_manage/TradeManager.cpp:3121
-#: hikyuu/draw/drawplot/bokeh_draw.py:193
+#: hikyuu/draw/drawplot/bokeh_draw.py:311
 msgid "Volume"
 msgstr "成交量"
 
@@ -741,7 +747,7 @@ msgstr "[{}] 因一字跌停板，延迟卖空"
 msgid "[{}] delay to sell short, current amount == 0 or count == 0"
 msgstr "[{}] 当前成交金额或成交量为0，延迟至下一开盘时卖空"
 
-#: hikyuu_pywrap/indicator/_build_in.cpp:1137
+#: hikyuu_pywrap/indicator/_build_in.cpp:1138
 msgid "WEAVE: total must be 2 to 6"
 msgstr "WEAVE 指标输入参数数量需大于等于 2 并小于等于 6"
 
@@ -865,83 +871,108 @@ msgstr "系统名称"
 msgid "weight"
 msgstr "权重"
 
-#: hikyuu/draw/drawplot/echarts_draw.py:178
+#: hikyuu/draw/drawplot/echarts_draw.py:565
 #: hikyuu/draw/drawplot/matplotlib_draw.py:279
-#: hikyuu/draw/drawplot/bokeh_draw.py:206
+#: hikyuu/draw/drawplot/bokeh_draw.py:324
 #, python-brace-format
 msgid "{} Open:{:.2f} High:{:.2f} Low:{:.2f} Close:{:.2f} Change:{:.2f}%"
 msgstr "{} 开:{:.2f} 高:{:.2f} 低:{:.2f} 收:{:.2f} 涨幅:{:.2f}%"
 
-#: hikyuu/draw/drawplot/echarts_draw.py:543
-msgid "System Cumulative Return"
-msgstr "系统累积收益率"
-
-#: hikyuu/draw/drawplot/echarts_draw.py:594
+#: hikyuu/draw/drawplot/echarts_draw.py:1145
 #: hikyuu/draw/drawplot/matplotlib_draw.py:948
+#: hikyuu/draw/drawplot/bokeh_draw.py:1071
 #, python-brace-format
 msgid ""
 "Total Invested Assets: {:<.2f}    Current Total Assets: {:<.2f}    Current "
 "Profit: {:<.2f}"
 msgstr "投入总资产: {:<.2f}    当前总资产: {:<.2f}    当前盈利: {:<.2f}"
 
-#: hikyuu/draw/drawplot/echarts_draw.py:596
-#, python-brace-format
-msgid ""
-"Current Strategy Return: {:<.2f}%    Annualized Return: {:<.2f}%    Max "
-"Drawdown: {:<.2f}%"
-msgstr "当前策略收益: {:<.2f}%    年化收益率: {:<.2f}%    最大回撤: {:<.2f}%"
-
-#: hikyuu/draw/drawplot/echarts_draw.py:598
+#: hikyuu/draw/drawplot/echarts_draw.py:1151
 #: hikyuu/draw/drawplot/matplotlib_draw.py:954
+#: hikyuu/draw/drawplot/bokeh_draw.py:1077
 #, python-brace-format
 msgid "Win Rate: {}    Avg Win/Avg Loss: 1 : {}    Sharpe Ratio: {}"
 msgstr "系统胜率: {}    盈/亏比: 1 : {}    夏普比率: {}"
 
-#: hikyuu/draw/drawplot/__init__.py:100 hikyuu/draw/drawplot/__init__.py:170
-#: hikyuu/draw/drawplot/__init__.py:180 hikyuu/draw/drawplot/__init__.py:190
-#: hikyuu/draw/drawplot/__init__.py:200 hikyuu/draw/drawplot/__init__.py:218
-#: hikyuu/draw/drawplot/__init__.py:236 hikyuu/draw/drawplot/__init__.py:258
-#: hikyuu/draw/drawplot/__init__.py:273 hikyuu/draw/drawplot/__init__.py:290
+#: hikyuu/draw/drawplot/__init__.py:94
+#, python-brace-format
+msgid ""
+"Draw engine '{}' requires the '{}' package, please install it: pip install "
+"'{}'"
+msgstr "绘图引擎 '{}' 需要 '{}' 软件包，请先安装: pip install '{}'"
+
+#: hikyuu/draw/drawplot/__init__.py:85
+#, python-brace-format
+msgid ""
+"Failed to import the '{}' draw engine, please check the installed '{}' "
+"version (requires {})"
+msgstr "导入绘图引擎 '{}' 失败，请检查已安装的 '{}' 版本（要求 {}）"
+
+#: hikyuu/draw/drawplot/__init__.py:175 hikyuu/draw/drawplot/__init__.py:290
+#: hikyuu/draw/drawplot/__init__.py:303 hikyuu/draw/drawplot/__init__.py:316
+#: hikyuu/draw/drawplot/__init__.py:330 hikyuu/draw/drawplot/__init__.py:352
+#: hikyuu/draw/drawplot/__init__.py:378 hikyuu/draw/drawplot/__init__.py:393
+#: hikyuu/draw/drawplot/__init__.py:410
 #, python-brace-format
 msgid "Unknown engine: {}"
 msgstr "未知的引擎: {}"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:988
 #: hikyuu/draw/drawplot/matplotlib_draw.py:330
+#: hikyuu/draw/drawplot/bokeh_draw.py:402
 #, python-brace-format
 msgid "{} Open:{:.2f} High:{:.2f} Low:{:.2f} Close:{:.2f}"
 msgstr "{} 开:{:.2f} 高:{:.2f} 低:{:.2f} 收:{:.2f}"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1299
 #: hikyuu/draw/drawplot/matplotlib_draw.py:533
+#: hikyuu/draw/drawplot/bokeh_draw.py:830
 msgid ""
 "The indicator length is 0; the indicator should have been calculated (i.e. "
 "it has values)"
 msgstr "指标长度为0，指标应已计算（即应有值）"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1304
 #: hikyuu/draw/drawplot/matplotlib_draw.py:538
+#: hikyuu/draw/drawplot/bokeh_draw.py:835
 msgid "Failed to get the date list! The indicator should be a time series"
 msgstr "获取日期列表失败！指标应为时间序列"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1317
+#: hikyuu/draw/drawplot/echarts_draw.py:1645
 #: hikyuu/draw/drawplot/matplotlib_draw.py:556
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1068
+#: hikyuu/draw/drawplot/bokeh_draw.py:848
+#: hikyuu/draw/drawplot/bokeh_draw.py:1169
 msgid "Insufficient monthly data!"
 msgstr "月数据不足！"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1328
 #: hikyuu/draw/drawplot/matplotlib_draw.py:565
+#: hikyuu/draw/drawplot/bokeh_draw.py:860
 msgid "Year-Month Return (%) Heatmap"
 msgstr "年-月度收益率(%)热力图"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1265
 #: hikyuu/draw/drawplot/matplotlib_draw.py:566
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1119
+#: hikyuu/draw/drawplot/bokeh_draw.py:796
 msgid "Month"
 msgstr "月度"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1266
+#: hikyuu/draw/drawplot/echarts_draw.py:1807
 #: hikyuu/draw/drawplot/matplotlib_draw.py:567
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1120
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1219
+#: hikyuu/draw/drawplot/bokeh_draw.py:796
+#: hikyuu/draw/drawplot/bokeh_draw.py:1285
 msgid "Year"
 msgstr "年份"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1148
 #: hikyuu/draw/drawplot/matplotlib_draw.py:951
+#: hikyuu/draw/drawplot/bokeh_draw.py:1074
 #, python-brace-format
 msgid ""
 "Current Strategy Return: {:<.2f}%    Annualized Return: {:<.2f}%    Max "
@@ -955,24 +986,35 @@ msgstr ""
 msgid "{} Return Curve"
 msgstr "{} 收益曲线"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1095
 #: hikyuu/draw/drawplot/matplotlib_draw.py:972
+#: hikyuu/draw/drawplot/bokeh_draw.py:1083
 #, python-brace-format
 msgid "{} Cumulative Return {:<.2f}%"
 msgstr "{} 累积收益率 {:<.2f}%"
 
 #: hikyuu/draw/drawplot/matplotlib_draw.py:973
+#: hikyuu/draw/drawplot/bokeh_draw.py:1087
 #, python-brace-format
 msgid "Account({}) Cumulative Return"
 msgstr "账户({}) 累积收益率"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1624
+#: hikyuu/draw/drawplot/echarts_draw.py:1711
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1044
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1142
+#: hikyuu/draw/drawplot/bokeh_draw.py:1148
+#: hikyuu/draw/drawplot/bokeh_draw.py:1234
 #, python-brace-format
 msgid "No data, please check the date range! start_date={}, end_date={}"
 msgstr "没有数据，请检查日期范围！start_date={}, end_date={}"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1630
+#: hikyuu/draw/drawplot/echarts_draw.py:1717
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1050
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1148
+#: hikyuu/draw/drawplot/bokeh_draw.py:1154
+#: hikyuu/draw/drawplot/bokeh_draw.py:1240
 #, python-brace-format
 msgid ""
 "Failed to get the tm return curve, please check the tm initial date! "
@@ -981,16 +1023,22 @@ msgstr ""
 "获取 tm 收益曲线失败，请检查 tm 初始日期！tm.init_datetime={} start_date={}, "
 "end_date={}"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1657
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1088
+#: hikyuu/draw/drawplot/bokeh_draw.py:1181
 msgid "Annual Return"
 msgstr "年度收益"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1692
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1118
+#: hikyuu/draw/drawplot/bokeh_draw.py:1216
 #, python-brace-format
 msgid "{} Year-Month Return (%) Heatmap"
 msgstr "{} 年-月度收益率(%)热力图"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1732
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1165
+#: hikyuu/draw/drawplot/bokeh_draw.py:1255
 msgid "Insufficient yearly data!"
 msgstr "年度数据不足！"
 
@@ -1002,35 +1050,39 @@ msgstr "最高收益范围"
 msgid "Lowest Return Range"
 msgstr "最低收益范围"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1806
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1218
+#: hikyuu/draw/drawplot/bokeh_draw.py:1286
 #, python-brace-format
 msgid "{} Annual Return (%) Bar Chart"
 msgstr "{} 年度收益率(%)柱状图"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1778
+#: hikyuu/draw/drawplot/echarts_draw.py:1808
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1220
+#: hikyuu/draw/drawplot/bokeh_draw.py:812
+#: hikyuu/draw/drawplot/bokeh_draw.py:1285
 msgid "Return (%)"
 msgstr "收益率(%)"
 
+#: hikyuu/draw/drawplot/echarts_draw.py:1821
 #: hikyuu/draw/drawplot/matplotlib_draw.py:1228
+#: hikyuu/draw/drawplot/bokeh_draw.py:1304
 msgid "The system has no trade manager initialized"
 msgstr "系统未初始化交易账户"
 
-#: hikyuu/draw/drawplot/bokeh_draw.py:236
-msgid ""
-"Bokeh does not support the American K-line chart yet, please use matplotlib"
-msgstr "Bokeh 暂不支持绘制美式K线图, 请使用 matplotlib"
-
-#: hikyuu/draw/drawplot/bokeh_draw.py:302
-#: hikyuu/draw/drawplot/bokeh_draw.py:321
-#: hikyuu/draw/drawplot/bokeh_draw.py:403
-#: hikyuu/draw/drawplot/bokeh_draw.py:421
+#: hikyuu/draw/drawplot/bokeh_draw.py:483
+#: hikyuu/draw/drawplot/bokeh_draw.py:505
+#: hikyuu/draw/drawplot/bokeh_draw.py:587
+#: hikyuu/draw/drawplot/bokeh_draw.py:605
 msgid "Indicator"
 msgstr "指标"
 
-#: hikyuu/draw/drawplot/bokeh_draw.py:303
-#: hikyuu/draw/drawplot/bokeh_draw.py:322
-#: hikyuu/draw/drawplot/bokeh_draw.py:404
-#: hikyuu/draw/drawplot/bokeh_draw.py:422
+#: hikyuu/draw/drawplot/bokeh_draw.py:484
+#: hikyuu/draw/drawplot/bokeh_draw.py:506
+#: hikyuu/draw/drawplot/bokeh_draw.py:588
+#: hikyuu/draw/drawplot/bokeh_draw.py:606
+#: hikyuu/draw/drawplot/bokeh_draw.py:1095
 msgid "Value"
 msgstr "值"
 
@@ -1106,36 +1158,36 @@ msgstr "数据长度不等"
 msgid "Number must be greater than 0"
 msgstr "数值必须大于 0"
 
-#: hikyuu/draw/report/factor_analysis_report.py:642
+#: hikyuu/draw/report/factor_analysis_report.py:654
 #, python-brace-format
 msgid "=== Factor Analysis Conclusion ({}) ==="
 msgstr "=== 单因子综合分析结论 ({}) ==="
 
-#: hikyuu/draw/report/factor_analysis_report.py:644
+#: hikyuu/draw/report/factor_analysis_report.py:656
 #, python-brace-format
 msgid "Verdict: {} (direction: {}, score {}/{})"
 msgstr "结论: {}（方向: {}，评分 {}/{}）"
 
-#: hikyuu/draw/report/factor_analysis_report.py:646
+#: hikyuu/draw/report/factor_analysis_report.py:658
 #, python-brace-format
 msgid "Suggestion: {}"
 msgstr "建议: {}"
 
-#: hikyuu/draw/report/factor_analysis_report.py:682
+#: hikyuu/draw/report/factor_analysis_report.py:694
 #, python-brace-format
 msgid "FactorAnalysisReport requires the matplotlib draw engine, current: {}"
 msgstr "FactorAnalysisReport 需要 matplotlib 绘图引擎，当前为: {}"
 
-#: hikyuu/draw/report/ic_report.py:111
+#: hikyuu/draw/report/ic_report.py:145
 #, python-brace-format
 msgid "FactorICReport requires the matplotlib draw engine, current: {}"
 msgstr "FactorICReport 需要 matplotlib 绘图引擎，当前为: {}"
 
-#: hikyuu/draw/report/ic_report.py:116
+#: hikyuu/draw/report/ic_report.py:150
 msgid "FactorICReport: the IC series is empty, nothing to draw"
 msgstr "FactorICReport: IC 序列为空，无内容可绘制"
 
-#: hikyuu/draw/report/ic_report.py:121
+#: hikyuu/draw/report/ic_report.py:155
 msgid " (call set_param(\"save_all_factors\", True) to save the factors)"
 msgstr " (请调用 set_param(\"save_all_factors\", True) 保存截面因子)"
 
@@ -1158,6 +1210,7 @@ msgid "AttributionReport: the attribution result is empty, nothing to draw"
 msgstr "AttributionReport: 归因结果为空，无内容可绘制"
 
 #: hikyuu_cpp/hikyuu/trade_manage/Performance.cpp:21
+
 msgid "Account Initial Capital"
 msgstr "帐户初始金额"
 
@@ -1369,116 +1422,155 @@ msgstr "最大连续赢利R乘数"
 msgid "Max Consecutive Loss R-Multiple"
 msgstr "最大连续亏损R乘数"
 
-#: hikyuu/draw/report/factor_analysis_report.py:607
+#: hikyuu/draw/report/factor_analysis_report.py:619
 #, python-brace-format
 msgid "IC mean = {m} (t = {t}, p = {p}), ICIR = {ir}, IC>0 = {pos}"
 msgstr "IC 均值 = {m} (t = {t}, p = {p}), ICIR = {ir}, IC>0 占比 = {pos}"
 
-#: hikyuu/draw/report/factor_analysis_report.py:614
+#: hikyuu/draw/report/factor_analysis_report.py:626
 #, python-brace-format
 msgid "Layer ann ret (score high -> low): {}"
 msgstr "分层年化收益（评分由高到低）: {}"
 
-#: hikyuu/draw/report/factor_analysis_report.py:623
+#: hikyuu/draw/report/factor_analysis_report.py:635
 #, python-brace-format
 msgid "Layer monotonicity (rank corr) = {}"
 msgstr "分层单调性（秩相关） = {}"
 
-#: hikyuu/draw/report/factor_analysis_report.py:626
+#: hikyuu/draw/report/factor_analysis_report.py:638
 #, python-brace-format
 msgid "Long-Short: ann = {}, Sharpe = {}, MDD = {}"
 msgstr "多空(LS): 年化 = {}, Sharpe = {}, 最大回撤 = {}"
 
-#: hikyuu/draw/report/factor_analysis_report.py:47
+#: hikyuu/draw/report/factor_analysis_report.py:48
+#: hikyuu/draw/report/factor_analysis_report.py:58
+#: hikyuu/draw/report/factor_analysis_report.py:60
+#: hikyuu/draw/report/factor_analysis_report.py:70
+#: hikyuu/draw/report/factor_analysis_report.py:72
 msgid "strong"
 msgstr "强"
 
-#: hikyuu/draw/report/factor_analysis_report.py:47
+#: hikyuu/draw/report/factor_analysis_report.py:48
+#: hikyuu/draw/report/factor_analysis_report.py:63
+#: hikyuu/draw/report/factor_analysis_report.py:65
+#: hikyuu/draw/report/factor_analysis_report.py:75
+#: hikyuu/draw/report/factor_analysis_report.py:77
 msgid "effective"
 msgstr "有效"
 
-#: hikyuu/draw/report/factor_analysis_report.py:47
+#: hikyuu/draw/report/factor_analysis_report.py:48
 msgid "weak"
 msgstr "弱"
 
-#: hikyuu/draw/report/factor_analysis_report.py:47
+#: hikyuu/draw/report/factor_analysis_report.py:48
 msgid "neutral"
 msgstr "中性"
 
-#: hikyuu/draw/report/factor_analysis_report.py:57
+#: hikyuu/draw/report/factor_analysis_report.py:401
+#: hikyuu/draw/report/factor_analysis_report.py:58
+#: hikyuu/draw/report/factor_analysis_report.py:63
+#: hikyuu/draw/report/factor_analysis_report.py:70
+#: hikyuu/draw/report/factor_analysis_report.py:75
 msgid "positive"
 msgstr "正向"
 
-#: hikyuu/draw/report/factor_analysis_report.py:59
+#: hikyuu/draw/report/factor_analysis_report.py:403
+#: hikyuu/draw/report/factor_analysis_report.py:60
+#: hikyuu/draw/report/factor_analysis_report.py:65
+#: hikyuu/draw/report/factor_analysis_report.py:72
+#: hikyuu/draw/report/factor_analysis_report.py:77
 msgid "negative"
 msgstr "反向"
 
-#: hikyuu/draw/report/factor_analysis_report.py:192
+#: hikyuu/draw/report/factor_analysis_report.py:404
 msgid "none"
 msgstr "无"
 
-#: hikyuu/draw/report/factor_analysis_report.py:58
-msgid "keep the factor: prefer the top-score group as the long side"
+#: hikyuu/draw/report/factor_analysis_report.py:59
+msgid ""
+"keep the factor: prefer the top-score group as the long side"
 msgstr "保留该因子：优先以最高分组作为多头层"
 
-#: hikyuu/draw/report/factor_analysis_report.py:60
+#: hikyuu/draw/report/factor_analysis_report.py:61
 msgid ""
 "keep the factor inversely: prefer the bottom-score group as the long side "
 "(or negate the factor)"
 msgstr "反向使用该因子：优先以最低分组作为多头层（或将因子取负）"
 
-#: hikyuu/draw/report/factor_analysis_report.py:63
+#: hikyuu/draw/report/factor_analysis_report.py:64
 msgid "usable: prefer the top-score group as the long side"
 msgstr "可用：优先以最高分组作为多头层"
 
-#: hikyuu/draw/report/factor_analysis_report.py:65
+#: hikyuu/draw/report/factor_analysis_report.py:66
 msgid ""
 "usable inversely: the bottom-score group forms the long side (or negate the "
 "factor)"
 msgstr "反向可用：以最低分组作为多头层（或将因子取负）"
 
-#: hikyuu/draw/report/factor_analysis_report.py:91
+#: hikyuu/draw/report/factor_analysis_report.py:92
 msgid ""
 "weak evidence: refine the factor construction or extend the sample window"
 msgstr "证据较弱：建议改进因子构造或扩大样本区间观察"
 
-#: hikyuu/draw/report/factor_analysis_report.py:92
+#: hikyuu/draw/report/factor_analysis_report.py:93
 msgid "no significant predictive power in the current sample; not recommended"
 msgstr "当前样本区间内无显著预测能力，不建议使用"
 
-#: hikyuu/draw/report/factor_analysis_report.py:70
+#: hikyuu/draw/report/factor_analysis_report.py:71
 msgid ""
 "keep the factor: long the top-score group and short the bottom-score group"
 msgstr "保留该因子：做多最高分组、做空最低分组"
 
-#: hikyuu/draw/report/factor_analysis_report.py:72
+#: hikyuu/draw/report/factor_analysis_report.py:73
 msgid ""
-"keep the factor inversely: long the bottom-score group and short the top-"
-"score group (or negate the factor)"
+"keep the factor inversely: long the bottom-score group and short the top-score "
+"group (or negate the factor)"
 msgstr "反向使用该因子：做多最低分组、做空最高分组（或将因子取负）"
 
-#: hikyuu/draw/report/factor_analysis_report.py:75
+#: hikyuu/draw/report/factor_analysis_report.py:76
 msgid "usable: long the top-score group and short the bottom-score group"
 msgstr "可用：做多最高分组、做空最低分组"
 
-#: hikyuu/draw/report/factor_analysis_report.py:77
+#: hikyuu/draw/report/factor_analysis_report.py:78
 msgid ""
 "usable inversely: long the bottom-score group and short the top-score group "
 "(or negate the factor)"
 msgstr "反向可用：做多最低分组、做空最高分组（或将因子取负）"
 
-#: hikyuu/draw/report/factor_analysis_report.py:619
+#: hikyuu/draw/report/factor_analysis_report.py:631
 #, python-brace-format
 msgid "Real short book ({}) ann ret: {}"
 msgstr "真实空头账本（{}）年化收益: {}"
 
-#: hikyuu/draw/report/factor_analysis_report.py:630
+#: hikyuu/draw/report/factor_analysis_report.py:642
 #, python-brace-format
 msgid ""
-"Short playback (approximate Mode B): target overlap = {ov}, short MV/NAV = "
-"{ex}"
+"Short playback (approximate Mode B): target overlap = {ov}, "
+"short MV/NAV = {ex}"
 msgstr ""
 "空头账本为近似回放（Mode B）：目标重合度 = {ov}，空头市值/净资产 = {ex}"
+
+#: hikyuu/draw/drawplot/echarts_draw.py:553
+#: hikyuu/draw/drawplot/matplotlib_draw.py:143
+#: hikyuu/draw/drawplot/bokeh_draw.py:242
+msgid "Max support axes number is 4!"
+msgstr "最多支持 4 个坐标轴！"
+
+#: hikyuu/draw/drawplot/echarts_draw.py:1581
+msgid "Environment"
+msgstr "环境"
+
+#: hikyuu/draw/drawplot/echarts_draw.py:1605
+msgid "Condition"
+msgstr "条件"
+
+#: hikyuu/draw/drawplot/echarts_draw.py:1787
+msgid "Highest/Lowest Return Range"
+msgstr "最高/最低收益范围"
+
+#: hikyuu/draw/drawplot/bokeh_draw.py:1746
+msgid "Built-in Icons"
+msgstr "内置图标"
 
 #~ msgid "**  [PF] Position adjustment will be made today.  **"
 #~ msgstr "**  [PF] 调仓日, 进行调仓处理                     **"
@@ -1691,3 +1783,16 @@ msgstr ""
 
 #~ msgid "circulating_market_cap(W)"
 #~ msgstr "流通市值"
+
+#~ msgid "System Cumulative Return"
+#~ msgstr "系统累积收益率"
+
+#~ #, python-brace-format
+#~ msgid ""
+#~ "Current Strategy Return: {:<.2f}%    Annualized Return: {:<.2f}%    Max "
+#~ "Drawdown: {:<.2f}%"
+#~ msgstr "当前策略收益: {:<.2f}%    年化收益率: {:<.2f}%    最大回撤: {:<.2f}%"
+
+#~ msgid ""
+#~ "Bokeh does not support the American K-line chart yet, please use matplotlib"
+#~ msgstr "Bokeh 暂不支持绘制美式K线图, 请使用 matplotlib"

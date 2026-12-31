@@ -140,7 +140,7 @@ def create_figure(n=1, figsize=(10, 8)):
     elif n == 4:
         return create_four_axes_figure(figsize)
     else:
-        print("Max support axes number is 4!")
+        print(htr("Max support axes number is 4!"))
         return None
 
 

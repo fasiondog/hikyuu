@@ -32,6 +32,12 @@ Upgrade: python -m pip install hikyuu -U
 
 .. note::
 
+    hikyuu does not install the optional drawing-engine dependencies bokeh (>=3.4.0) and
+    pyecharts (>=2.0.9) by default. Install them manually if you want to use
+    ``use_draw_engine('bokeh')`` / ``use_draw_engine('echarts')``.
+
+.. note::
+
     **In versions 2.6.8/2.6.9, some older x86 CPUs that do not support the AVX instruction set may crash. Upgrade to 2.7.0 or later.**
 
 
