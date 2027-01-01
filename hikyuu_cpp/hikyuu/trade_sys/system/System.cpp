@@ -1573,7 +1573,7 @@ TradeRecord System::_sellForce(const Datetime& date, double num, Part from, bool
         real_sell_num = position.number;
     } else {
         // Round the quantity to be sold to an integer multiple of the minimum trade unit; when the
-        // remainder is less than the minimum trade unit, sell everything at once
+        // remainder is below the minimum trade unit beyond tolerance, sell everything at once
         real_sell_num = floorToMultiple(num, min_num);
         if (!std::isfinite(real_sell_num)) {
             HKU_WARN("[{}] {}: invalid force sell number by {}", m_stock.market_code(), date,

@@ -173,17 +173,12 @@ Built-in Portfolios
     the parent cash); a hard per-sub budget / auditable commitment would be a separate "fund
     commitment ledger" design.
 
-    Mirror timing and execution pricing: sub-system ``buy_delay`` / ``sell_delay`` are preserved. With
-    ``trade_on_close=False``, a member's open fill is mirrored immediately in the **same open stage**
-    (keeping the member's real fill price), while a member's close fill is queued to the **next open**
-    for execution (repriced at the next open with the member's own ``sp``; a cross-day queued mirror
-    leg is gated on tradability). With ``trade_on_close=True``, a member's open fill is mirrored at
-    the same-day close (repriced at the close with the member's own ``sp``) and a same-bar close fill
-    keeps the member's real fill price. The parent ``sp`` applies only to parent-forced legs (quota
-    calibration / reduction / unselected liquidation), never stacked on mirror legs, and does not
-    depend on ``setTO``; the live strategy entry clears the parent ``sp`` by default. A positive
-    slippage may shrink or reject a buy without automatic next-open re-ordering (corrected at the next
-    rebalancing day). See :doc:`../trade_sys/system`.
+    Execution and mirror rules: the parent ``sp`` applies only to parent-forced legs (quota
+    calibration / reduction / unselected liquidation), never to mirror legs, and does not depend on
+    ``setTO``; the live strategy entry clears it by default. With ``trade_on_close=False`` member open
+    fills are mirrored in the same open and close fills are queued to the next open; with True fills
+    are mirrored at the close. Price bases, positive-slippage shortfalls and two-book limits: see
+    :doc:`../trade_sys/system`.
 
     The rebalancing mode adjust_mode:
     - In "query" mode, rebalancing follows the ktype of the input query, and adjust_cycle determines the interval in units of that ktype;
@@ -201,7 +196,7 @@ Built-in Portfolios
     :param int adjust_cycle: the rebalancing cycle (the n-th calendar day of the period in the period modes); a negative value throws, ``0`` is warned and treated as 1, a value beyond the period length is only warned (never clamped)
     :param str adjust_mode: the rebalancing mode "query" | "day" | "week" | "month" | "quarter" | "year"
     :param bool delay_to_trading_day: if the scheduled day is not a trading day, defer the rebalance to the first trading day within the current cycle
-    :param bool trade_on_close: whether the parent's rebalancing orders execute at the close; in mode B it also selects the mirror stage (False mirrors open fills in the same open stage and queues close fills to the next open; True mirrors at the close)
+    :param bool trade_on_close: whether the parent rebalance executes at the close stage (also selects the mode B mirror timing; see above)
     :param bool sell_at_not_selected: whether instruments not selected on the rebalancing day are force-sold, ``True`` by default to match the legacy ``SimplePortfolio``
     :rtype: MultiSystem
 
@@ -266,6 +261,8 @@ Built-in Portfolios
     ``max_total_position`` / ``max_single_position`` portfolio risk control.
     The unselected sub-systems are excluded from the parent target sampling, so their instruments drop out of the target and are closed; ``sell_at_not_selected`` does not take part in that behavior in mode A (the parent closes its own holdings and never touches the shadow accounts).
 
+    Parent target leg execution: priced at the parent execution-time quote (the next open with ``trade_on_close=False``, the rebalance close with True) through the parent ``sp``, with deltas rounded down to multiples of the instrument's ``minTradeNumber`` (a zero target closes the full position; see :doc:`allocate_funds`); positive slippage is absorbed by shrinking within available cash and shortfalls are not automatically re-ordered before the next rebalance. Sub-system shadow trades still use their own ``sp``.
+
     This is the preset that ``PF_WithoutAF`` carried at the beginning of the refactoring; since
     ``PF_WithoutAF`` now stands for mode C, the mode A preset is named after what it does.
 
@@ -277,7 +274,7 @@ Built-in Portfolios
     :param int adjust_cycle: the rebalancing cycle (the n-th calendar day of the period in the period modes); a negative value throws, ``0`` is warned and treated as 1, a value beyond the period length is only warned (never clamped)
     :param str adjust_mode: the rebalancing mode "query" | "day" | "week" | "month" | "quarter" | "year"
     :param bool delay_to_trading_day: if the scheduled day is not a trading day, defer the rebalance to the first trading day within the current cycle
-    :param bool trade_on_close: whether the trades are executed at the close
+    :param bool trade_on_close: whether the parent rebalance executes at the close (False defers to the next open)
     :param bool sell_at_not_selected: whether instruments not selected on the rebalancing day are force-sold (ignored in mode A, see above)
     :param float sub_init_cash: the signal cash of every sub-system shadow account (never reset)
     :rtype: MultiSystem

@@ -295,7 +295,7 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
       datetime, stock.market_code(), stock.name(), price, getSystemPartName(from));
 
     // A NaN risk (e.g. from a NaN stop-loss price) fails the "risk <= 0.0" test and would be
-    // propagated down to the int64_t cast of the trade quantity
+    // propagated into the computed trade quantity
     HKU_INFO_IF_RETURN(!(risk > 0.0), 0.0,
                        "risk not positive (Maybe single-line price board, can ignored)! "
                        "Datetime({}) Stock({} {}) price({:<.3f}) risk({:<.2f}) Part({})",
@@ -332,9 +332,7 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
         return 0.0;
     }
 
-    // A non-finite quotient (NaN, or a division by a dirty minTradeNumber) and an out-of-range
-    // one both make the int64_t cast undefined behaviour. The same check also guards the lot
-    // alignment below (its quotient is this ratio), so the helper cannot return a NaN here
+    // Keep the lot quotient finite and in range so floorToMultiple below never returns NaN
     double lot_count = n / min_trade;
     HKU_WARN_IF_RETURN(
       !std::isfinite(lot_count) || !(lot_count >= 0.0) || lot_count > MAX_INT64_CAST_VALUE, 0.0,
@@ -438,8 +436,8 @@ double MoneyManagerBase::getSellShortNumber(const Datetime& datetime, const Stoc
         ledger->recordMoneyManagerTarget(datetime, stock, hold, short_hold + n, false);
     }
 
-    // Align to the lot size and clamp to maxTradeNumber, mirroring getBuyNumber: the trade
-    // manager rejects a fractional or an oversized quantity
+    // Align to minTradeNumber and cap at maxTradeNumber, mirroring getBuyNumber (TM itself only
+    // checks the min/max bounds, not lot multiples)
     double min_trade = stock.minTradeNumber();
     if (n < min_trade && !nearly_equal(n, min_trade)) {
         HKU_TRACE("Ignore! Is less than the minimum number of transactions({:<.4f}<{}) {}", n,

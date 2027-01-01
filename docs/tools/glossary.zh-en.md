@@ -144,7 +144,6 @@
 | 指标 | indicator |
 | 上下文 | context |
 | 差额换算 | delta conversion |
-| 目标再平衡 | target rebalancing |
 
 ## 6. 数据与行情（Data & Market）
 

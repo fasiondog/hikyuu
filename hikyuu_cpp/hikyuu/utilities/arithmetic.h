@@ -280,7 +280,7 @@ inline double truncToMultiple(double number, double unit) {
  * Round a non-negative quantity down to an integer multiple of unit, tolerating a few ULPs of
  * quotient error (e.g. 0.7 / 0.1). Returns NaN when the quotient is non-finite or beyond the
  * int64 range; callers must reject the order then. The result is the grid value units * unit,
- * which may exceed number by 1 ULP on the IEEE754 grid.
+ * which may slightly exceed number by a few ULPs.
  */
 inline double floorToMultiple(double number, double unit) {
     double ratio = number / unit;

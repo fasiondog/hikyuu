@@ -48,7 +48,8 @@ never by parsing the binaries yourself):
 ``target_position.w<n>.bin``
     The target position change log (absolute quantities per side, non-negative, no net amounts)
 ``trade_context.w<n>.bin``
-    Context needed for offline re-order recomputation (fee model and quota snapshots), engine-only
+    Context needed for offline re-order recomputation (fee model, per-stock trading rules such as
+    the minimum trade lot, and quota snapshots), engine-only
 ``trade_list.csv``
     The actual fills one by one (with ``sys_sn`` / ``node_id``)
 ``params.json``
@@ -88,6 +89,10 @@ Usage constraints:
   advanced use for pinning the directory to a fixed identity: the same id rewrites in place, an
   occupied directory refuses to open; an id that differs from the directory's or exceeds 15 bytes
   leaves the ledger off with a warning while the backtest still runs to the end.
+- The decision ledger and context files must match the plugin's format version exactly (both
+  ledger and context are currently version 2, incompatible with version 1): reading a directory
+  recorded by a v1 plugin raises a version-mismatch ``RuntimeError`` rather than degrading
+  gracefully; read such directories with the original plugin version or record a fresh run.
 - Recording is an append-only event stream and never interrupts or changes the backtest result: a
   failed ledger only leaves an error log or warning; without the plugin or with an invalid
   license the recording is turned off with a warning and the backtest still completes.
@@ -601,8 +606,8 @@ holds when the trim chain is re-ordered:
   the second part (ratio units, ``0.005`` is 0.5pp); ``sortable=false`` means the gap sits inside
   the error band and no ranking may be claimed.
 - ``shapley_share`` is the re-order averaged loss share per part (the replay needs
-  ``trade_context.w<n>.bin`` to reproduce the fee and quota decisions exactly; a chain that
-  cannot be reproduced counts into ``excluded_chains``, and an older run without the file reports
+  ``trade_context.w<n>.bin`` to reproduce the fee, lot-alignment and quota decisions exactly; a chain
+  that cannot be reproduced counts into ``excluded_chains``, and a run without the file has
   ``shapley_available=false``). A part no chain covered is ``null`` (not measured, not zero).
 - ``leader_covered=false`` means the sequential leader took part in no measured day: ``flipped``
   is then not judged and must not be read as "not flipped"; ``flipped=true`` means the

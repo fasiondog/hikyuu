@@ -2168,10 +2168,8 @@ TradeSuggestionList MultiSystem::_netSuggestions(const Datetime& date,
         SystemPtr sys;
         bool mirror_same_time{false};
     };
-    // Mirror legs and parent legs have different SP bases, so they are netted separately; a mirror
-    // leg is further split by its fill timing (a same-time mirror keeps the member's fill price, a
-    // cross-time mirror is repriced with the member's own SP) and by its source sub-system, so no
-    // group ever shares the last leg's price basis or another member's SP
+    // Net mirror and parent legs separately (different SP bases); split mirrors further by timing
+    // and source sub-system so one group's price basis never overwrites another's
     std::map<std::tuple<Stock, bool, bool, bool, const System*>, Leg> legs;
     for (const auto& s : suggestions) {
         if (s.stock.isNull() || s.plan_price <= 0.0) {
@@ -2880,13 +2878,8 @@ MomentResult MultiSystem::runMomentOnOpen(const Datetime& datetime) {
         }
     }
 
-    // Mode B with trade_on_close=false: mirror the member's open fills in this very open stage
-    // (same-time mirror, keeping the member's real fill price without adding the parent SP).
-    // The member suggestions are merged into one batch before the pass-through AF and the
-    // execution, so the open legs share one cash budget with the sells ahead of the buys
-    // regardless of the member order; the netting still splits by source sub-system, so no
-    // member's fill is netted against another's. The consumed buffer is cleared so the close
-    // stage does not mirror the same fills again.
+    // Mode B toc=false: mirror member open fills in this open at the member fill price (no parent
+    // SP) as one batch. Clear the consumed buffer so the close stage does not mirror them again.
     if (getMode() == "B" && !m_trade_on_close) {
         TradeSuggestionList suggestions;
         KQuery::KType kt = m_kdata.getQuery().kType();

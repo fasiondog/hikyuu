@@ -623,7 +623,12 @@ Portfolio-level fund allocation (the AF, L1/L2/L3, see AllocateFundsBase for det
 - L2 behavior-level conversion: turn the sub-system suggestions into the executable quantity of the parent account (mode A: target market value = weight x net exposure ratio x the parent net assets, aggregated per instrument; mode B: the sub-system instruction passes through);
 - L3 portfolio risk control: clip the suggestions at the portfolio dimension (e.g. max_single_position); mode B skips the clipping.
 
-Execution pricing and slippage (sp): filled prices always come from the parent execution-time market basis. A sub-system's own trades use its own sp; the parent sp applies ONLY to legs the parent initiates or forces (mode A synthesized target legs, mode C parent forced legs, and mode B parent forced legs such as quota calibration/liquidation), never to mode B mirror legs. Mirror legs are priced at the parent's execution time: a same-time mirror keeps the member's real fill price (including the member's sp), while a cross-time mirror is repriced from the parent execution-time quote with the member's own sp; the parent sp is never stacked on top. The parent sp maps by direction to getRealBuyPrice / getRealSellPrice / getRealSellShortPrice / getRealBuyShortPrice, and its calculation does not depend on setTO (the parent has no reliable TO; time-series-dependent custom slippage belongs on the sub-system sp). In mode B a custom AF that rewrites plan_price defines the final price basis for its mirror legs. A positive slippage may shrink or reject a buy via cash_scale or margin buying power; the shortfall is not automatically re-ordered at the next open and is corrected at the next rebalancing day. The live strategy entry (RunMultiSystemInStrategy) clears the parent sp by default, since live fills are already real prices.)")
+Execution pricing and slippage (sp): a sub-system's own trades use its own sp; the parent sp applies
+only to parent-derived or forced legs (mode A target legs, mode C/B parent forced legs), never to
+mode B mirror legs (same-time mirrors keep the member's fill price, cross-time mirrors use the
+member's own sp on the parent execution-time quote). Does not depend on setTO; the live strategy
+entry clears it by default. If a custom mode B AF rewrites plan_price, it is final for a same-time
+mirror (no further sp) and the basis for the sub-system sp on a cross-time mirror.)")
       .def(py::init<>())
       .def(py::init<const string&>(), py::arg("name") = "MultiSystem")
       .def(py::init<const SystemList&, const string&>(), py::arg("sys_list"),
@@ -789,12 +794,9 @@ Execution pricing and slippage (sp): filled prices always come from the parent e
       .def("set_trade_on_close", &MultiSystem::setTradeOnClose, py::arg("on_close"),
            R"(set_trade_on_close(self, on_close)
 
-    Set whether the parent executes its rebalancing orders at the close stage. In mode B the
-    sub-system buy_delay/sell_delay settings are preserved; with trade_on_close=False an
-    open-stage member fill is mirrored immediately in the same open stage, a close-stage
-    member fill is queued to the next open for execution, and with trade_on_close=True an
-    open-stage member fill is mirrored at the same-day close while a same-bar close fill is
-    mirrored at that close.)")
+    Set whether the parent executes its rebalancing orders at the close stage. In mode B it also
+    selects the mirror timing (buy_delay/sell_delay unchanged): with False open fills mirror in
+    the same open and close fills queue to the next open; with True both mirror at the close.)")
       .def("set_auto_checkin", &MultiSystem::setAutoCheckin, py::arg("auto_checkin"),
            R"(set_auto_checkin(self, auto_checkin)
 
@@ -907,12 +909,9 @@ Execution pricing and slippage (sp): filled prices always come from the parent e
             system_set_sp(self, o);
             keep_python_part_alive(py::cast(self), o);
         },
-        R"(The slippage algorithm of the parent's own legs (getRealBuyPrice / getRealSellPrice /
-    getRealSellShortPrice / getRealBuyShortPrice by direction). It applies to mode A synthesized
-    target legs, mode C parent forced legs and mode B parent forced legs, and is NOT stacked on
-    mode B mirror legs (same-time mirrors keep the member's fill price; cross-time mirrors use
-    the parent execution-time quote with the member's own sp). Its calculation does not depend on
-    setTO; the live strategy entry clears this attribute by default.)")
+        R"(The slippage algorithm of the parent's own legs. It applies to mode A synthesized target
+    legs and mode C/B parent forced legs, and is NOT stacked on mode B mirror legs. Its calculation
+    does not depend on setTO; the live strategy entry clears this attribute by default.)")
       .def_property(
         "af", &MultiSystem::getAF,
         [](MultiSystem& self, py::object o) {
@@ -949,15 +948,10 @@ Execution pricing and slippage (sp): filled prices always come from the parent e
     together with the parent holdings on the rebalancing day; set ``sell_at_not_selected=False`` to
     keep them running (they only skip the quota calibration).
     The sub-system shadow accounts start from zero and follow the cost function of the parent account.
-    The sub-system buy_delay/sell_delay settings are preserved. With trade_on_close=False,
-    sub-system open fills are mirrored in the same open stage (keeping the member's real fill price),
-    while sub-system close fills are queued to the next open for execution at the parent execution-time
-    quote with the member's own sp; with trade_on_close=True, open fills are mirrored at the same-day
-    close at the same-day close quote with the member's own sp, and same-bar close fills keep the
-    member's real fill price. The parent sp applies only to parent-forced legs (e.g. quota calibration
-    or unselected liquidation), never to mirror legs, and does not depend on setTO; positive slippage
-    may shrink or reject a buy without automatic next-open re-ordering. The live strategy entry clears
-    the parent sp by default.
+    The sub-system buy_delay/sell_delay settings are preserved; trade_on_close only selects the
+    mirror stage (same-open mirror and next-open queue for False; close mirror for True). Parent sp
+    applies only to parent-forced legs (never to mirror legs), does not depend on setTO, and is
+    cleared by default in the live strategy entry.
 
     The rebalancing mode adjust_mode description:
     - In the "query" mode, it follows the ktype in the input parameter query, at this time adjust_cycle determines the cycle interval
@@ -981,7 +975,7 @@ Execution pricing and slippage (sp): filled prices always come from the parent e
     :param int adjust_cycle: the rebalancing cycle (the n-th calendar day of the period in the period modes); a negative value throws, 0 is warned and treated as 1, a value beyond the period length is only warned (never clamped)
     :param str adjust_mode: the rebalancing mode
     :param bool delay_to_trading_day: when that day is not a trading day, it is postponed to the first trading day within the current cycle
-    :param bool trade_on_close: whether the parent's rebalancing orders are executed at the close; in mode B it also selects the mirror stage (False mirrors open fills in the same open stage and queues close fills to the next open; True mirrors at the close)
+    :param bool trade_on_close: whether the parent rebalance executes at the close stage (in mode B it also selects the mirror timing; see above)
     :param bool sell_at_not_selected: whether to force selling the stocks not selected on the rebalancing day (True by default, aligned with the legacy SimplePortfolio)
     :rtype: MultiSystem)");
 
@@ -1064,6 +1058,9 @@ Execution pricing and slippage (sp): filled prices always come from the parent e
     max_single_position).
     The unselected sub-systems are not force cleared by default (sell_at_not_selected=False);
     the selected ones with a zero quota follow the same switch.
+    Parent target legs are priced from the execution-time quote (next open when trade_on_close=False,
+    rebalance close when True) plus parent sp, with deltas aligned down to minTradeNumber except a
+    flat-target full close. Positive slippage shortfall is shrunk within cash and not re-ordered.
 
     This is the preset that PF_WithoutAF carried during the beginning of the three-mode
     refactoring; PF_WithoutAF now means mode C (the legacy shared-account Portfolio) again, so the
@@ -1080,7 +1077,7 @@ Execution pricing and slippage (sp): filled prices always come from the parent e
     :param int adjust_cycle: the rebalancing cycle (the n-th calendar day of the period in the period modes); a negative value throws, 0 is warned and treated as 1, a value beyond the period length is only warned (never clamped)
     :param str adjust_mode: the rebalancing mode "query" | "day" | "week" | "month" | "quarter" | "year"
     :param bool delay_to_trading_day: when that day is not a trading day, it is postponed to the first trading day within the current cycle
-    :param bool trade_on_close: whether the trade is executed at the close
+    :param bool trade_on_close: whether the parent rebalance executes at the close (False defers to the next open)
     :param bool sell_at_not_selected: whether to force selling the stocks not selected on the rebalancing day
     :param float sub_init_cash: the signal cash of every sub-system shadow account (never reset)
     :rtype: MultiSystem)");

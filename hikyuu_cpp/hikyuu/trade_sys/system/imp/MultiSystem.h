@@ -32,11 +32,10 @@
  *    over-quota part, inject the gap), so the sub-system trades with the exact allocated quota; the
  * parent mirrors the real instructions of the sub-systems (L2 pass-through) on its own account. The
  * shadow accounts start from zero and follow the cost function of the parent account, keeping in
- * step with the parent trades. A mirror leg is priced at the parent's own execution time without
- * adding the parent SP: a same-time mirror keeps the member's real fill price, while a cross-time
- * mirror is repriced with that sub-system's SP; only the parent's own forced legs use the parent
- * SP. Member buy_delay/sell_delay are left untouched; with trade_on_close=false an open fill of a
- * member is mirrored in the very same open stage, while a close fill is queued to the next open.
+ * step with the parent trades. Mirror legs never stack the parent SP: same-time mirrors keep the
+ * member's fill price, cross-time mirrors use the sub-system SP on the execution-time quote; only
+ * parent legs use the parent SP. With trade_on_close=false open fills mirror in the same open,
+ * close fills next open.
  *
  *  - **Mode C "Shared Account Compatibility" (the legacy Portfolio behavior)**: no shadow account
  *    is created, every sub-system trades DIRECTLY on the single real account of the parent
@@ -565,8 +564,7 @@ private:
     void _reduceCompositeToQuota(const SystemPtr& sys, const Datetime& date,
                                  price_t need_back_funds, KQuery::KType ktype,
                                  TradeRecordList& out_executed);
-    /** Resolve the execution-time price of a suggestion leg: a same-time mirror keeps the member's
-     *  real fill price, otherwise the leg's plan price is passed through the given SP and fixup */
+    /** Apply sp to plan_price and clamp to src_today range (fallback to plan_price if invalid) */
     price_t _slippagePrice(const SlippagePtr& sp, const Stock& stock, const Datetime& date,
                            price_t plan_price, const KRecord& src_today, bool buy,
                            bool short_side) const;
@@ -574,8 +572,8 @@ private:
     /** Get the raw source bar at date (invalid KRecord when no bar exists) */
     KRecord _getSrcBar(const Datetime& date, const Stock& stock);
 
-    /** Resolve the execution price of a parent suggestion leg: mirror legs use their sub-system's
-     *  SP (same-time mirrors keep the member's real price), parent legs use the parent SP */
+    /** Resolve leg price: same-time mirror keeps plan_price; cross-time mirror uses sub-system SP;
+     *  parent leg uses parent SP */
     price_t _suggestionExecPrice(const Datetime& date, const TradeSuggestion& s);
 
     /** Execute the converted suggestions on the parent real account (sell first then buy) */
