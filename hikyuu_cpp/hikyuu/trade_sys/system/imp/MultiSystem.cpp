@@ -2882,34 +2882,39 @@ MomentResult MultiSystem::runMomentOnOpen(const Datetime& datetime) {
 
     // Mode B with trade_on_close=false: mirror the member's open fills in this very open stage
     // (same-time mirror, keeping the member's real fill price without adding the parent SP).
-    // The consumed buffer is cleared so the close stage does not mirror the same fills again.
+    // The member suggestions are merged into one batch before the pass-through AF and the
+    // execution, so the open legs share one cash budget with the sells ahead of the buys
+    // regardless of the member order; the netting still splits by source sub-system, so no
+    // member's fill is netted against another's. The consumed buffer is cleared so the close
+    // stage does not mirror the same fills again.
     if (getMode() == "B" && !m_trade_on_close) {
-        TradeRecordList mirror_trades;
+        TradeSuggestionList suggestions;
         KQuery::KType kt = m_kdata.getQuery().kType();
         for (size_t i = 0; i < m_sys_list.size(); ++i) {
             if (m_open_trades[i].empty()) {
                 continue;
             }
-            TradeSuggestionList suggestions =
+            TradeSuggestionList open_sug =
               _toSuggestions(m_sys_list[i], m_open_trades[i], m_sub_funds_before[i], datetime);
             m_open_trades[i].clear();
-            if (suggestions.empty()) {
-                continue;
-            }
-            for (auto& s : suggestions) {
+            for (auto& s : open_sug) {
                 s.mirror_same_time = true;
+                suggestions.push_back(s);
             }
+        }
+        if (!suggestions.empty()) {
             const auto ledger_before = suggestions;
             getAF()->allocateTargets(datetime, m_tm, suggestions, AllocateFundsBase::Weights(),
                                      m_kdata.getQuery(), getMode());
             if (m_ledger_session) {
                 m_ledger_session->recordAfRewrite(datetime, ledger_before, suggestions);
             }
+            TradeRecordList mirror_trades;
             _executeSuggestions(datetime, suggestions, kt, mirror_trades);
-        }
-        for (auto& tr : mirror_trades) {
-            result.tradesOnOpen.push_back(tr);
-            m_trade_list.push_back(tr);
+            for (auto& tr : mirror_trades) {
+                result.tradesOnOpen.push_back(tr);
+                m_trade_list.push_back(tr);
+            }
         }
     }
 

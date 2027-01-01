@@ -9275,8 +9275,8 @@ TEST_CASE("test_MultiSystem_parent_sp_four_quadrants") {
     CHECK_EQ(sp->sell_short_calls, 1);
 }
 
-/** @par Check point: C-3 same-open mirror of a delayed member fill in mode B toc=false */
-TEST_CASE("test_MultiSystem_mode_b_c3_same_open_mirror") {
+/** @par Check point: same-open mirror of a delayed member fill in mode B toc=false */
+TEST_CASE("test_MultiSystem_mode_b_same_open_mirror") {
     Stock stk = getStock("sh600000");
     REQUIRE(!stk.isNull());
     KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
@@ -9320,9 +9320,146 @@ TEST_CASE("test_MultiSystem_mode_b_c3_same_open_mirror") {
     CHECK(pf->getAdjustTurnover()[0].first == kdata[0].datetime);
 }
 
+/** @par Check point: the member open mirrors of one open form a single batch, so a member sell
+ *  funds another member's buy in that open regardless of the member order */
+TEST_CASE("test_MultiSystem_mode_b_open_mirror_single_batch") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 4);
+    const Datetime d_buy = kdata[0].datetime;
+    const Datetime d_mid = kdata[2].datetime;
+    const Datetime d_open = kdata[3].datetime;
+    const price_t p_member_buy = kdata[1].openPrice;
+    const price_t p_open = kdata[3].openPrice;
+
+    // The buyer is added first so a per-member batch would run its buy before the seller's sell;
+    // the parent cash gives each member's quota enough for one board lot, so both legs fill
+    auto buyer =
+      SYS_Simple(crtTM(Datetime(200001010000LL), 1000000.0), MM_FixedCount(100), EnvironmentPtr(),
+                 ConditionPtr(), make_shared<ScriptedBuySellSG>(d_mid, Datetime(203001010000LL)));
+    buyer->setStock(stk);  // default delays -> fills at the next open
+    auto seller =
+      SYS_Simple(crtTM(Datetime(200001010000LL), 1000000.0), MM_FixedCount(100), EnvironmentPtr(),
+                 ConditionPtr(), make_shared<ScriptedBuySellSG>(d_buy, d_mid));
+    seller->setStock(stk);
+
+    auto tm = crtTM(Datetime(200001010000LL), 220.0 * p_open, TC_Zero(), "PF");
+    auto pf = PF_Simple(tm, SelectorPtr(), AF_EqualWeight(), 1, "query", true, false);
+    pf->add(buyer);
+    pf->add(seller);
+    pf->run(query);
+
+    int open_sells = 0;
+    int open_buys = 0;
+    int sell_pos = -1;
+    int buy_pos = -1;
+    const auto& trades = tm->getTradeList();
+    for (int i = 0; i < static_cast<int>(trades.size()); ++i) {
+        const auto& tr = trades[i];
+        if (tr.stock != stk || tr.datetime != d_open) {
+            continue;
+        }
+        if (tr.business == BUSINESS_SELL) {
+            open_sells++;
+            sell_pos = i;
+            CHECK_EQ(tr.number, 100.0);
+            CHECK_EQ(tr.realPrice, doctest::Approx(p_open).epsilon(0.0001));
+        } else if (tr.business == BUSINESS_BUY) {
+            open_buys++;
+            buy_pos = i;
+            CHECK_EQ(tr.number, 100.0);
+            CHECK_EQ(tr.realPrice, doctest::Approx(p_open).epsilon(0.0001));
+        }
+    }
+    /** @arg the seller fills before the buyer's mirror even though the buyer is listed first */
+    CHECK_EQ(open_sells, 1);
+    CHECK_EQ(open_buys, 1);
+    CHECK_UNARY(sell_pos >= 0 && buy_pos > sell_pos);
+    CHECK_EQ(tm->getPosition(kdata.back().datetime, stk).number, 100.0);
+    CHECK_EQ(buyer->getTM()->getPosition(kdata.back().datetime, stk).number +
+               seller->getTM()->getPosition(kdata.back().datetime, stk).number,
+             100.0);
+}
+
+/** Records the mirror legs seen by the pass-through AF call */
+class MirrorBatchProbeAF : public AllocateFundsBase {
+public:
+    MirrorBatchProbeAF() : AllocateFundsBase("MirrorBatchProbeAF") {}
+    AFPtr _clone() override {
+        auto p = make_shared<MirrorBatchProbeAF>();
+        p->stock = stock;
+        p->price = price;
+        return p;
+    }
+    void _toTargets(const Datetime& date, const TradeManagerPtr& tm,
+                    TradeSuggestionList& suggestions, const Weights& sys_weight,
+                    const KQuery& query, const string& mode) override {
+        int mirrors = 0;
+        for (const auto& s : suggestions) {
+            if (s.mirror_same_time && s.stock == stock && std::fabs(s.plan_price - price) < 1e-6) {
+                mirrors++;
+            }
+        }
+        if (mirrors > 0) {
+            mirror_calls++;
+            last_mirror_count = mirrors;
+        }
+        AllocateFundsBase::_toTargets(date, tm, suggestions, sys_weight, query, mode);
+    }
+    Stock stock;
+    price_t price{0.0};
+    int mirror_calls{0};
+    int last_mirror_count{0};
+};
+
+/** @par Check point: the member open mirrors of one open reach the pass-through AF in one call */
+TEST_CASE("test_MultiSystem_mode_b_open_mirror_single_af_call") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 4);
+    const Datetime d_signal = kdata[2].datetime;
+    const Datetime d_open = kdata[3].datetime;
+    const price_t p_open = kdata[3].openPrice;
+
+    auto make_buyer = [&]() {
+        auto sys = SYS_Simple(crtTM(Datetime(200001010000LL), 1000000.0), MM_FixedCount(200),
+                              EnvironmentPtr(), ConditionPtr(),
+                              make_shared<ScriptedBuySellSG>(d_signal, Datetime(203001010000LL)));
+        sys->setStock(stk);
+        return sys;
+    };
+    auto buyer_a = make_buyer();
+    auto buyer_b = make_buyer();
+
+    auto tm = crtTM(Datetime(200001010000LL), 300.0 * p_open, TC_Zero(), "PF");
+    auto pf = PF_Simple(tm, SelectorPtr(), AF_EqualWeight(), 1, "query", true, false);
+    auto probe = make_shared<MirrorBatchProbeAF>();
+    probe->stock = stk;
+    probe->price = p_open;
+    pf->setAF(probe);
+    pf->add(buyer_a);
+    pf->add(buyer_b);
+    pf->run(query);
+
+    /** @arg the two members' open mirror legs are handled as one batch through the AF */
+    CHECK_EQ(probe->mirror_calls, 1);
+    CHECK_EQ(probe->last_mirror_count, 2);
+    int open_buys = 0;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business == BUSINESS_BUY && tr.stock == stk && tr.datetime == d_open) {
+            open_buys++;
+        }
+    }
+    CHECK_EQ(open_buys, 2);
+}
+
 /** @par Check point: cross-time mirrors are repriced at the parent's execution time with the
  *  member's own SP (not the historical member fill price, not the parent SP). */
-TEST_CASE("test_MultiSystem_mode_b_c3_cross_time_mirror") {
+TEST_CASE("test_MultiSystem_mode_b_cross_time_mirror_repriced") {
     Stock stk = getStock("sh600000");
     REQUIRE(!stk.isNull());
     KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
