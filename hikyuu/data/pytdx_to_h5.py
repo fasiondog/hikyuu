@@ -38,7 +38,7 @@ from hikyuu.data.common_sqlite3 import (
     get_codepre_list, create_database, get_marketid, get_last_date, get_stock_list, update_last_date
 )
 from hikyuu.data.common_h5 import (
-    H5Record, H5Index, open_h5file, get_h5table, update_hdf5_extern_data, open_trans_file, get_trans_table,
+    open_h5file, get_h5table, update_hdf5_extern_data, open_trans_file, get_trans_table,
     update_hdf5_trans_index, open_time_file, get_time_table
 )
 from hikyuu.data.weight_to_sqlite import qianlong_import_weight

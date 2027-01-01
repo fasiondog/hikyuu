@@ -47,7 +47,8 @@ import argparse
 import datetime
 import os
 
-import tables as tb
+import h5py
+import numpy as np
 
 MARKET = "NASDAQ"
 CODE = "NDX"
@@ -64,21 +65,20 @@ SESSION_START_MIN = 9 * 60 + 30
 SESSION_END_MIN = 16 * 60
 
 
-class KMinRecord(tb.IsDescription):
-    """Same layout as common_h5.H5Record (the C++ side reads by field name, order-free)"""
-    datetime = tb.UInt64Col()
-    openPrice = tb.UInt32Col()
-    highPrice = tb.UInt32Col()
-    lowPrice = tb.UInt32Col()
-    closePrice = tb.UInt32Col()
-    transAmount = tb.UInt64Col()
-    transCount = tb.UInt64Col()
+KMinRecord = np.dtype([
+    ("datetime", "<u8"),
+    ("openPrice", "<u4"),
+    ("highPrice", "<u4"),
+    ("lowPrice", "<u4"),
+    ("closePrice", "<u4"),
+    ("transAmount", "<u8"),
+    ("transCount", "<u8"),
+], align=True)  # Same layout as common_h5.H5Record
 
-
-class KIndexRecord(tb.IsDescription):
-    """Same layout as common_h5.H5Index: bucket-end datetime + base offset start"""
-    datetime = tb.UInt64Col()
-    start = tb.UInt64Col()
+KIndexRecord = np.dtype([
+    ("datetime", "<u8"),
+    ("start", "<u8"),
+], align=True)  # Same layout as common_h5.H5Index: bucket-end datetime + base offset start
 
 
 def session_ends(step):
@@ -157,31 +157,30 @@ def main():
     os.makedirs(args.dest, exist_ok=True)
 
     bars, index_rows = build()
-    filters = tb.Filters(complevel=9, complib="zlib", shuffle=True)
     table_name = MARKET + CODE
-    with tb.open_file(filename, "w", filters=filters) as h5f:
-        t = h5f.create_table(h5f.create_group("/", "data"), table_name, KMinRecord,
-                             expectedrows=len(bars))
-        row = t.row
-        for dt, o, hi, lo, c, vol in bars:
-            row["datetime"] = dt
-            row["openPrice"] = int(round(o * SCALE))
-            row["highPrice"] = int(round(hi * SCALE))
-            row["lowPrice"] = int(round(lo * SCALE))
-            row["closePrice"] = int(round(c * SCALE))
-            row["transAmount"] = int(round(c * vol))
-            row["transCount"] = int(vol)
-            row.append()
-        t.flush()
+    with h5py.File(filename, "w") as h5f:
+        ds = h5f.create_group("data").create_dataset(
+            table_name, shape=(len(bars),), maxshape=(None,), dtype=KMinRecord,
+            chunks=(240,), compression="gzip", compression_opts=1, shuffle=True
+        )
+        arr = np.zeros(len(bars), dtype=KMinRecord)
+        arr["datetime"] = [dt for dt, *_ in bars]
+        arr["openPrice"] = [int(round(o * SCALE)) for _, o, _, _, _, _ in bars]
+        arr["highPrice"] = [int(round(hi * SCALE)) for _, _, hi, _, _, _ in bars]
+        arr["lowPrice"] = [int(round(lo * SCALE)) for _, _, _, lo, _, _ in bars]
+        arr["closePrice"] = [int(round(c * SCALE)) for _, _, _, _, c, _ in bars]
+        arr["transAmount"] = [int(round(c * vol)) for *_, c, vol in bars]
+        arr["transCount"] = [int(vol) for *_, vol in bars]
+        ds[:] = arr
 
-        it = h5f.create_table(h5f.create_group("/", "min15"), table_name, KIndexRecord,
-                              expectedrows=len(index_rows))
-        irow = it.row
-        for dt, start in index_rows:
-            irow["datetime"] = dt
-            irow["start"] = start
-            irow.append()
-        it.flush()
+        ids = h5f.create_group("min15").create_dataset(
+            table_name, shape=(len(index_rows),), maxshape=(None,), dtype=KIndexRecord,
+            chunks=(160,), compression="gzip", compression_opts=1, shuffle=True
+        )
+        iarr = np.zeros(len(index_rows), dtype=KIndexRecord)
+        iarr["datetime"] = [dt for dt, _ in index_rows]
+        iarr["start"] = [start for _, start in index_rows]
+        ids[:] = iarr
 
     days = len(list(trading_days(START, END)))
     print("%s: %d trading days / data %d 5-minute bars / min15 %d buckets (%d per day)"

@@ -28,12 +28,11 @@ import tempfile
 from datetime import datetime
 
 import pytest
-import tables as tb
 
 import unittest.mock
 unittest.mock.patch('hikyuu.hku_cleanup', lambda: None).start()
 
-from hikyuu.data.common_h5 import H5Record, get_h5table, open_h5file
+from hikyuu.data.common_h5 import get_h5table, open_h5file
 # 假设要测试的函数位于以下模块
 from hikyuu.data.tdx_to_h5 import tdx_import_day_data_from_file
 from hikyuu.test.test_init import get_real_tdx_filepath

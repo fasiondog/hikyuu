@@ -35,7 +35,8 @@ import datetime
 import os
 import sys
 
-import tables as tb
+import h5py
+import numpy as np
 
 CACHE_DIR = os.path.join("test_data", "downloads", "multi_market")
 MANIFEST = os.path.join("test_data", "multi_market_manifest.csv")  # committed; audits deviations/uncovered reasons
@@ -65,26 +66,25 @@ CN_COLS = {"日期": "date", "开盘价": "open", "最高价": "high", "最低�
            "收盘价": "close", "现价": "close", "成交量": "volume"}
 
 
-class KDayRecord(tb.IsDescription):
-    """Same layout as common_h5.H5Record (the C++ side reads by field name, order-free)"""
-    datetime = tb.UInt64Col()
-    openPrice = tb.UInt32Col()
-    highPrice = tb.UInt32Col()
-    lowPrice = tb.UInt32Col()
-    closePrice = tb.UInt32Col()
-    transAmount = tb.UInt64Col()
-    transCount = tb.UInt64Col()
+KDayRecord = np.dtype([
+    ("datetime", "<u8"),
+    ("openPrice", "<u4"),
+    ("highPrice", "<u4"),
+    ("lowPrice", "<u4"),
+    ("closePrice", "<u4"),
+    ("transAmount", "<u8"),
+    ("transCount", "<u8"),
+], align=True)  # Same layout as common_h5.H5Record
 
-
-class KDayRecordF64(tb.IsDescription):
-    """Float64 K-line layout used by non-A-share markets (values at API scale)"""
-    datetime = tb.UInt64Col()
-    openPrice = tb.Float64Col()
-    highPrice = tb.Float64Col()
-    lowPrice = tb.Float64Col()
-    closePrice = tb.Float64Col()
-    transAmount = tb.Float64Col()
-    transCount = tb.Float64Col()
+KDayRecordF64 = np.dtype([
+    ("datetime", "<u8"),
+    ("openPrice", "<f8"),
+    ("highPrice", "<f8"),
+    ("lowPrice", "<f8"),
+    ("closePrice", "<f8"),
+    ("transAmount", "<f8"),
+    ("transCount", "<f8"),
+], align=True)  # Float64 K-line layout used by non-A-share markets (values at API scale)
 
 
 def to_num(v):
@@ -306,32 +306,32 @@ def build_h5(market, code, rows, dest_dir):
                 raw = v * 1000
                 if abs(raw - round(raw)) > 1e-9:
                     lost += 1
-    filters = tb.Filters(complevel=9, complib="zlib", shuffle=True)
-    with tb.open_file(filename, "w", filters=filters) as h5f:
-        group = h5f.create_group("/", "data")
-        desc = KDayRecordF64 if use_f64 else KDayRecord
-        table = h5f.create_table(group, (market + code).upper(), desc, expectedrows=len(rows))
-        row = table.row
-        for d, o, h, l, c, vol in rows:
-            row["datetime"] = ymd(d) * 10000
-            if use_f64:
-                row["openPrice"] = o
-                row["highPrice"] = h
-                row["lowPrice"] = l
-                row["closePrice"] = c
-                # transAmount is approximate (contract multiplier / lot size not applied);
-                # stored at API scale in ten-thousand-yuan
-                row["transAmount"] = c * vol * 0.1
-                row["transCount"] = vol
-            else:
-                row["openPrice"] = int(round(o * 1000))
-                row["highPrice"] = int(round(h * 1000))
-                row["lowPrice"] = int(round(l * 1000))
-                row["closePrice"] = int(round(c * 1000))
-                row["transAmount"] = int(round(c * vol))
-                row["transCount"] = int(vol)
-            row.append()
-        table.flush()
+    with h5py.File(filename, "w") as h5f:
+        group = h5f.create_group("data")
+        dtype = KDayRecordF64 if use_f64 else KDayRecord
+        ds = group.create_dataset(
+            (market + code).upper(), shape=(len(rows),), maxshape=(None,), dtype=dtype,
+            chunks=(240,), compression="gzip", compression_opts=1, shuffle=True
+        )
+        arr = np.zeros(len(rows), dtype=dtype)
+        arr["datetime"] = [ymd(d) * 10000 for d, _, _, _, _, _ in rows]
+        if use_f64:
+            arr["openPrice"] = [o for _, o, _, _, _, _ in rows]
+            arr["highPrice"] = [h for _, _, h, _, _, _ in rows]
+            arr["lowPrice"] = [l for _, _, _, l, _, _ in rows]
+            arr["closePrice"] = [c for _, _, _, _, c, _ in rows]
+            # transAmount is approximate (contract multiplier / lot size not applied);
+            # stored at API scale in ten-thousand-yuan
+            arr["transAmount"] = [c * vol * 0.1 for _, _, _, _, c, vol in rows]
+            arr["transCount"] = [vol for *_, vol in rows]
+        else:
+            arr["openPrice"] = [int(round(o * 1000)) for _, o, _, _, _, _ in rows]
+            arr["highPrice"] = [int(round(h * 1000)) for _, _, h, _, _, _ in rows]
+            arr["lowPrice"] = [int(round(l * 1000)) for _, _, _, l, _, _ in rows]
+            arr["closePrice"] = [int(round(c * 1000)) for _, _, _, _, c, _ in rows]
+            arr["transAmount"] = [int(round(c * vol)) for _, _, _, _, c, vol in rows]
+            arr["transCount"] = [int(vol) for *_, vol in rows]
+        ds[:] = arr
     note = "" if not lost else "h5 caps at 3 decimals: %d price fields rounded (%d bars)" % (lost, len(rows))
     return filename, note
 

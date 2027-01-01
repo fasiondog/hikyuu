@@ -29,8 +29,6 @@ import datetime
 import math
 import sys
 
-import tables as tb
-
 from io import SEEK_END, SEEK_SET
 
 from hikyuu.data.common import get_stktype_list, MARKETID
@@ -38,7 +36,7 @@ from hikyuu.data.common_sqlite3 import (
     create_database, get_marketid, get_codepre_list, update_last_date
 )
 from hikyuu.data.common_h5 import (
-    H5Record, H5Index, open_h5file, get_h5table, update_hdf5_extern_data
+    open_h5file, get_h5table, update_hdf5_extern_data
 )
 from hikyuu.data.weight_to_sqlite import qianlong_import_weight
 

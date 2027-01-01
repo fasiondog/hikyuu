@@ -23,79 +23,188 @@
 # SOFTWARE.
 
 import datetime
-import tables as tb
+import h5py
+import numpy as np
 
 from hikyuu.util import hku_catch
 from hikyuu.util.mylog import hku_error, hku_debug
 
-HDF5_COMPRESS_LEVEL = 9
+HDF5_COMPRESS_LEVEL = 1
+# chunk 按类型与 C++ 插件保持一致：K线/分时 240、分笔 2903、索引 160
+HDF5_KDATA_CHUNK_SIZE = 240
+HDF5_TRANS_CHUNK_SIZE = 2903
+HDF5_INDEX_CHUNK_SIZE = 160
+HDF5_WRITE_BUFFER_ROWS = 4096
+
+# HDF5基础K线数据格式（日线、分钟线、5分钟线），对齐布局与 C++ H5Record 一致
+H5Record = np.dtype([
+    ('datetime', '<u8'),
+    ('openPrice', '<u4'),
+    ('highPrice', '<u4'),
+    ('lowPrice', '<u4'),
+    ('closePrice', '<u4'),
+    ('transAmount', '<u8'),
+    ('transCount', '<u8'),
+], align=True)
+
+# HDF5扩展K线索引格式（周线、月线、季线、半年线、年线、15分钟线等）
+H5Index = np.dtype([
+    ('datetime', '<u8'),
+    ('start', '<u8'),
+], align=True)
+
+# 分笔数据格式
+H5Transaction = np.dtype([
+    ('datetime', '<u8'),
+    ('price', '<u8'),
+    ('vol', '<u8'),
+    ('buyorsell', 'u1'),
+], align=True)
+
+# 分笔数据按天索引格式
+H5TransactionIndex = np.dtype([
+    ('datetime', '<u8'),
+    ('start', '<u8'),
+], align=True)
+
+# 分时线格式
+H5MinuteTime = np.dtype([
+    ('datetime', '<u8'),
+    ('price', '<u8'),
+    ('vol', '<u8'),
+], align=True)
 
 
-class H5Record(tb.IsDescription):
-    """HDF5基础K线数据格式（日线、分钟线、5分钟线"""
-    datetime = tb.UInt64Col()  #IGNORE:E1101
-    openPrice = tb.UInt32Col()  #IGNORE:E1101
-    highPrice = tb.UInt32Col()  #IGNORE:E1101
-    lowPrice = tb.UInt32Col()  #IGNORE:E1101
-    closePrice = tb.UInt32Col()  #IGNORE:E1101
-    transAmount = tb.UInt64Col()  #IGNORE:E1101
-    transCount = tb.UInt64Col()  #IGNORE:E1101
+class _H5RowWriter:
+    """行写入器，兼容原 table.row 的字段赋值与 append() 用法"""
+
+    def __init__(self, table):
+        self._table = table
+        self._row = None
+
+    def __setitem__(self, key, value):
+        if self._row is None:
+            # 沿用目标数据集原 dtype，兼容追加旧版紧凑布局的表
+            self._row = np.zeros(1, dtype=self._table._ds.dtype)
+        self._row[key][0] = value
+
+    def append(self):
+        row = None if self._row is None else self._row[0]
+        self._table._append_row(row)
+        self._row = None
 
 
-class H5Index(tb.IsDescription):
-    """HDF5扩展K线数据格式（周线、月线、季线、半年线、年线、15分钟线、30分钟线、60分钟线"""
-    datetime = tb.UInt64Col()  #IGNORE:E1101
-    start = tb.UInt64Col()  #IGNORE:E1101
+class H5Table:
+    """h5py 复合数据集轻量封装，支持按行缓冲追加"""
+
+    def __init__(self, group, name):
+        self._group = group
+        self._name = name
+        self._ds = group[name]
+        self._buf = None
+        self._buf_n = 0
+        self._removed = False
+
+    @property
+    def nrows(self):
+        if self._removed:
+            return 0
+        return self._ds.shape[0] + self._buf_n
+
+    @property
+    def row(self):
+        return _H5RowWriter(self)
+
+    @property
+    def colnames(self):
+        return self._ds.dtype.names
+
+    def _append_row(self, row=None):
+        if self._removed:
+            return
+        if self._buf is None:
+            self._buf = np.zeros(HDF5_WRITE_BUFFER_ROWS, dtype=self._ds.dtype)
+        if row is not None:
+            self._buf[self._buf_n] = row
+        self._buf_n += 1
+        if self._buf_n >= len(self._buf):
+            self._flush_buffer()
+
+    def _flush_buffer(self):
+        if self._removed:
+            return
+        if self._buf_n > 0:
+            old_size = self._ds.shape[0]
+            new_size = old_size + self._buf_n
+            self._ds.resize((new_size,))
+            self._ds[old_size:new_size] = self._buf[:self._buf_n]
+            self._buf_n = 0
+        # 刷写后释放写缓冲，避免多股票顺序导入时累积占用内存
+        self._buf = None
+
+    def flush(self):
+        if self._removed:
+            return
+        self._flush_buffer()
+        self._ds.flush()
+
+    def remove(self):
+        """删除整个数据集（对应原 table.remove()）"""
+        self._buf = None
+        self._buf_n = 0
+        if self._removed:
+            return
+        if self._name in self._group:
+            del self._group[self._name]
+        self._ds.id.close()
+        self._ds = None
+        self._removed = True
+
+    def __len__(self):
+        return self.nrows
+
+    def __getitem__(self, item):
+        self._flush_buffer()
+        return self._ds[item]
+
+    def __iter__(self):
+        return self.iterrows()
+
+    def iterrows(self):
+        self._flush_buffer()
+        if self._removed or self._ds.shape[0] == 0:
+            return
+        for chunk in self._ds.iter_chunks():
+            for row in self._ds[chunk]:
+                yield row
 
 
-class H5Transaction(tb.IsDescription):
-    """分笔数据"""
-    datetime = tb.UInt64Col()
-    price = tb.UInt64Col()
-    vol = tb.UInt64Col()
-    buyorsell = tb.UInt8Col()
+def _get_or_create_table(group, tablename, dtype, chunk_size):
+    """打开数据集并包装返回，不存在则按统一压缩参数新建"""
+    if tablename not in group:
+        group.create_dataset(
+            tablename, shape=(0,), maxshape=(None,), dtype=dtype,
+            chunks=(chunk_size,), compression='gzip',
+            compression_opts=HDF5_COMPRESS_LEVEL, shuffle=True
+        )
+    return H5Table(group, tablename)
 
 
-class H5TransactionIndex(tb.IsDescription):
-    """分笔数据按天索引"""
-    datetime = tb.UInt64Col()
-    start = tb.UInt64Col()
-
-
-class H5MinuteTime(tb.IsDescription):
-    """分时线"""
-    datetime = tb.UInt64Col()
-    price = tb.UInt64Col()
-    vol = tb.UInt64Col()
-
-
-#------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
 # K线数据
-#------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
 
 
 def open_h5file(dest_dir, market, ktype):
     filename = "{}/{}_{}.h5".format(dest_dir, market.lower(), ktype.lower())
-    h5file = tb.open_file(
-        filename, "a", filters=tb.Filters(complevel=HDF5_COMPRESS_LEVEL, complib='zlib', shuffle=True)
-    )
-    return h5file
+    return h5py.File(filename, "a")
 
 
 @hku_catch(None, trace=True)
 def get_h5table(h5file, market, code):
-    try:
-        group = h5file.get_node("/", "data")
-    except:
-        group = h5file.create_group("/", "data")
-
+    group = h5file.require_group("data")
     tablename = market.upper() + code
-    try:
-        table = h5file.get_node(group, tablename)
-    except:
-        table = h5file.create_table(group, tablename, H5Record)
-
-    return table
+    return _get_or_create_table(group, tablename, H5Record, HDF5_KDATA_CHUNK_SIZE)
 
 
 def update_hdf5_extern_data(h5file, tablename, data_type):
@@ -145,6 +254,7 @@ def update_hdf5_extern_data(h5file, tablename, data_type):
         else:
             newdate = olddate // 10000 * 10000 + 1500
         return newdate
+
     def getHour2Date(olddate):
         mint = olddate - olddate // 10000 * 10000
         if mint <= 1130:
@@ -153,6 +263,7 @@ def update_hdf5_extern_data(h5file, tablename, data_type):
             newdate = olddate // 10000 * 10000 + 1500
 
         return newdate
+
     def getMin15Date(olddate):
         mint = olddate - olddate // 10000 * 10000
         if mint <= 945:
@@ -238,25 +349,20 @@ def update_hdf5_extern_data(h5file, tablename, data_type):
 
     groupDict = {}
     for index_type in index_list:
-        try:
-            groupDict[index_type] = h5file.get_node("/", index_type)
-        except:
-            groupDict[index_type] = h5file.create_group("/", index_type)
+        groupDict[index_type] = h5file.require_group(index_type)
 
-    try:
-        table = h5file.get_node("/data", tablename)
-    except Exception as e:
-        hku_error("{}".format(e))
+    if 'data' not in h5file or tablename not in h5file['/data']:
+        hku_error("/data/{} not found".format(tablename))
         return
+    table = h5file['/data'][tablename]
 
     for index_type in index_list:
         hku_debug("{} update {} index".format(tablename, index_type))
-        try:
-            index_table = h5file.get_node(groupDict[index_type], tablename)
-        except:
-            index_table = h5file.create_table(groupDict[index_type], tablename, H5Index)
+        index_table = _get_or_create_table(
+            groupDict[index_type], tablename, H5Index, HDF5_INDEX_CHUNK_SIZE
+        )
 
-        total = table.nrows
+        total = table.shape[0]
         if 0 == total:
             continue
 
@@ -290,56 +396,38 @@ def update_hdf5_extern_data(h5file, tablename, data_type):
         index_table.flush()
 
 
-#------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
 # 分笔数据
-#------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
 
 
 def open_trans_file(dest_dir, market):
     filename = "{}/{}_trans.h5".format(dest_dir, market.lower())
-    h5file = tb.open_file(
-        filename, "a", filters=tb.Filters(complevel=HDF5_COMPRESS_LEVEL, complib='zlib', shuffle=True)
-    )
-    return h5file
+    return h5py.File(filename, "a")
 
 
 @hku_catch(trace=True)
 def get_trans_table(h5file, market, code):
-    try:
-        group = h5file.get_node("/", "data")
-    except:
-        group = h5file.create_group("/", "data")
-
+    group = h5file.require_group("data")
     tablename = market.upper() + code
-    try:
-        table = h5file.get_node(group, tablename)
-    except:
-        table = h5file.create_table(group, tablename, H5Transaction)
-
-    return table
+    return _get_or_create_table(group, tablename, H5Transaction, HDF5_TRANS_CHUNK_SIZE)
 
 
 def update_hdf5_trans_index(h5file, tablename):
     """更新分笔数据按日索引"""
     hku_debug("{} update trans index".format(tablename))
-    try:
-        table = h5file.get_node("/data", tablename)
-    except:
+    if 'data' not in h5file or tablename not in h5file['/data']:
         return
+    table = h5file['/data'][tablename]
 
-    total = table.nrows
+    total = table.shape[0]
     if 0 == total:
         return
 
-    try:
-        group = h5file.get_node("/", 'index')
-    except:
-        group = h5file.create_group("/", 'index')
-
-    try:
-        index_table = h5file.get_node(group, tablename)
-    except:
-        index_table = h5file.create_table(group, tablename, H5Index)
+    group = h5file.require_group('index')
+    index_table = _get_or_create_table(
+        group, tablename, H5Index, HDF5_INDEX_CHUNK_SIZE
+    )
 
     index_total = index_table.nrows
     index_row = index_table.row
@@ -371,28 +459,18 @@ def update_hdf5_trans_index(h5file, tablename):
     index_table.flush()
 
 
-#------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
 # 分时数据
-#------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+
+
 def open_time_file(dest_dir, market):
     filename = "{}/{}_time.h5".format(dest_dir, market.lower())
-    h5file = tb.open_file(
-        filename, "a", filters=tb.Filters(complevel=HDF5_COMPRESS_LEVEL, complib='zlib', shuffle=True)
-    )
-    return h5file
+    return h5py.File(filename, "a")
 
 
 @hku_catch(None, trace=True)
 def get_time_table(h5file, market, code):
-    try:
-        group = h5file.get_node("/", "data")
-    except:
-        group = h5file.create_group("/", "data")
-
+    group = h5file.require_group("data")
     tablename = market.upper() + code
-    try:
-        table = h5file.get_node(group, tablename)
-    except:
-        table = h5file.create_table(group, tablename, H5MinuteTime)
-
-    return table
+    return _get_or_create_table(group, tablename, H5MinuteTime, HDF5_KDATA_CHUNK_SIZE)

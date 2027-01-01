@@ -3,7 +3,6 @@ numpy>=2.0
 matplotlib>=3.5.0
 pandas>=2.3.0
 pytdx
-tables>=3.9.0
 gitpython
 SQLAlchemy
 mysql-connector-python

@@ -29,7 +29,6 @@ import math
 import sys
 
 import mysql.connector
-import tables as tb
 
 from io import SEEK_END, SEEK_SET
 
