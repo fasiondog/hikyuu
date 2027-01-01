@@ -1033,3 +1033,45 @@ TEST_CASE("test_System_hasPythonPart_recurses_into_subsystems") {
 }
 
 /** @} */
+
+/** @par Check point: an out-of-range money manager intent dies on the sizing chain -- no trade,
+ *  no cash top-up, no crash (the NaN an int64 lot conversion would produce never reaches the
+ *  trade manager) */
+class HugeNumberMM : public MoneyManagerBase {
+public:
+    HugeNumberMM() : MoneyManagerBase("HugeNumberMM") {}
+
+    MoneyManagerPtr _clone() override {
+        return std::make_shared<HugeNumberMM>();
+    }
+
+    double _getBuyNumber(const Datetime&, const Stock&, price_t, price_t, SystemPart) override {
+        return 1e308;
+    }
+};
+
+TEST_CASE("test_System_huge_mm_intent_rejected_cleanly") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(199911100000LL), Datetime(199911200000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 3);
+
+    auto sys = SYS_Simple(crtTM(), std::make_shared<HugeNumberMM>(), EnvironmentPtr(),
+                          ConditionPtr(), SG_AllwaysBuy());
+    sys->setStock(stk);
+    sys->setTM(crtTM(Datetime(199001010000LL), 100000.0, TC_Zero(), "SYS"));
+    sys->run(kdata);
+
+    /** @arg nothing is bought or deposited: the invalid intent is rejected before the trade
+     *  manager and before any automatic cash top-up */
+    CHECK_EQ(sys->getTM()->getPosition(kdata.back().datetime, stk).number, 0.0);
+    int buys = 0;
+    for (const auto& tr : sys->getTM()->getTradeList()) {
+        if (tr.business == BUSINESS_BUY) {
+            buys++;
+        }
+        CHECK_UNARY(tr.business != BUSINESS_CHECKIN);
+    }
+    CHECK_EQ(buys, 0);
+}

@@ -255,8 +255,8 @@ TEST_CASE("test_TradeManager_currency_rates_available_margin") {
     tm->setParam<string>("currency_rates", "NASDAQ:7.0");
     tm->setParam<bool>("margin_accounting", true);
     tm->setParam<bool>("support_borrow_cash", true);
-    tm->margin(MG_ByType(std::to_string(us.type()) + ":0.5", 0.0, 0.6,
-                         std::to_string(us.type()) + ":0.8"));
+    tm->margin(
+      MG_ByType(std::to_string(us.type()) + ":0.5", 0.0, 0.6, std::to_string(us.type()) + ":0.8"));
     REQUIRE_EQ(tm->buy(dt, us, px, number).business, BUSINESS_BUY);
 
     /** @arg the occupied margin of a foreign holding is reported in the account currency */
@@ -265,7 +265,8 @@ TEST_CASE("test_TradeManager_currency_rates_available_margin") {
     CHECK_EQ(tm->getFunds().occupied_margin, doctest::Approx(margin0).epsilon(0.001));
     CHECK_EQ(tm->getOccupiedMargin(dt), doctest::Approx(occupied).epsilon(0.001));
 
-    /** @arg the collateral base converts the floating profit, the locked margin is already converted
+    /** @arg the collateral base converts the floating profit, the locked margin is already
+     * converted
      */
     const price_t base = margin0 + (close - px) * number * us.unit() * 7.0;
     CHECK_EQ(tm->getCollateralHaircut(dt), doctest::Approx(base * 0.2).epsilon(0.001));
@@ -786,10 +787,12 @@ TEST_CASE("test_AllocateFunds_currency_rates_modeA") {
     const double plain = target_shares(false);
     const double rated = target_shares(true);
 
-    /** @arg the 50% target is 5000 shares on the plain books and 1/7 of that once converted */
+    /** @arg the 50% target is 5000 shares on the plain books and 1/7 of that once converted,
+     *  aligned down to the min_trade=100 grid (714.29 -> 700) */
     REQUIRE_UNARY(plain > 0.0);
     CHECK_EQ(plain, doctest::Approx(5000.0).epsilon(0.001));
-    CHECK_EQ(rated, doctest::Approx(plain / 7.0).epsilon(0.001));
+    double lot = sh.minTradeNumber();
+    CHECK_EQ(rated, doctest::Approx(std::floor((plain / 7.0) / lot) * lot).epsilon(0.001));
 }
 
 /** @} */

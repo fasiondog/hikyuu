@@ -9,35 +9,34 @@
 #          FactorICReport/LayerReturnReport composition
 # ===============================================================================
 
-import os
-
-os.environ.setdefault("MPLBACKEND", "Agg")
-
-from hikyuu.draw.report.factor_analysis_report import (_ann_days_for_query, _spearman,
-                                                       _suggestion, VERDICTS)
-from hikyuu.draw.report.normalize import (to_series, normalize_attribution,
-                                          normalize_factor_set, normalize_kline,
-                                          normalize_play_output)
+import contextlib
+import io
+import math
+import tempfile
+import unittest
+import matplotlib.pyplot as plt
+from matplotlib.colors import to_rgba
+from test_init import *
+import numpy as np
+import pandas as pd
+from hikyuu import constant
+from hikyuu.draw.report import (FactorICReport, LayerReturnReport, AttributionReport,
+                                FactorAnalysisReport, factor_verdict, save_png)
+from hikyuu.draw.report import charts as report_charts
 from hikyuu.draw.report.charts import (acf_data, create_sheet, cum_compound, cum_sum,
                                        draw_mean_line, draw_matrix_heatmap,
                                        draw_monthly_heatmap, draw_stats_heatmap, ic_stats,
                                        monthly_mean_matrix, monthly_return_matrix,
                                        nav_to_returns, plot_series, qq_data, return_stats,
                                        rolling_mean, updown_cmap, updown_colors)
-from hikyuu.draw.report import charts as report_charts
-from hikyuu.draw.report import (FactorICReport, LayerReturnReport, AttributionReport,
-                                FactorAnalysisReport, factor_verdict, save_png)
-from hikyuu import constant
-import pandas as pd
-import numpy as np
-from test_init import *
-from matplotlib.colors import to_rgba
-import matplotlib.pyplot as plt
-import unittest
-import tempfile
-import math
-import io
-import contextlib
+from hikyuu.draw.report.normalize import (to_series, normalize_attribution,
+                                          normalize_factor_set, normalize_kline,
+                                          normalize_play_output)
+from hikyuu.draw.report.factor_analysis_report import (_ann_days_for_query, _spearman,
+                                                       _suggestion, VERDICTS)
+import os
+
+os.environ.setdefault("MPLBACKEND", "Agg")
 
 
 class ReportNormalizeTest(unittest.TestCase):
@@ -1512,8 +1511,8 @@ class FactorAnalysisTest(unittest.TestCase):
         self.assertAlmostEqual(rep_small.short_exposure, rep_full.short_exposure)
 
     def test_analysis_report_short_diagnostics_alignment(self):
-        # the parent book mirrors the target selected two reference dates earlier:
-        # the sub-system fills at r+1 and the parent executes at r+2
+        # the parent book mirrors the target selected one reference date earlier:
+        # the sub-system fills at r+1 and the parent executes in the same open stage
         stks = self._pool()
         query = Query(Datetime(20110104), Datetime(20111206), Query.DAY, Query.NO_RECOVER)
         mf = MF_EqualWeight([ROC(CLOSE(), 3) * -1], stks, query, stks[0])
@@ -1541,7 +1540,7 @@ class FactorAnalysisTest(unittest.TestCase):
         first_r = next(i for i, d in enumerate(dates) if target(d))
         sells = [t.datetime for t in tm.get_trade_list()
                  if str(t.business) == "BUSINESS.SELL_SHORT"]
-        self.assertEqual(min(sells), dates[first_r + 2])
+        self.assertEqual(min(sells), dates[first_r + 1])
         events = []
         for t in tm.get_trade_list():
             b = str(t.business)
@@ -1558,7 +1557,7 @@ class FactorAnalysisTest(unittest.TestCase):
                 held[events[ti][2]] = held.get(events[ti][2], 0.0) + events[ti][3]
                 ti += 1
             cur = {k for k, v in held.items() if v > 1e-6}
-            tgt = target(dates[i - 2]) if i >= 2 else set()
+            tgt = target(dates[i - 1]) if i >= 1 else set()
             if tgt:
                 overlaps.append(len(cur & tgt) / len(cur | tgt))
             tgt0 = target(d)

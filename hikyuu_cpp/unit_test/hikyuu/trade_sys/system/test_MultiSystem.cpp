@@ -58,6 +58,9 @@
 #include <hikyuu/trade_sys/signal/crt/SG_Cycle.h>
 #include <hikyuu/trade_sys/signal/crt/SG_Cross.h>
 #include <hikyuu/trade_sys/signal/crt/SG_Logic.h>
+#include <hikyuu/trade_sys/slippage/SlippageBase.h>
+#include <hikyuu/trade_sys/slippage/crt/SP_FixedPercent.h>
+#include <hikyuu/trade_sys/slippage/crt/SP_Normal.h>
 #include <hikyuu/indicator/crt/PRICELIST.h>
 #include <hikyuu/trade_sys/signal/SignalBase.h>
 #include <hikyuu/trade_sys/moneymanager/crt/MM_Nothing.h>
@@ -4423,18 +4426,18 @@ TEST_CASE("test_MultiSystem_mode_b_mirror_zero_crossing") {
     // child1 (long leg): buy 200 on d1, sell all on d2 -- reuses ScriptedShortSG with the dates
     // swapped (sell signal on d2, buy signal on d1). The short child must OUTWEIGH the long child
     // at the aggregate (the L2 target is sum(weight x ratio), equal weights 0.5), otherwise the
-    // net target stays positive and no zero-crossing happens: the short 600 maps to the ratio
-    // -0.168 while the long 200 maps to +0.056, so the aggregate net target goes negative
+    // net target stays positive and no zero-crossing happens: the short 1200 maps to the ratio
+    // -0.336 while the long 200 maps to +0.056, so the aggregate net target goes negative
     auto sg1 = make_shared<ScriptedShortSG>(d2, d1);
     auto sys1 = SYS_Simple(crtTM(), MM_FixedCount(200), EnvironmentPtr(), ConditionPtr(), sg1);
     sys1->setParam<bool>("buy_delay", false);
     sys1->setParam<bool>("sell_delay", false);
     sys1->setStock(stk);
 
-    // child2 (short leg): open a short of 600 on d2 only (the cover date is out of the window)
+    // child2 (short leg): open a short of 1200 on d2 only (the cover date is out of the window)
     auto sg2 = make_shared<ScriptedShortSG>(d2, Datetime(299901010000LL));
     sg2->setParam<bool>("support_borrow_stock", true);
-    auto sys2 = SYS_Simple(crtTM(), MM_FixedCount(600), EnvironmentPtr(), ConditionPtr(), sg2);
+    auto sys2 = SYS_Simple(crtTM(), MM_FixedCount(1200), EnvironmentPtr(), ConditionPtr(), sg2);
     sys2->setParam<bool>("buy_delay", false);
     sys2->setParam<bool>("sell_delay", false);
     sys2->setParam<bool>("support_borrow_stock", true);
@@ -5180,16 +5183,17 @@ TEST_CASE("test_AllocateFunds_L2_modeA_max_signal_ratio") {
     CHECK_EQ(number_of(suggestions, stk_b), doctest::Approx(2500.0));
 
     /** @arg a disabled cap (<=0) passes the ratio through; the gross then exceeds the total budget
-     * and the proportional scale-down crowds out the plain channel (B/A drops from 0.5 to 0.3125)
+     * and the proportional scale-down crowds out the plain channel (7619.05 / 2380.95 -> 7600 /
+     * 2300 on the min_trade=100 grid, B/A drops from 0.5 to 0.3026)
      */
     af->setParam<double>("max_signal_ratio", 0.0);
     suggestions = make_sugs(1.6, 0.5);
     af->_toTargets(date, tm, suggestions, weights, KQuery(), "A");
     double a = number_of(suggestions, stk_a);
     double b = number_of(suggestions, stk_b);
-    CHECK_EQ(a, doctest::Approx(7619.0476));
-    CHECK_EQ(b, doctest::Approx(2380.9524));
-    CHECK_EQ(b / a, doctest::Approx(0.3125));
+    CHECK_EQ(a, doctest::Approx(7600.0));
+    CHECK_EQ(b, doctest::Approx(2300.0));
+    CHECK_EQ(b / a, doctest::Approx(2300.0 / 7600.0));
 
     /** @arg the cap is symmetric: a levered short channel is bounded the same way */
     af->setParam<double>("max_signal_ratio", 1.0);
@@ -9093,4 +9097,1240 @@ TEST_CASE("test_MultiSystem_recover_query_force_sell_price") {
     }
     /** @arg the force liquidation of the unselected sub-system really happened */
     CHECK_UNARY(found);
+}
+
+// ============================================================================
+// Execution pricing (parent SP, mirror timing and lot alignment)
+// ============================================================================
+
+/** Distinct offsets for the four slippage quadrants, with call counters */
+class TestOffsetSP : public SlippageBase {
+public:
+    TestOffsetSP(double buy, double sell, double buy_short = 0.0, double sell_short = 0.0)
+    : SlippageBase("TestOffsetSP"),
+      m_buy(buy),
+      m_sell(sell),
+      m_buy_short(buy_short),
+      m_sell_short(sell_short) {}
+
+    SlippagePtr _clone() override {
+        return make_shared<TestOffsetSP>(m_buy, m_sell, m_buy_short, m_sell_short);
+    }
+    void _calculate() override {}
+
+    price_t _getRealBuyPrice(const Datetime&, price_t p) override {
+        buy_calls++;
+        return p + m_buy;
+    }
+    price_t _getRealSellPrice(const Datetime&, price_t p) override {
+        sell_calls++;
+        return p + m_sell;
+    }
+    price_t _getRealBuyShortPrice(const Datetime&, price_t p) override {
+        buy_short_calls++;
+        return p + m_buy_short;
+    }
+    price_t _getRealSellShortPrice(const Datetime&, price_t p) override {
+        sell_short_calls++;
+        return p + m_sell_short;
+    }
+
+    int buy_calls{0};
+    int sell_calls{0};
+    int buy_short_calls{0};
+    int sell_short_calls{0};
+
+private:
+    double m_buy;
+    double m_sell;
+    double m_buy_short;
+    double m_sell_short;
+};
+
+static price_t expected_sp_price(price_t plan, double delta, const KRecord& bar, int precision) {
+    price_t p = roundEx(plan + delta, precision);
+    return std::min(std::max(p, bar.lowPrice), bar.highPrice);
+}
+
+/** @par Check point: mode A parent SP applies to the synthesized target legs at the open
+ *  (trade_on_close=false), with the plan price kept as the execution-day open. */
+TEST_CASE("test_MultiSystem_parent_sp_mode_a_toc_false") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 4);
+
+    auto sys = create_alway_buy_sys();
+    sys->setStock(stk);
+    sys->setTM(crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "SUB"));
+    auto mm = MM_FixedCount(200);
+    sys->setMM(mm);
+
+    auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+    auto pf = PF_SignalAggregate(tm, SE_Fixed(), AF_EqualWeight(), 1, "query", true, false);
+    REQUIRE_EQ(pf->getMode(), "A");
+    auto sp = make_shared<TestOffsetSP>(0.02, -0.02);
+    pf->setSP(sp);
+    pf->add(sys);
+    pf->run(query);
+
+    auto trades = tm->getTradeList();
+    REQUIRE(!trades.empty());
+    bool checked = false;
+    for (const auto& tr : trades) {
+        if (tr.business != BUSINESS_BUY) {
+            continue;
+        }
+        size_t pos = kdata.getPos(tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        /** @arg the parent buy takes the open price, shifted by the parent SP */
+        CHECK_EQ(tr.planPrice, doctest::Approx(kdata[pos].openPrice).epsilon(0.0001));
+        CHECK_EQ(tr.realPrice, doctest::Approx(expected_sp_price(kdata[pos].openPrice, 0.02,
+                                                                 kdata[pos], stk.precision()))
+                                 .epsilon(0.0001));
+        CHECK_GT(sp->buy_calls, 0);
+        checked = true;
+        break;
+    }
+    CHECK_UNARY(checked);
+}
+
+/** @par Check point: the four SP quadrants map to the four TM primitives without crossing */
+TEST_CASE("test_MultiSystem_parent_sp_four_quadrants") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001140000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 7);
+    Datetime d1 = kdata[1].datetime;
+    Datetime d2 = kdata[2].datetime;
+    Datetime d3 = kdata[3].datetime;
+    Datetime d4 = kdata[4].datetime;
+
+    // The long child buys 200 on d1 and sells on d2 (immediate fills)
+    auto long_sys = SYS_Simple(crtTM(), MM_FixedCount(200), EnvironmentPtr(), ConditionPtr(),
+                               make_shared<ScriptedBuySellSG>(d1, d2));
+    long_sys->setParam<bool>("buy_delay", false);
+    long_sys->setParam<bool>("sell_delay", false);
+    long_sys->setStock(stk);
+    // The short child opens a short of 200 on d3 and covers on d4
+    auto short_sg = make_shared<ScriptedShortSG>(d3, d4);
+    short_sg->setParam<bool>("support_borrow_stock", true);
+    auto short_sys =
+      SYS_Simple(crtTM(), MM_FixedCount(200), EnvironmentPtr(), ConditionPtr(), short_sg);
+    short_sys->setParam<bool>("buy_delay", false);
+    short_sys->setParam<bool>("sell_delay", false);
+    short_sys->setParam<bool>("support_borrow_stock", true);
+    short_sys->setStock(stk);
+
+    auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+    auto pf = PF_SignalAggregate(tm, SE_Fixed(), AF_EqualWeight(), 1, "query", true, false);
+    pf->setParam<bool>("support_borrow_stock", true);
+    auto sp = make_shared<TestOffsetSP>(0.01, -0.01, 0.02, -0.02);
+    pf->setSP(sp);
+    pf->add(long_sys);
+    pf->add(short_sys);
+    pf->run(query);
+
+    int long_buy = 0, long_sell = 0, short_open = 0, short_cover = 0;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business != BUSINESS_BUY && tr.business != BUSINESS_SELL &&
+            tr.business != BUSINESS_SELL_SHORT && tr.business != BUSINESS_BUY_SHORT) {
+            continue;  // skip the initial cash record
+        }
+        size_t pos = kdata.getPos(tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        if (tr.business == BUSINESS_BUY) {
+            long_buy++;
+            CHECK_EQ(tr.realPrice, doctest::Approx(expected_sp_price(tr.planPrice, 0.01, kdata[pos],
+                                                                     stk.precision()))
+                                     .epsilon(0.0001));
+        } else if (tr.business == BUSINESS_SELL) {
+            long_sell++;
+            CHECK_EQ(tr.realPrice, doctest::Approx(expected_sp_price(tr.planPrice, -0.01,
+                                                                     kdata[pos], stk.precision()))
+                                     .epsilon(0.0001));
+        } else if (tr.business == BUSINESS_SELL_SHORT) {
+            short_open++;
+            CHECK_EQ(tr.realPrice, doctest::Approx(expected_sp_price(tr.planPrice, -0.02,
+                                                                     kdata[pos], stk.precision()))
+                                     .epsilon(0.0001));
+        } else if (tr.business == BUSINESS_BUY_SHORT) {
+            short_cover++;
+            CHECK_EQ(tr.realPrice, doctest::Approx(expected_sp_price(tr.planPrice, 0.02, kdata[pos],
+                                                                     stk.precision()))
+                                     .epsilon(0.0001));
+        }
+    }
+    /** @arg all four quadrants fired and hit their own SP entry */
+    CHECK_EQ(long_buy, 1);
+    CHECK_EQ(long_sell, 1);
+    CHECK_EQ(short_open, 1);
+    CHECK_EQ(short_cover, 1);
+    /** @arg each leg is priced once: the cash estimate and the order share the same SP result */
+    CHECK_EQ(sp->buy_calls, 1);
+    CHECK_EQ(sp->sell_calls, 1);
+    CHECK_EQ(sp->buy_short_calls, 1);
+    CHECK_EQ(sp->sell_short_calls, 1);
+}
+
+/** @par Check point: same-open mirror of a delayed member fill in mode B toc=false */
+TEST_CASE("test_MultiSystem_mode_b_same_open_mirror") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 3);
+
+    auto sys =
+      SYS_Simple(crtTM(), MM_FixedCount(200), EnvironmentPtr(), ConditionPtr(), SG_AllwaysBuy());
+    sys->setStock(stk);  // default buy_delay=true -> fills at the next open
+    auto sub_sp = make_shared<TestOffsetSP>(0.01, -0.01);
+    sys->setSP(sub_sp);
+
+    auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+    auto pf = PF_Simple(tm, SelectorPtr(), AF_EqualWeight(), 1, "query", true, false);
+    REQUIRE_EQ(pf->getMode(), "B");
+    auto parent_sp = make_shared<TestOffsetSP>(0.05, -0.05);
+    pf->setSP(parent_sp);
+    pf->add(sys);
+    pf->run(query);
+
+    const auto& trades = tm->getTradeList();
+    auto pit = std::find_if(trades.begin(), trades.end(),
+                            [](const TradeRecord& tr) { return tr.business == BUSINESS_BUY; });
+    REQUIRE(pit != trades.end());
+    const auto& parent_tr = *pit;
+    auto sub_trades = sys->getTM()->getTradeList();
+    auto sit = std::find_if(sub_trades.begin(), sub_trades.end(),
+                            [](const TradeRecord& tr) { return tr.business == BUSINESS_BUY; });
+    REQUIRE(sit != sub_trades.end());
+    const auto& sub_tr = *sit;
+    /** @arg the parent mirrors the member fill in the very same open stage */
+    CHECK(parent_tr.datetime == sub_tr.datetime);
+    CHECK_EQ(parent_tr.number, doctest::Approx(sub_tr.number));
+    /** @arg the mirror keeps the member's real fill price (with sub SP) and never adds pf.sp */
+    CHECK_EQ(parent_tr.realPrice, doctest::Approx(sub_tr.realPrice).epsilon(0.0001));
+    CHECK_EQ(parent_tr.planPrice, doctest::Approx(sub_tr.realPrice).epsilon(0.0001));
+    CHECK_EQ(parent_sp->buy_calls, 0);
+    CHECK_GT(sub_sp->buy_calls, 0);
+    /** @arg the open mirror on a rebalancing day is attributed to the rebalancing close */
+    REQUIRE(!pf->getAdjustTurnover().empty());
+    CHECK(pf->getAdjustTurnover()[0].first == kdata[0].datetime);
+}
+
+/** @par Check point: the member open mirrors of one open form a single batch, so a member sell
+ *  funds another member's buy in that open regardless of the member order */
+TEST_CASE("test_MultiSystem_mode_b_open_mirror_single_batch") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 4);
+    const Datetime d_buy = kdata[0].datetime;
+    const Datetime d_mid = kdata[2].datetime;
+    const Datetime d_open = kdata[3].datetime;
+    const price_t p_member_buy = kdata[1].openPrice;
+    const price_t p_open = kdata[3].openPrice;
+
+    // The buyer is added first so a per-member batch would run its buy before the seller's sell;
+    // the parent cash gives each member's quota enough for one board lot, so both legs fill
+    auto buyer =
+      SYS_Simple(crtTM(Datetime(200001010000LL), 1000000.0), MM_FixedCount(100), EnvironmentPtr(),
+                 ConditionPtr(), make_shared<ScriptedBuySellSG>(d_mid, Datetime(203001010000LL)));
+    buyer->setStock(stk);  // default delays -> fills at the next open
+    auto seller =
+      SYS_Simple(crtTM(Datetime(200001010000LL), 1000000.0), MM_FixedCount(100), EnvironmentPtr(),
+                 ConditionPtr(), make_shared<ScriptedBuySellSG>(d_buy, d_mid));
+    seller->setStock(stk);
+
+    auto tm = crtTM(Datetime(200001010000LL), 220.0 * p_open, TC_Zero(), "PF");
+    auto pf = PF_Simple(tm, SelectorPtr(), AF_EqualWeight(), 1, "query", true, false);
+    pf->add(buyer);
+    pf->add(seller);
+    pf->run(query);
+
+    int open_sells = 0;
+    int open_buys = 0;
+    int sell_pos = -1;
+    int buy_pos = -1;
+    const auto& trades = tm->getTradeList();
+    for (int i = 0; i < static_cast<int>(trades.size()); ++i) {
+        const auto& tr = trades[i];
+        if (tr.stock != stk || tr.datetime != d_open) {
+            continue;
+        }
+        if (tr.business == BUSINESS_SELL) {
+            open_sells++;
+            sell_pos = i;
+            CHECK_EQ(tr.number, 100.0);
+            CHECK_EQ(tr.realPrice, doctest::Approx(p_open).epsilon(0.0001));
+        } else if (tr.business == BUSINESS_BUY) {
+            open_buys++;
+            buy_pos = i;
+            CHECK_EQ(tr.number, 100.0);
+            CHECK_EQ(tr.realPrice, doctest::Approx(p_open).epsilon(0.0001));
+        }
+    }
+    /** @arg the seller fills before the buyer's mirror even though the buyer is listed first */
+    CHECK_EQ(open_sells, 1);
+    CHECK_EQ(open_buys, 1);
+    CHECK_UNARY(sell_pos >= 0 && buy_pos > sell_pos);
+    CHECK_EQ(tm->getPosition(kdata.back().datetime, stk).number, 100.0);
+    CHECK_EQ(buyer->getTM()->getPosition(kdata.back().datetime, stk).number +
+               seller->getTM()->getPosition(kdata.back().datetime, stk).number,
+             100.0);
+}
+
+/** Records the mirror legs seen by the pass-through AF call */
+class MirrorBatchProbeAF : public AllocateFundsBase {
+public:
+    MirrorBatchProbeAF() : AllocateFundsBase("MirrorBatchProbeAF") {}
+    AFPtr _clone() override {
+        auto p = make_shared<MirrorBatchProbeAF>();
+        p->stock = stock;
+        p->price = price;
+        return p;
+    }
+    void _toTargets(const Datetime& date, const TradeManagerPtr& tm,
+                    TradeSuggestionList& suggestions, const Weights& sys_weight,
+                    const KQuery& query, const string& mode) override {
+        int mirrors = 0;
+        for (const auto& s : suggestions) {
+            if (s.mirror_same_time && s.stock == stock && std::fabs(s.plan_price - price) < 1e-6) {
+                mirrors++;
+            }
+        }
+        if (mirrors > 0) {
+            mirror_calls++;
+            last_mirror_count = mirrors;
+        }
+        AllocateFundsBase::_toTargets(date, tm, suggestions, sys_weight, query, mode);
+    }
+    Stock stock;
+    price_t price{0.0};
+    int mirror_calls{0};
+    int last_mirror_count{0};
+};
+
+/** @par Check point: the member open mirrors of one open reach the pass-through AF in one call */
+TEST_CASE("test_MultiSystem_mode_b_open_mirror_single_af_call") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 4);
+    const Datetime d_signal = kdata[2].datetime;
+    const Datetime d_open = kdata[3].datetime;
+    const price_t p_open = kdata[3].openPrice;
+
+    auto make_buyer = [&]() {
+        auto sys = SYS_Simple(crtTM(Datetime(200001010000LL), 1000000.0), MM_FixedCount(200),
+                              EnvironmentPtr(), ConditionPtr(),
+                              make_shared<ScriptedBuySellSG>(d_signal, Datetime(203001010000LL)));
+        sys->setStock(stk);
+        return sys;
+    };
+    auto buyer_a = make_buyer();
+    auto buyer_b = make_buyer();
+
+    auto tm = crtTM(Datetime(200001010000LL), 300.0 * p_open, TC_Zero(), "PF");
+    auto pf = PF_Simple(tm, SelectorPtr(), AF_EqualWeight(), 1, "query", true, false);
+    auto probe = make_shared<MirrorBatchProbeAF>();
+    probe->stock = stk;
+    probe->price = p_open;
+    pf->setAF(probe);
+    pf->add(buyer_a);
+    pf->add(buyer_b);
+    pf->run(query);
+
+    /** @arg the two members' open mirror legs are handled as one batch through the AF */
+    CHECK_EQ(probe->mirror_calls, 1);
+    CHECK_EQ(probe->last_mirror_count, 2);
+    int open_buys = 0;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business == BUSINESS_BUY && tr.stock == stk && tr.datetime == d_open) {
+            open_buys++;
+        }
+    }
+    CHECK_EQ(open_buys, 2);
+}
+
+/** @par Check point: cross-time mirrors are repriced at the parent's execution time with the
+ *  member's own SP (not the historical member fill price, not the parent SP). */
+TEST_CASE("test_MultiSystem_mode_b_cross_time_mirror_repriced") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 4);
+
+    auto first_buy = [](const TradeRecordList& list) -> TradeRecord {
+        auto it = std::find_if(list.begin(), list.end(),
+                               [](const TradeRecord& tr) { return tr.business == BUSINESS_BUY; });
+        REQUIRE(it != list.end());
+        return *it;
+    };
+
+    /** @arg toc=false + member delay=false: close fill queued to the next open */
+    {
+        auto sys = SYS_Simple(crtTM(), MM_FixedCount(200), EnvironmentPtr(), ConditionPtr(),
+                              SG_AllwaysBuy());
+        sys->setStock(stk);
+        sys->setParam<bool>("buy_delay", false);
+        auto sub_sp = make_shared<TestOffsetSP>(0.05, -0.05);
+        sys->setSP(sub_sp);
+        auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+        auto pf = PF_Simple(tm, SelectorPtr(), AF_EqualWeight(), 1, "query", true, false);
+        auto parent_sp = make_shared<TestOffsetSP>(0.20, -0.20);
+        pf->setSP(parent_sp);
+        pf->add(sys);
+        pf->run(query);
+
+        const auto sub_tr = first_buy(sys->getTM()->getTradeList());
+        const auto parent_tr = first_buy(tm->getTradeList());
+        CHECK(parent_tr.datetime > sub_tr.datetime);
+        size_t pos = kdata.getPos(parent_tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        price_t expected =
+          expected_sp_price(kdata[pos].openPrice, 0.05, kdata[pos], stk.precision());
+        CHECK_EQ(parent_tr.planPrice, doctest::Approx(kdata[pos].openPrice).epsilon(0.0001));
+        CHECK_EQ(parent_tr.realPrice, doctest::Approx(expected).epsilon(0.0001));
+        CHECK_UNARY(std::fabs(parent_tr.realPrice - sub_tr.realPrice) > 0.001);
+        CHECK_EQ(parent_sp->buy_calls, 0);
+    }
+
+    /** @arg toc=true + member delay=true: open fill mirrored at the parent's close */
+    {
+        auto sys = SYS_Simple(crtTM(), MM_FixedCount(200), EnvironmentPtr(), ConditionPtr(),
+                              SG_AllwaysBuy());
+        sys->setStock(stk);  // default buy_delay=true
+        auto sub_sp = make_shared<TestOffsetSP>(0.05, -0.05);
+        sys->setSP(sub_sp);
+        auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+        auto pf = PF_Simple(tm, SelectorPtr(), AF_EqualWeight(), 1, "query", true, true);
+        auto parent_sp = make_shared<TestOffsetSP>(0.20, -0.20);
+        pf->setSP(parent_sp);
+        pf->add(sys);
+        pf->run(query);
+
+        const auto& sub_tr = first_buy(sys->getTM()->getTradeList());
+        const auto& parent_tr = first_buy(tm->getTradeList());
+        CHECK(parent_tr.datetime == sub_tr.datetime);
+        size_t pos = kdata.getPos(parent_tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        price_t expected =
+          expected_sp_price(kdata[pos].closePrice, 0.05, kdata[pos], stk.precision());
+        CHECK_EQ(parent_tr.planPrice, doctest::Approx(kdata[pos].closePrice).epsilon(0.0001));
+        CHECK_EQ(parent_tr.realPrice, doctest::Approx(expected).epsilon(0.0001));
+        CHECK_UNARY(std::fabs(parent_tr.realPrice - sub_tr.realPrice) > 0.001);
+        CHECK_EQ(parent_sp->buy_calls, 0);
+    }
+}
+
+/** @par Check point: mode B parent-forced liquidation uses pf.sp while the mirror does not */
+TEST_CASE("test_MultiSystem_mode_b_parent_forced_leg_sp") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 3);
+
+    // A custom SE that admits everything on the first rebalancing day and nothing afterwards
+    class FirstDaySE : public SelectorBase {
+    public:
+        FirstDaySE() : SelectorBase("FirstDaySE") {}
+        SelectorPtr _clone() override {
+            return make_shared<FirstDaySE>();
+        }
+        void _calculate() override {}
+        SystemWeightList _getSelected(Datetime d) override {
+            SystemWeightList ret;
+            if (d == first_date) {
+                for (auto& s : getRealSystemList()) {
+                    ret.emplace_back(s, 1.0);
+                }
+            }
+            return ret;
+        }
+        Datetime first_date;
+    };
+
+    auto sys =
+      SYS_Simple(crtTM(), MM_FixedCount(200), EnvironmentPtr(), ConditionPtr(), SG_AllwaysBuy());
+    sys->setStock(stk);
+    sys->setParam<bool>("buy_delay", false);
+    sys->setParam<bool>("sell_delay", false);
+
+    auto se = make_shared<FirstDaySE>();
+    se->first_date = kdata[0].datetime;
+    auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+    auto pf = PF_Simple(tm, se, AF_EqualWeight(), 1, "query", true, true);
+    pf->setParam<bool>("sell_at_not_selected", true);
+    auto sp = make_shared<TestOffsetSP>(0.01, -0.02);
+    pf->setSP(sp);
+    pf->add(sys);
+    pf->run(query);
+
+    bool checked_sell = false;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business != BUSINESS_SELL) {
+            continue;
+        }
+        size_t pos = kdata.getPos(tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        /** @arg the unselected parent liquidation leg applies pf.sp to the close price */
+        CHECK_EQ(tr.planPrice, doctest::Approx(kdata[pos].closePrice).epsilon(0.0001));
+        CHECK_EQ(tr.realPrice, doctest::Approx(expected_sp_price(tr.planPrice, -0.02, kdata[pos],
+                                                                 stk.precision()))
+                                 .epsilon(0.0001));
+        checked_sell = true;
+    }
+    CHECK_UNARY(checked_sell);
+    CHECK_GT(sp->sell_calls, 0);
+}
+
+/** @par Check point: mirror legs and parent legs of the same stock/side are netted separately by
+ *  source, so their distinct price bases never overwrite each other. */
+class MixedSourceAF : public AllocateFundsBase {
+public:
+    MixedSourceAF() : AllocateFundsBase("MixedSourceAF") {}
+    AFPtr _clone() override {
+        return make_shared<MixedSourceAF>();
+    }
+    Weights _allocate(const Datetime&, const TradeManagerPtr&, SubSystemContextList&, const KQuery&,
+                      const string&) override {
+        return Weights();
+    }
+    void _toTargets(const Datetime&, const TradeManagerPtr&, TradeSuggestionList& suggestions,
+                    const Weights&, const KQuery&, const string&) override {
+        TradeSuggestion mirror;
+        mirror.stock = m_stk;
+        mirror.from = PART_SYSTEM;
+        mirror.type = SuggestionType::BUY;
+        mirror.number = 100;
+        mirror.plan_price = m_mirror_price;
+        mirror.mirror_same_time = true;
+        TradeSuggestion parent;
+        parent.stock = m_stk;
+        parent.from = PART_SIGNAL;
+        parent.type = SuggestionType::BUY;
+        parent.number = 100;
+        parent.plan_price = m_parent_price;
+        suggestions = {mirror, parent};
+    }
+
+    Stock m_stk;
+    price_t m_mirror_price{0.0};
+    price_t m_parent_price{0.0};
+};
+
+TEST_CASE("test_MultiSystem_net_suggestions_by_source") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001050000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 1);
+
+    auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+    auto pf = PF_Simple(tm, SelectorPtr(), AF_EqualWeight(), 1, "query", true, true);
+    auto af = make_shared<MixedSourceAF>();
+    af->m_stk = stk;
+    af->m_mirror_price = kdata[0].openPrice;
+    af->m_parent_price = kdata[0].closePrice;
+    REQUIRE_GT(af->m_parent_price, af->m_mirror_price);
+    auto parent_sp = make_shared<TestOffsetSP>(0.05, -0.05);
+    pf->setSP(parent_sp);
+    pf->setAF(af);
+    pf->add(create_alway_buy_sys());
+    pf->run(query);
+
+    int mirror_fills = 0;
+    int parent_fills = 0;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business != BUSINESS_BUY) {
+            continue;
+        }
+        if (doctest::Approx(tr.realPrice).epsilon(0.0001) == af->m_mirror_price) {
+            mirror_fills++;
+        } else if (doctest::Approx(tr.realPrice).epsilon(0.0001) ==
+                   expected_sp_price(af->m_parent_price, 0.05, kdata[0], stk.precision())) {
+            parent_fills++;
+        }
+    }
+    /** @arg both same-side legs survive with their own price basis and never share a last price */
+    CHECK_EQ(mirror_fills, 1);
+    CHECK_EQ(parent_fills, 1);
+    CHECK_EQ(parent_sp->buy_calls, 1);
+}
+
+/** @par Check point: a sub-lot full-close SELL (below one board lot) equal to the whole parent
+ *  holding is folded into the MAX_DOUBLE whole-position sell instead of being rejected as a
+ *  below-lot order. */
+class SubLotFullCloseAF : public AllocateFundsBase {
+public:
+    SubLotFullCloseAF() : AllocateFundsBase("SubLotFullCloseAF") {}
+    AFPtr _clone() override {
+        return make_shared<SubLotFullCloseAF>();
+    }
+    Weights _allocate(const Datetime&, const TradeManagerPtr&, SubSystemContextList&, const KQuery&,
+                      const string&) override {
+        return Weights();
+    }
+    void _toTargets(const Datetime&, const TradeManagerPtr&, TradeSuggestionList& suggestions,
+                    const Weights&, const KQuery&, const string&) override {
+        TradeSuggestion s;
+        s.stock = m_stk;
+        s.type = SuggestionType::SELL;
+        s.number = m_sell_num;
+        s.plan_price = m_plan_price;
+        suggestions = {s};
+    }
+
+    Stock m_stk;
+    double m_sell_num{0.0};
+    price_t m_plan_price{0.0};
+};
+
+TEST_CASE("test_MultiSystem_odd_lot_full_close_sentinel") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 3);
+
+    // Seed a sub-lot residual (50 @ min_trade 50), then restore the board lot so the residual
+    // becomes an odd lot below one lot at execution time
+    const double saved_min_trade = stk.minTradeNumber();
+    stk.minTradeNumber(50.0);
+    auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+    TradeRecord seed = tm->buy(kdata[0].datetime, stk, kdata[0].openPrice, 50.0, 0.0, 0.0,
+                               kdata[0].openPrice, PART_SIGNAL);
+    stk.minTradeNumber(saved_min_trade);
+    REQUIRE(!seed.isNull());
+    REQUIRE_EQ(tm->getPosition(kdata[0].datetime, stk).number, 50.0);
+
+    auto sys = create_alway_buy_sys();
+    sys->setStock(stk);
+    sys->setTM(crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "SUB"));
+    auto pf = PF_SignalAggregate(tm, SE_Fixed(), AF_EqualWeight(), 1, "query", true, false);
+    auto af = make_shared<SubLotFullCloseAF>();
+    af->m_stk = stk;
+    af->m_sell_num = 50.0;
+    af->m_plan_price = kdata[1].openPrice;
+    pf->setAF(af);
+    pf->add(sys);
+    // The parent account is pre-seeded with the sub-lot residual: a live-replay style shared
+    // account keeps the seed, while a reset would wipe it back to the INIT record
+    pf->setParam<bool>("shared_tm", true);
+    pf->run(query);
+
+    int sells = 0;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business == BUSINESS_SELL) {
+            sells++;
+            CHECK_EQ(tr.number, 50.0);
+        }
+    }
+    /** @arg the sub-lot residual is flattened in one order and the parent position is zero */
+    CHECK_EQ(sells, 1);
+    CHECK_EQ(tm->getPosition(kdata.back().datetime, stk).number, 0.0);
+}
+
+/** @par Check point: parent m_sp reset/lifecycle and clone independence */
+TEST_CASE("test_MultiSystem_parent_sp_lifecycle_clone") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001140000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 4);
+
+    auto make_pf = [&](const SlippagePtr& sp, bool shared_sp) {
+        auto sys = create_alway_buy_sys();
+        sys->setStock(stk);
+        sys->setTM(crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "SUB"));
+        sys->setMM(MM_FixedCount(200));
+        auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+        auto pf = PF_SignalAggregate(tm, SE_Fixed(), AF_EqualWeight(), 1, "query", true, false);
+        pf->setSP(sp);
+        pf->setParam<bool>("shared_sp", shared_sp);
+        pf->setParam<double>("max_single_position", 0.0);
+        pf->add(sys);
+        return pf;
+    };
+    auto collect_real = [](const TMPtr& tm) {
+        std::vector<price_t> out;
+        for (const auto& tr : tm->getTradeList()) {
+            if (tr.business == BUSINESS_BUY || tr.business == BUSINESS_SELL) {
+                out.push_back(tr.realPrice);
+            }
+        }
+        return out;
+    };
+    auto make_sp = [](int64_t seed) {
+        auto sp = SP_Normal(0.05, 0.02, false);
+        sp->setParam<int64_t>("seed", seed);
+        return sp;
+    };
+
+    auto pf1 = make_pf(make_sp(42), false);
+    auto pf2 = make_pf(make_sp(42), false);
+    pf1->run(kdata);
+    pf2->run(kdata);
+    const auto seq1 = collect_real(pf1->getTM());
+    const auto seq2 = collect_real(pf2->getTM());
+    REQUIRE(seq1.size() >= 2);
+    REQUIRE_EQ(seq1.size(), seq2.size());
+    /** @arg two default runs with the same fixed seed reproduce the same parent SP sequence */
+    for (size_t i = 0; i < seq1.size(); ++i) {
+        CHECK_EQ(seq1[i], doctest::Approx(seq2[i]).epsilon(0.0001));
+    }
+
+    /** @arg shared_sp=true skips the parent SP reset, so a second run continues the sequence */
+    auto sp_shared = make_sp(42);
+    auto pf_shared = make_pf(sp_shared, true);
+    pf_shared->run(kdata);
+    const auto shared1 = collect_real(pf_shared->getTM());
+    pf_shared->run(kdata);
+    const auto shared2 = collect_real(pf_shared->getTM());
+    REQUIRE_EQ(shared1.size(), shared2.size());
+    CHECK_NE(shared1[0], shared2[0]);
+
+    /** @arg clone() gives the aggregate an independent parent SP */
+    auto cloned = pf1->clone();
+    REQUIRE(cloned->getSP() != nullptr);
+    CHECK_NE(cloned->getSP().get(), pf1->getSP().get());
+    cloned->getSP()->setParam<int64_t>("seed", 999);
+    CHECK_EQ(pf1->getSP()->getParam<int64_t>("seed"), 42);
+}
+
+/** @par Check point: the deferred quota-reduction calibration legs (toc=false) price on their own
+ *  books -- the parent leg applies pf.sp on the axis-day open, the sub leg applies the member's
+ *  own sp on the member-visible open */
+TEST_CASE("test_MultiSystem_calibration_legs_use_own_sp") {
+    Stock stk1 = getStock("sh600000");
+    Stock stk2 = getStock("sz000001");
+    REQUIRE(!stk1.isNull());
+    REQUIRE(!stk2.isNull());
+    KQuery query(Datetime(19991208), Datetime(20000324));
+    KData kd1 = stk1.getKData(query);
+    REQUIRE(kd1.size() > 6);
+
+    auto proto = create_alway_buy_sys();
+    auto sub_sp = make_shared<TestOffsetSP>(0.0, -0.03);
+    proto->setSP(sub_sp);
+    auto se = SE_Fixed();
+    se->addStockList({stk1, stk2}, proto);
+    auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+    // TestShiftWeightAF makes the first sub over quota from the second rebalancing day; with
+    // trade_on_close=false the reduction legs (SUB_SELL + PARENT_SELL) are deferred to the open
+    auto pf = PF_Simple(tm, se, make_shared<TestShiftWeightAF>(), 1, "query", false, false, false);
+    auto parent_sp = make_shared<TestOffsetSP>(0.0, 0.02);
+    pf->setSP(parent_sp);
+    pf->run(query);
+
+    SystemPtr sub1;
+    for (auto& sys : pf->getSystemList()) {
+        if (sys->getStock() == stk1) {
+            sub1 = sys;
+        }
+    }
+    REQUIRE(sub1);
+
+    bool checked_parent = false;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business != BUSINESS_SELL || tr.stock != stk1) {
+            continue;
+        }
+        size_t pos = kd1.getPos(tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        /** @arg the parent reduction leg applies pf.sp to the axis-day open */
+        CHECK_EQ(tr.planPrice, doctest::Approx(kd1[pos].openPrice).epsilon(0.0001));
+        CHECK_EQ(tr.realPrice, doctest::Approx(expected_sp_price(kd1[pos].openPrice, 0.02, kd1[pos],
+                                                                 stk1.precision()))
+                                 .epsilon(0.0001));
+        checked_parent = true;
+    }
+    CHECK_UNARY(checked_parent);
+    CHECK_GT(parent_sp->sell_calls, 0);
+
+    bool checked_sub = false;
+    auto sub_sp_impl = std::static_pointer_cast<TestOffsetSP>(sub1->getSP());
+    REQUIRE(sub_sp_impl != nullptr);
+    for (const auto& tr : sub1->getTM()->getTradeList()) {
+        if (tr.business != BUSINESS_SELL || tr.stock != stk1) {
+            continue;
+        }
+        size_t pos = kd1.getPos(tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        /** @arg the deferred sub leg applies the member's own sp to the member-visible open */
+        CHECK_EQ(tr.planPrice, doctest::Approx(kd1[pos].openPrice).epsilon(0.0001));
+        CHECK_EQ(tr.realPrice, doctest::Approx(expected_sp_price(kd1[pos].openPrice, -0.03,
+                                                                 kd1[pos], stk1.precision()))
+                                 .epsilon(0.0001));
+        checked_sub = true;
+    }
+    CHECK_UNARY(checked_sub);
+    CHECK_GT(sub_sp_impl->sell_calls, 0);
+}
+
+/** @par Check point: the plain-book cover of an unselected short is priced at the parent
+ *  execution-day open shifted by pf.sp (the same exec price that feeds need_plain_cover_cash and
+ *  the auto_checkin gap, so a genuine shortfall would be deposited, not silently under-funded;
+ *  mirror-derived shorts are self-funded by their own proceeds, the deposit itself is exercised
+ *  by the buy-side test_MultiSystem_margin_and_auto_checkin) */
+TEST_CASE("test_MultiSystem_cover_topup_uses_exec_price") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(19991110), Datetime(20000225));
+    KData k = stk.getKData(query);
+    REQUIRE(k.size() > 45);
+
+    // The member opens a short of 100 at the k[29] close; the parent mirrors it at the k[30] open
+    // (cross-time mirror, no sp on the member). The unselected CLEAR covers the short at the
+    // k[39] open with pf.sp buy_short = +0.5
+    const double mirror_open = k[30].openPrice;
+    const double cover_open = k[39].openPrice;
+    REQUIRE_GT(k[39].highPrice - cover_open, 0.5);  // the offset stays unclamped
+
+    auto sg = make_shared<ScriptedShortSG>(k[29].datetime, Datetime(203001010000LL));
+    sg->setParam<bool>("support_borrow_stock", true);
+    auto leaf = SYS_Simple(crtTM(), MM_FixedCount(100), EnvironmentPtr(), ConditionPtr(), sg);
+    leaf->setParam<bool>("buy_delay", false);
+    leaf->setParam<bool>("sell_delay", false);
+    leaf->setParam<bool>("support_borrow_stock", true);
+    leaf->setStock(stk);
+
+    auto ms = std::make_shared<MultiSystem>("ms_cover_topup");
+    auto tm = crtTM(Datetime(199911010000LL), 100000.0, TC_Zero(), "PF");
+    ms->setTM(tm);
+    ms->setMode("B");
+    ms->setSE(std::make_shared<SelectBeforeDateSE>(SystemList{leaf}, k[38].datetime));
+    ms->setSellAtNotSelected(true);
+    ms->setTradeOnClose(false);
+    ms->setParam<bool>("support_borrow_stock", true);
+    ms->setAutoCheckin(true);
+    ms->setSP(make_shared<TestOffsetSP>(0.0, 0.0, 0.5, 0.0));
+    ms->add(leaf);
+    ms->run(k);
+
+    bool cover_found = false;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business == BUSINESS_BUY_SHORT && tr.stock == stk) {
+            /** @arg the cover executes at the execution-day open + pf.sp, in one full close */
+            CHECK_EQ(tr.datetime, k[39].datetime);
+            CHECK_EQ(tr.planPrice, doctest::Approx(cover_open).epsilon(0.0001));
+            CHECK_EQ(tr.realPrice, doctest::Approx(cover_open + 0.5).epsilon(0.0001));
+            CHECK_EQ(tr.number, 100.0);
+            cover_found = true;
+        }
+    }
+    CHECK_UNARY(cover_found);
+    CHECK_EQ(ms->getTM()->getShortPosition(stk).number, 0.0);
+    auto parent_sp = std::static_pointer_cast<TestOffsetSP>(ms->getSP());
+    REQUIRE(parent_sp != nullptr);
+    /** @arg the cover was priced once and the cash estimate shares that execution price */
+    CHECK_EQ(parent_sp->buy_short_calls, 1);
+}
+
+/** @par Check point: the MAX_DOUBLE delisting liquidation leg applies pf.sp to the last quoted
+ *  bar's close and keeps the full-close quantity (no alignment helper rewrites it) */
+TEST_CASE("test_MultiSystem_delist_leg_applies_parent_sp") {
+    Stock alive_stk = getStock("sh600000");
+    Stock delist_stk = getStock("sz000005");
+    REQUIRE(!alive_stk.isNull());
+    REQUIRE(!delist_stk.isNull());
+    KQuery query(Datetime(19991110), Datetime(20111207));
+    KData kd_alive = alive_stk.getKData(query);
+    KData kd_delist = delist_stk.getKData(query);
+    REQUIRE(kd_alive.size() > 100);
+    REQUIRE(kd_delist.size() > 100);
+    Datetime delist_day = kd_delist.getKRecord(kd_delist.size() - 1).datetime;
+    const KRecord last_bar = kd_delist.getKRecord(kd_delist.size() - 1);
+
+    Datetime original_last = delist_stk.lastDatetime();
+    REQUIRE(original_last > delist_day);
+    delist_stk.lastDatetime(delist_day);
+
+    auto se = SE_Signal();
+    auto tm = crtTM(Datetime(199001010000LL), 1000000.0, TC_Zero(), "PF");
+    auto ms = std::make_shared<MultiSystem>("ms_c_delist_sp");
+    ms->setTM(tm);
+    ms->setMode("C");
+    ms->setSE(se);
+    ms->setAdjustCycle(1);
+    ms->setTradeOnClose(true);
+    ms->setSellAtNotSelected(false);
+    ms->setSP(make_shared<TestOffsetSP>(0.0, 0.03));
+    auto sys_delist = create_alway_buy_sys();
+    sys_delist->setTO(kd_delist);
+    auto sys_alive = create_alway_buy_sys();
+    sys_alive->setTO(kd_alive);
+    ms->add(sys_delist);
+    ms->add(sys_alive);
+    ms->run(query);
+
+    /** @arg the delisted holding is force liquidated at the last quoted close + pf.sp, and the
+     *  whole position leaves the book in one order */
+    bool checked = false;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business != BUSINESS_SELL || tr.stock != delist_stk || !(tr.datetime > delist_day)) {
+            continue;
+        }
+        CHECK_EQ(tr.planPrice, doctest::Approx(last_bar.closePrice).epsilon(0.0001));
+        CHECK_EQ(tr.realPrice, doctest::Approx(expected_sp_price(last_bar.closePrice, 0.03,
+                                                                 last_bar, delist_stk.precision()))
+                                 .epsilon(0.0001));
+        CHECK_GT(tr.number, 0.0);
+        checked = true;
+    }
+    // The MAX_DOUBLE full-close quantity resolves to the whole accumulated position (dividend
+    // inflated over the years) in exactly one order, never rewritten by any lot alignment
+    int delist_sells = 0;
+    for (const auto& t : tm->getTradeList()) {
+        if (t.business == BUSINESS_SELL && t.stock == delist_stk && t.datetime > delist_day) {
+            delist_sells++;
+        }
+    }
+    CHECK_EQ(delist_sells, 1);
+    CHECK_UNARY(checked);
+    CHECK_UNARY(!tm->have(delist_stk));
+
+    delist_stk.lastDatetime(original_last);
+}
+
+/** @par Check point: a positive slippage shrinks the over-cash buy at the execution open, and the
+ *  shortfall is NOT re-ordered at the following non-rebalancing opens -- the target deviation
+ *  persists until the next rebalancing resample */
+TEST_CASE("test_MultiSystem_positive_slippage_gap_not_refilled") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(19991110), Datetime(20000225));
+    KData k = stk.getKData(query);
+    REQUIRE(k.size() > 6);
+
+    auto proto =
+      SYS_Simple(crtTM(), MM_FixedCount(3600), EnvironmentPtr(), ConditionPtr(), SG_AllwaysBuy());
+    proto->setStock(stk);
+    auto se = SE_Fixed();
+    se->addStockList({stk}, proto);
+    auto tm = crtTM(Datetime(199001010000LL), 88000.0, TC_Zero(), "PF");
+    auto pf = PF_SignalAggregate(tm, se, AF_EqualWeight(), 1, "query", true, false);
+    auto af = pf->getAF();
+    af->setParam<double>("fixed_amount", 100000.0);
+    af->setParam<double>("max_total_position", 0.0);
+    af->setParam<double>("max_single_position", 0.0);
+    // The +0.5 offset is clamped to the bar high, so the filled cost exceeds the 88000 cash and
+    // the batch is scaled down
+    pf->setSP(make_shared<TestOffsetSP>(0.5, 0.0, 0.0, 0.0));
+    pf->run(query);
+
+    std::vector<TradeRecord> buys;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business == BUSINESS_BUY && tr.stock == stk) {
+            buys.push_back(tr);
+        }
+    }
+    /** @arg exactly one shrunk buy fills at the execution open (the member's delayed intent is
+     *  folded into the target on the signal bar close, so the batch executes at the next open) */
+    REQUIRE_EQ(buys.size(), 1U);
+    CHECK_EQ(buys[0].datetime, k[1].datetime);
+    CHECK_EQ(buys[0].realPrice, doctest::Approx(k[1].openPrice + 0.5).epsilon(0.0001));
+    CHECK_EQ(buys[0].number, 3100.0);
+
+    /** @arg no re-order at the following opens: the deviation persists until the next resample */
+    CHECK_EQ(tm->getPosition(k.back().datetime, stk).number, 3100.0);
+}
+
+/** @par Check point: a cross-day queued mirror leg of a suspended instrument is gated by
+ *  _isTradableAt at the parent execution day, retried, and fills at the resumed open with the
+ *  member's own sp */
+TEST_CASE("test_MultiSystem_queued_mirror_suspended_gate") {
+    Stock stk = getStock("sh600005");  // suspended on 2000-06-30, resumes on 2000-07-03
+    Stock market = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    REQUIRE(!market.isNull());
+    KQuery full(Datetime(20000401), Datetime(20000731));
+    KQuery q1(Datetime(20000501), Datetime(20000630));
+    KQuery q2(Datetime(20000630), Datetime(20000707));
+    KData k1 = market.getKData(q1);
+    KData k2 = market.getKData(q2);
+    REQUIRE(k1.size() > 10);
+    REQUIRE(k2.size() > 2);
+    REQUIRE_UNARY(stk.getKData(KQuery(Datetime(20000630), Datetime(20000701))).empty());
+
+    // The member buys 100 at the 06-01 close and sells at the 06-29 close; with toc=false the
+    // parent mirrors each close fill at the next open, so the sell mirror is queued to the
+    // suspended 06-30 open and must retry until the resumed 07-03 open
+    auto leaf = SYS_Simple(
+      crtTM(), MM_FixedCount(100), EnvironmentPtr(), ConditionPtr(),
+      make_shared<ScriptedBuySellSG>(Datetime(200006010000LL), Datetime(200006290000LL)));
+    leaf->setParam<bool>("buy_delay", false);
+    leaf->setParam<bool>("sell_delay", false);
+    leaf->setStock(stk);
+    leaf->setTO(stk.getKData(full));
+    leaf->setSP(make_shared<TestOffsetSP>(0.03, -0.04));
+
+    auto ms = std::make_shared<MultiSystem>("ms_queued_mirror_suspended");
+    ms->setTM(crtTM(Datetime(200005010000LL), 100000.0, TC_Zero(), "PF"));
+    ms->setMode("B");
+    ms->setSE(std::make_shared<SelectAllSE>(SystemList{leaf}));
+    ms->setTradeOnClose(false);
+    ms->add(leaf);
+    ms->run(k1);
+    ms->run(k2, false);
+
+    TradeRecord parent_buy, parent_sell;
+    for (const auto& tr : ms->getTM()->getTradeList()) {
+        if (tr.stock != stk) {
+            continue;
+        }
+        if (tr.business == BUSINESS_BUY) {
+            parent_buy = tr;
+        } else if (tr.business == BUSINESS_SELL) {
+            parent_sell = tr;
+        }
+    }
+    /** @arg the buy mirror filled at the quoted open after the member's buy close, re-priced with
+     *  the member's own buy offset (not the member's fill price, not pf.sp) */
+    CHECK_UNARY(!parent_buy.isNull());
+    CHECK_EQ(parent_buy.datetime, Datetime(200006020000LL));
+    CHECK_EQ(parent_buy.number, 100.0);
+    {
+        const KRecord bar =
+          stk.getKData(KQuery(Datetime(200006020000LL), Datetime(200006030000LL)))[0];
+        CHECK_EQ(parent_buy.planPrice, doctest::Approx(bar.openPrice).epsilon(0.0001));
+        CHECK_EQ(parent_buy.realPrice,
+                 doctest::Approx(expected_sp_price(bar.openPrice, 0.03, bar, stk.precision()))
+                   .epsilon(0.0001));
+    }
+
+    /** @arg the sell mirror did not fill on the suspended day and retried to the resumed open */
+    CHECK_UNARY(parent_sell.isNull() || parent_sell.datetime != Datetime(200006300000LL));
+    CHECK_EQ(parent_sell.datetime, Datetime(200007030000LL));
+    CHECK_EQ(parent_sell.planPrice, doctest::Approx(6.38).epsilon(0.0001));
+    CHECK_EQ(parent_sell.realPrice, doctest::Approx(6.34).epsilon(0.0001));
+    CHECK_EQ(parent_sell.number, 100.0);
+    CHECK_EQ(ms->getTM()->getPosition(k2.back().datetime, stk).number, 0.0);
+    CHECK_EQ(leaf->getTM()->getPosition(k2.back().datetime, stk).number, 0.0);
+}
+
+/** @par Check point: the direct clearing legs of a composite shadow book use the composite's own
+ *  sp, while the parent's mirrored/liquidation leg uses pf.sp */
+TEST_CASE("test_MultiSystem_composite_ledger_legs_use_own_sp") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(19991110), Datetime(20000225));
+    KData k = stk.getKData(query);
+    REQUIRE(k.size() > 6);
+
+    auto leaf = SYS_Simple(crtTM(), MM_Nothing(), EnvironmentPtr(), ConditionPtr(), SG_Cycle());
+    leaf->setStock(stk);
+    leaf->setParam<bool>("buy_delay", false);
+    auto inner = std::make_shared<MultiSystem>("inner_a_clear_sp");
+    inner->setMode("A");
+    inner->setSubInitCash(100000.0);
+    inner->setSP(make_shared<TestOffsetSP>(0.0, -0.02));
+    inner->add(leaf);
+
+    auto se = std::make_shared<SelectFirstCallOnlySE>(SystemList{inner});
+    auto parent_sp = make_shared<TestOffsetSP>(0.0, 0.04);
+
+    auto ms = std::make_shared<MultiSystem>("ms_mode_b_composite_sp");
+    ms->setTM(crtTM(Datetime(200001010000LL), 100000.0));
+    ms->setMode("B");
+    ms->setSE(se);
+    ms->setSellAtNotSelected(true);
+    ms->setSP(parent_sp);
+    ms->add(inner);
+    ms->run(k);
+
+    bool checked_inner = false;
+    for (const auto& tr : inner->getTM()->getTradeList()) {
+        if (tr.business != BUSINESS_SELL || tr.stock != stk) {
+            continue;
+        }
+        size_t pos = k.getPos(tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        /** @arg the composite's direct shadow sell applies the composite's own sp */
+        CHECK_EQ(tr.realPrice,
+                 doctest::Approx(expected_sp_price(tr.planPrice, -0.02, k[pos], stk.precision()))
+                   .epsilon(0.0001));
+        checked_inner = true;
+    }
+    CHECK_UNARY(checked_inner);
+
+    bool checked_parent = false;
+    for (const auto& tr : ms->getTM()->getTradeList()) {
+        if (tr.business != BUSINESS_SELL || tr.stock != stk) {
+            continue;
+        }
+        size_t pos = k.getPos(tr.datetime);
+        REQUIRE(pos != Null<size_t>());
+        /** @arg the parent liquidation leg applies pf.sp instead */
+        CHECK_EQ(tr.realPrice,
+                 doctest::Approx(expected_sp_price(tr.planPrice, 0.04, k[pos], stk.precision()))
+                   .epsilon(0.0001));
+        checked_parent = true;
+    }
+    CHECK_UNARY(checked_parent);
+    CHECK_EQ(ms->getTM()->getPosition(k.back().datetime, stk).number, 0.0);
+    CHECK_EQ(inner->getTM()->getPosition(k.back().datetime, stk).number, 0.0);
+}
+
+/** Emits a same-time mirror, two cross-time mirrors from different sub-systems and a parent leg
+ *  for the same stock/side */
+class SplitMirrorAF : public AllocateFundsBase {
+public:
+    SplitMirrorAF() : AllocateFundsBase("SplitMirrorAF") {}
+    AFPtr _clone() override {
+        return make_shared<SplitMirrorAF>();
+    }
+    Weights _allocate(const Datetime&, const TradeManagerPtr&, SubSystemContextList&, const KQuery&,
+                      const string&) override {
+        return Weights();
+    }
+    void _toTargets(const Datetime&, const TradeManagerPtr&, TradeSuggestionList& suggestions,
+                    const Weights&, const KQuery&, const string&) override {
+        auto make = [&](price_t price, SystemPart from, const SystemPtr& sys, bool same_time) {
+            TradeSuggestion s;
+            s.stock = m_stk;
+            s.type = SuggestionType::BUY;
+            s.number = 100;
+            s.plan_price = price;
+            s.from = from;
+            s.sys = sys;
+            s.mirror_same_time = same_time;
+            return s;
+        };
+        suggestions = {make(m_price, PART_SYSTEM, SystemPtr(), true),
+                       make(m_price, PART_SYSTEM, m_sys_a, false),
+                       make(m_price, PART_SYSTEM, m_sys_b, false),
+                       make(m_price, PART_SIGNAL, SystemPtr(), false)};
+    }
+
+    Stock m_stk;
+    price_t m_price{0.0};
+    SystemPtr m_sys_a;
+    SystemPtr m_sys_b;
+};
+
+/** @par Check point: mirror legs of the same stock/side are netted separately by timing and by
+ *  source sub-system, so none of them borrows another leg's price basis or SP */
+TEST_CASE("test_MultiSystem_mirror_legs_split_by_timing_and_system") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001050000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE_EQ(kdata.size(), 1U);
+    const KRecord bar = kdata[0];
+    const price_t price = bar.openPrice;
+    REQUIRE_GT(bar.highPrice - price, 0.5);
+
+    auto sp_a = make_shared<TestOffsetSP>(0.10, 0.0);
+    auto sp_b = make_shared<TestOffsetSP>(0.20, 0.0);
+    auto parent_sp = make_shared<TestOffsetSP>(0.05, 0.0);
+    auto sys_a = create_alway_buy_sys();
+    sys_a->setSP(sp_a);
+    auto sys_b = create_alway_buy_sys();
+    sys_b->setSP(sp_b);
+
+    auto tm = crtTM(Datetime(200001010000LL), 100000.0, TC_Zero(), "PF");
+    auto af = make_shared<SplitMirrorAF>();
+    af->m_stk = stk;
+    af->m_price = price;
+    af->m_sys_a = sys_a;
+    af->m_sys_b = sys_b;
+    auto pf = PF_Simple(tm, SelectorPtr(), AF_EqualWeight(), 1, "query", true, true);
+    pf->setSP(parent_sp);
+    pf->setAF(af);
+    pf->add(create_alway_buy_sys());
+    pf->run(query);
+
+    int same_time_fills = 0;
+    int a_fills = 0;
+    int b_fills = 0;
+    int parent_fills = 0;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business != BUSINESS_BUY) {
+            continue;
+        }
+        if (std::fabs(tr.realPrice - price) < 1e-4) {
+            same_time_fills++;
+        } else if (std::fabs(tr.realPrice - expected_sp_price(price, 0.10, bar, stk.precision())) <
+                   1e-4) {
+            a_fills++;
+        } else if (std::fabs(tr.realPrice - expected_sp_price(price, 0.20, bar, stk.precision())) <
+                   1e-4) {
+            b_fills++;
+        } else if (std::fabs(tr.realPrice - expected_sp_price(price, 0.05, bar, stk.precision())) <
+                   1e-4) {
+            parent_fills++;
+        }
+    }
+    /** @arg each group keeps its own fill price: same-time mirror at the member price, each
+     *  cross-time mirror with its own sub-system SP, and the parent leg with pf.sp */
+    CHECK_EQ(same_time_fills, 1);
+    CHECK_EQ(a_fills, 1);
+    CHECK_EQ(b_fills, 1);
+    CHECK_EQ(parent_fills, 1);
+    CHECK_EQ(sp_a->buy_calls, 1);
+    CHECK_EQ(sp_b->buy_calls, 1);
+    CHECK_EQ(parent_sp->buy_calls, 1);
+}
+
+/** @par Check point: the margin buying power is evaluated at the leg's execution price, so the
+ *  0.995 haircut is applied on the price the order really pays */
+TEST_CASE("test_MultiSystem_margin_buy_power_uses_exec_price") {
+    Stock stk = getStock("sh600000");
+    REQUIRE(!stk.isNull());
+    KQuery query(Datetime(200001040000LL), Datetime(200001100000LL));
+    KData kdata = stk.getKData(query);
+    REQUIRE(kdata.size() >= 3);
+    REQUIRE_GT(kdata[0].highPrice - kdata[0].closePrice, 0.1);
+
+    // The rebalancing day executes at its close (trade_on_close default), shifted by pf.sp and
+    // clamped to the bar high
+    const price_t plan_price = kdata[0].closePrice;
+    const price_t exec_price = expected_sp_price(plan_price, 0.3, kdata[0], stk.precision());
+    REQUIRE_GT(exec_price, plan_price);
+
+    auto probe_tm = crtTM(Datetime(200001010000LL), 100000000.0, TC_Zero(), "PROBE");
+    const price_t margin_200 =
+      probe_tm->getOpenMargin(kdata[0].datetime, stk, exec_price, 200.0, MarginSide::LONG);
+    REQUIRE_GT(margin_200, 0.0);
+    const price_t cash = margin_200 * 1.002;
+    // Guard the construction: the plan-price buying power must allow the two-lot target, so a
+    // failure to clip can only come from pricing the buying power at the plan price
+    REQUIRE_GE(cash * 0.995 / (0.6 * plan_price), 200.0);
+
+    auto ms = std::make_shared<MultiSystem>("ms_margin_exec_price");
+    auto tm = crtTM(Datetime(200001010000LL), cash, TC_Zero(), "PF");
+    ms->setTM(tm);
+    ms->setParam<bool>("support_borrow_cash", true);
+    tm->setParam<bool>("margin_accounting", true);
+    ms->getAF()->setParam<double>("max_total_position", 0.0);
+    ms->getAF()->setParam<double>("max_single_position", 0.0);
+    ms->getAF()->setParam<double>("fixed_amount", 200.0 * plan_price);
+    ms->setSP(make_shared<TestOffsetSP>(0.3, 0.0));
+    ms->setAdjustDates({kdata[0].datetime});
+    auto sys = create_alway_buy_sys();
+    sys->setTO(kdata);
+    ms->add(sys);
+    ms->run(kdata);
+
+    int buys = 0;
+    double bought = 0.0;
+    for (const auto& tr : tm->getTradeList()) {
+        if (tr.business == BUSINESS_BUY) {
+            buys++;
+            bought += tr.number;
+            CHECK_EQ(tr.realPrice, doctest::Approx(exec_price).epsilon(0.0001));
+        }
+    }
+    /** @arg the buying power is capped at the execution price: one board lot, not the two lots
+     *  the plan price would allow */
+    CHECK_EQ(buys, 1);
+    CHECK_EQ(bought, 100.0);
 }

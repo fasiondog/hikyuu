@@ -12,6 +12,7 @@
 
 #include "hikyuu/plugin/interface/AttributionRecorderInterface.h"
 #include "hikyuu/global/sysinfo.h"
+#include "hikyuu/utilities/arithmetic.h"
 #include "System.h"
 
 #if HKU_SUPPORT_SERIALIZATION
@@ -59,8 +60,8 @@ static void sys_record_path_exit(const std::shared_ptr<AttributionRecorder>& rec
 // The reason of a request rejected by the trade manager: the money manager reports the cut that
 // wiped the request out, and a size below the minimum trade is visible right here
 static AttributionDecisionCause sys_reject_reason(
-  const std::shared_ptr<AttributionRecorder>& recorder, const MoneyManagerPtr&,
-  const Stock& stock, double number) {
+  const std::shared_ptr<AttributionRecorder>& recorder, const MoneyManagerPtr&, const Stock& stock,
+  double number) {
     if (!recorder) {
         return AttributionDecisionCause::None;
     }
@@ -885,8 +886,8 @@ TradeRecord System::_tradeOnClose(const KRecord& today, const KRecord& src_today
             sys_record_gate(m_attribution_recorder, today.datetime, m_stock, PART_ENVIRONMENT,
                             held_long ? m_tm->getHoldNumber(today.datetime, m_stock)
                                       : m_tm->getShortHoldNumber(today.datetime, m_stock),
-                            !held_long, src_today.closePrice,
-                            AttributionDecisionCause::EvInvalid, gate_intent);
+                            !held_long, src_today.closePrice, AttributionDecisionCause::EvInvalid,
+                            gate_intent);
             m_attribution_recorder->setPendingIntentId(gate_intent);
         }
         // If a long position is held, liquidate it; sell_delay decides the fill timing (this close
@@ -942,8 +943,8 @@ TradeRecord System::_tradeOnClose(const KRecord& today, const KRecord& src_today
             sys_record_gate(m_attribution_recorder, today.datetime, m_stock, PART_CONDITION,
                             held_long ? m_tm->getHoldNumber(today.datetime, m_stock)
                                       : m_tm->getShortHoldNumber(today.datetime, m_stock),
-                            !held_long, src_today.closePrice,
-                            AttributionDecisionCause::CnInvalid, gate_intent);
+                            !held_long, src_today.closePrice, AttributionDecisionCause::CnInvalid,
+                            gate_intent);
             m_attribution_recorder->setPendingIntentId(gate_intent);
         }
         // If a long position is held, liquidate it (the fill timing follows sell_delay)
@@ -1288,17 +1289,17 @@ TradeRecord System::_buyNow(const KRecord& today, const KRecord& src_today, Part
     // behaviour, so the upper bound must be checked before the truncation
     if (!std::isfinite(number) || number <= 0.0 || number > m_stock.maxTradeNumber()) {
         HKU_INFO_IF(trace, "[{}] {}, invalid number: {}", name(), htr("buy failed"), number);
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                          false, intent_id,
+        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, false,
+                          intent_id,
                           sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number));
         return result;
     }
-    number = int64_t(number / min_num) * min_num;
-    if (number == 0.0) {
+    number = floorToMultiple(number, min_num);
+    if (!std::isfinite(number) || number == 0.0) {
         HKU_INFO_IF(trace, "[{}] {}, number < minTradeNumber: {}", name(), htr("buy failed"),
                     min_num);
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                          false, intent_id, AttributionDecisionCause::MinTrade);
+        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, false,
+                          intent_id, AttributionDecisionCause::MinTrade);
         return result;
     }
 
@@ -1307,8 +1308,8 @@ TradeRecord System::_buyNow(const KRecord& today, const KRecord& src_today, Part
     TradeRecord record =
       m_tm->buy(today.datetime, m_stock, realPrice, number, stoploss, goalPrice, planPrice, from);
     if (BUSINESS_BUY != record.business) {
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                          false, intent_id,
+        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, false,
+                          intent_id,
                           sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number));
         HKU_INFO_IF(trace, htr("[{}] buy failed, {}", name(), record));
         return result;
@@ -1359,7 +1360,8 @@ TradeRecord System::_buyDelay(const KRecord& today, const KRecord& src_today) {
         if (req.count > getParam<int>("max_delay_count")) {
             // The delay budget is spent: the request can never fill, so close the chain
             sys_record_reject(m_attribution_recorder, today.datetime, m_stock, req.number,
-                              src_today.openPrice, false, req.intent_id, AttributionDecisionCause::DelayExceeded);
+                              src_today.openPrice, false, req.intent_id,
+                              AttributionDecisionCause::DelayExceeded);
             m_buyRequestList.erase(m_buyRequestList.begin());
             continue;
         }
@@ -1443,8 +1445,8 @@ TradeRecord System::_buyDelay(const KRecord& today, const KRecord& src_today) {
             m_buyRequestList.erase(m_buyRequestList.begin());
             continue;
         }
-        number = int64_t(number / min_num) * min_num;
-        if (number <= 0.0) {
+        number = floorToMultiple(number, min_num);
+        if (!std::isfinite(number) || number <= 0.0) {
             sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
                               false, intent_id, AttributionDecisionCause::MinTrade);
             m_buyRequestList.erase(m_buyRequestList.begin());
@@ -1571,9 +1573,17 @@ TradeRecord System::_sellForce(const Datetime& date, double num, Part from, bool
         real_sell_num = position.number;
     } else {
         // Round the quantity to be sold to an integer multiple of the minimum trade unit; when the
-        // remainder is less than the minimum trade unit, sell everything at once
-        real_sell_num = static_cast<int64_t>(num / min_num) * min_num;
-        if (position.number - real_sell_num < min_num) {
+        // remainder is below the minimum trade unit beyond tolerance, sell everything at once
+        real_sell_num = floorToMultiple(num, min_num);
+        if (!std::isfinite(real_sell_num)) {
+            HKU_WARN("[{}] {}: invalid force sell number by {}", m_stock.market_code(), date,
+                     getSystemPartName(from));
+            sys_record_reject(m_attribution_recorder, date, m_stock, requested_num, plan_price,
+                              cover_short, 0, AttributionDecisionCause::None, true);
+            return record;
+        }
+        double remainder = position.number - real_sell_num;
+        if (remainder < min_num && !nearly_equal(remainder, min_num)) {
             real_sell_num = position.number;
         }
     }
@@ -1584,11 +1594,10 @@ TradeRecord System::_sellForce(const Datetime& date, double num, Part from, bool
         const auto held_short = m_tm->getShortHoldNumber(date, m_stock);
         const auto sold = real_sell_num;
         m_attribution_recorder->recordMoneyManagerTarget(
-          date, m_stock,
-          cover_short ? std::max(0.0, held_long) : std::max(0.0, held_long - sold),
+          date, m_stock, cover_short ? std::max(0.0, held_long) : std::max(0.0, held_long - sold),
           cover_short ? std::max(0.0, held_short - sold) : std::max(0.0, held_short), false);
     }
-    if (real_sell_num != requested_num) {
+    if (!nearly_equal(real_sell_num, requested_num)) {
         // A forced liquidation is not an intent of its own, so it carries no intent id
         sys_record_lot_round(m_attribution_recorder, date, m_stock, requested_num, real_sell_num,
                              plan_price, cover_short, 0);
@@ -1704,8 +1713,8 @@ TradeRecord System::_sellNow(const KRecord& today, const KRecord& src_today, Par
     number = _getSellNumber(today.datetime, realPrice, realPrice - stoploss, from);
     const uint16_t intent_id = m_attribution_recorder ? m_attribution_recorder->lastIntentId() : 0;
     if (number <= 0) {
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                          false, intent_id,
+        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, false,
+                          intent_id,
                           sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number), true);
         return result;
     }
@@ -1714,8 +1723,8 @@ TradeRecord System::_sellNow(const KRecord& today, const KRecord& src_today, Par
     TradeRecord record =
       m_tm->sell(today.datetime, m_stock, realPrice, number, stoploss, goalPrice, planPrice, from);
     if (BUSINESS_SELL != record.business) {
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                          false, intent_id,
+        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, false,
+                          intent_id,
                           sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number), true,
                           m_tm->getHoldNumber(today.datetime, m_stock));
         return result;  // The sell operation failed
@@ -1769,7 +1778,8 @@ TradeRecord System::_sellDelay(const KRecord& today, const KRecord& src_today) {
 
         if (req.count > getParam<int>("max_delay_count")) {
             sys_record_reject(m_attribution_recorder, today.datetime, m_stock, req.number,
-                              src_today.openPrice, false, req.intent_id, AttributionDecisionCause::DelayExceeded, true,
+                              src_today.openPrice, false, req.intent_id,
+                              AttributionDecisionCause::DelayExceeded, true,
                               m_tm->getHoldNumber(today.datetime, m_stock));
             m_sellRequestList.erase(m_sellRequestList.begin());
             continue;
@@ -1813,8 +1823,8 @@ TradeRecord System::_sellDelay(const KRecord& today, const KRecord& src_today) {
 
         if (number <= 0) {
             sys_record_reject(
-              m_attribution_recorder, today.datetime, m_stock, number, planPrice, false,
-              intent_id, sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number), true);
+              m_attribution_recorder, today.datetime, m_stock, number, planPrice, false, intent_id,
+              sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number), true);
             m_sellRequestList.erase(m_sellRequestList.begin());
             continue;
         }
@@ -1868,8 +1878,8 @@ void System::_submitSellRequest(const KRecord& today, const KRecord& src_today, 
                 intent_id = m_attribution_recorder->recordIntent(
                   today.datetime, m_stock, from, -held, src_today.closePrice, false, -held);
                 m_attribution_recorder->recordMoneyManagerTarget(
-                  today.datetime, m_stock, 0.0,
-                  m_tm->getShortHoldNumber(today.datetime, m_stock), true);
+                  today.datetime, m_stock, 0.0, m_tm->getShortHoldNumber(today.datetime, m_stock),
+                  true);
             }
         }
     } else {
@@ -1961,8 +1971,8 @@ TradeRecord System::_buyShortNow(const KRecord& today, const KRecord& src_today,
       _getBuyShortNumber(today.datetime, realPrice, _getShortOpenRisk(stoploss, realPrice), from);
     const uint16_t intent_id = m_attribution_recorder ? m_attribution_recorder->lastIntentId() : 0;
     if (number <= 0) {
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                          true, intent_id,
+        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, true,
+                          intent_id,
                           sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number), true);
         m_buyShortRequestList.clear();
         return result;
@@ -1971,10 +1981,9 @@ TradeRecord System::_buyShortNow(const KRecord& today, const KRecord& src_today,
     // Get the holding status of the current short position
     PositionRecord pos = m_tm->getShortPosition(m_stock);
     if (pos.number <= 0) {
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, true,
-                          intent_id,
-                          sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number), true,
-                          pos.number);
+        sys_record_reject(
+          m_attribution_recorder, today.datetime, m_stock, number, planPrice, true, intent_id,
+          sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number), true, pos.number);
         m_buyShortRequestList.clear();
         return result;
     }
@@ -1991,8 +2000,8 @@ TradeRecord System::_buyShortNow(const KRecord& today, const KRecord& src_today,
     TradeRecord record = m_tm->buyShort(today.datetime, m_stock, realPrice, number, stoploss,
                                         goalPrice, planPrice, from);
     if (BUSINESS_BUY_SHORT != record.business) {
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                          true, intent_id,
+        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, true,
+                          intent_id,
                           sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number), true,
                           m_tm->getShortHoldNumber(today.datetime, m_stock));
         m_buyShortRequestList.clear();
@@ -2047,7 +2056,8 @@ TradeRecord System::_buyShortDelay(const KRecord& today, const KRecord& src_toda
 
         if (req.count > getParam<int>("max_delay_count")) {
             sys_record_reject(m_attribution_recorder, today.datetime, m_stock, req.number,
-                              src_today.openPrice, true, req.intent_id, AttributionDecisionCause::DelayExceeded, true,
+                              src_today.openPrice, true, req.intent_id,
+                              AttributionDecisionCause::DelayExceeded, true,
                               m_tm->getShortHoldNumber(today.datetime, m_stock));
             m_buyShortRequestList.erase(m_buyShortRequestList.begin());
             continue;
@@ -2100,10 +2110,9 @@ TradeRecord System::_buyShortDelay(const KRecord& today, const KRecord& src_toda
         // Get the holding status of the current short position
         PositionRecord pos = m_tm->getShortPosition(m_stock);
         if (pos.number <= 0) {
-            sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                              true, intent_id,
-                              sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number),
-                              true, pos.number);
+            sys_record_reject(
+              m_attribution_recorder, today.datetime, m_stock, number, planPrice, true, intent_id,
+              sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number), true, pos.number);
             m_buyShortRequestList.erase(m_buyShortRequestList.begin());
             continue;
         }
@@ -2242,8 +2251,8 @@ TradeRecord System::_sellShortNow(const KRecord& today, const KRecord& src_today
       _getSellShortNumber(today.datetime, realPrice, _getShortOpenRisk(stoploss, realPrice), from);
     const uint16_t intent_id = m_attribution_recorder ? m_attribution_recorder->lastIntentId() : 0;
     if (number <= 0) {
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                          true, intent_id,
+        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, true,
+                          intent_id,
                           sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number));
         m_sellShortRequestList.clear();
         return result;
@@ -2253,8 +2262,8 @@ TradeRecord System::_sellShortNow(const KRecord& today, const KRecord& src_today
     TradeRecord record = m_tm->sellShort(today.datetime, m_stock, realPrice, number, stoploss,
                                          goalPrice, planPrice, from);
     if (BUSINESS_SELL_SHORT != record.business) {
-        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice,
-                          true, intent_id,
+        sys_record_reject(m_attribution_recorder, today.datetime, m_stock, number, planPrice, true,
+                          intent_id,
                           sys_reject_reason(m_attribution_recorder, m_mm, m_stock, number));
         m_sellShortRequestList.clear();
         return result;  // The sell operation failed
@@ -2305,7 +2314,8 @@ TradeRecord System::_sellShortDelay(const KRecord& today, const KRecord& src_tod
 
         if (req.count > getParam<int>("max_delay_count")) {
             sys_record_reject(m_attribution_recorder, today.datetime, m_stock, req.number,
-                              src_today.openPrice, true, req.intent_id, AttributionDecisionCause::DelayExceeded);
+                              src_today.openPrice, true, req.intent_id,
+                              AttributionDecisionCause::DelayExceeded);
             m_sellShortRequestList.erase(m_sellShortRequestList.begin());
             continue;
         }

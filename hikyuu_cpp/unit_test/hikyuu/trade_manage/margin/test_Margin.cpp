@@ -102,6 +102,14 @@ TEST_CASE("test_MG_Fixed_per_lot") {
 
     /** @arg The available 26000 opens 5 lots */
     CHECK_EQ(margin->getMaxOpenNumber(dt, fut, 1.1, 26000.0, MarginSide::LONG), 5.0);
+
+    /** @arg A fractional min_trade back-multiplied by 3 does not lock an extra lot */
+    Stock frac = Stock("BINANCE", "btc", "crypto", STOCKTYPE_CRYPTO, true, Datetime(199001010000),
+                       Null<Datetime>(), 0.01, 0.1, 2, 1, 1000000);
+    frac.minTradeNumber(0.1);
+    CHECK_EQ(margin->getOpenMargin(dt, frac, 1.0, 0.3, MarginSide::LONG), doctest::Approx(15000.0));
+    CHECK_EQ(margin->getOpenMargin(dt, frac, 1.0, 0.31, MarginSide::LONG),
+             doctest::Approx(20000.0));
 }
 
 /** @par Test points */

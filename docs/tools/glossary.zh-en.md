@@ -79,6 +79,13 @@
 | 除权除息 | ex-rights / ex-dividend |
 | 复权因子 | adjustment factor（`IAdjFactor`） |
 | 交割 / 结算 | settlement |
+| 最小交易单位 | minimum trade unit / board lot（`minTradeNumber`） |
+| 全平哨兵 | full-close sentinel（`MAX_DOUBLE`） |
+| 同批净额 | same-batch netting |
+| 镜像指令 | mirror leg |
+| 父层指令 | parent leg |
+| 同刻镜像 | same-time mirror |
+| 跨时刻镜像 | cross-time mirror |
 
 ## 4. 绩效与风险（Performance & Risk）
 
@@ -136,6 +143,7 @@
 | 系统权重 | system weight（`SystemWeight`） |
 | 指标 | indicator |
 | 上下文 | context |
+| 差额换算 | delta conversion |
 
 ## 6. 数据与行情（Data & Market）
 

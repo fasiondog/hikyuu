@@ -7,9 +7,11 @@
 
 #include <cmath>
 #include <algorithm>
+#include <limits>
 #include "FixedMargin.h"
 #include "hikyuu/part/PartRegister.h"
 #include "hikyuu/utilities/Log.h"
+#include "hikyuu/utilities/arithmetic.h"
 
 #if HKU_SUPPORT_SERIALIZATION
 BOOST_CLASS_EXPORT(hku::FixedMargin)
@@ -75,7 +77,13 @@ price_t FixedMargin::getOpenMargin(const Datetime& datetime, const Stock& stock,
         double atom = stock.minTradeNumber();
         if (!std::isfinite(atom) || atom <= 0.0)
             atom = 1.0;
-        return per_lot * std::ceil(num / atom);
+        double grid = ceilToMultiple(num, atom);
+        if (!std::isfinite(grid)) {
+            // An out-of-range lot quotient cannot be priced: report an unaffordable requirement, so
+            // the order is refused instead of being read as "no margin required"
+            return std::numeric_limits<price_t>::max();
+        }
+        return per_lot * std::round(grid / atom);
     }
     return rateOf(side) * nominal(stock, price, num);
 }

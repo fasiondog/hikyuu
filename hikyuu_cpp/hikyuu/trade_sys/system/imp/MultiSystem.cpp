@@ -15,6 +15,8 @@
 #include <cmath>
 #include <set>
 #include <unordered_map>
+#include <tuple>
+#include <vector>
 
 #include "../../selector/SelectorBase.h"
 #include "../../../utilities/arithmetic.h"
@@ -832,10 +834,11 @@ void MultiSystem::_reduceSubSystemToQuota(const SystemPtr& sys, const Datetime& 
     if (hold_num <= 0.0) {
         return;
     }
-    double need_back_num =
-      static_cast<double>(static_cast<int64_t>(need_back_funds / last_close_price / min_num)) *
-      min_num;
-    if (hold_num - need_back_num < min_num) {
+    double need_back_num = floorToMultiple(need_back_funds / last_close_price, min_num);
+    HKU_WARN_IF_RETURN(!std::isfinite(need_back_num), void(),
+                       "Invalid quota reduction number of {} on {}!", stock.market_code(), date);
+    double remainder = hold_num - need_back_num;
+    if (remainder < min_num && !nearly_equal(remainder, min_num)) {
         need_back_num = hold_num;
     }
     // A cross-day retry leg may already be planned for this stock: deduct it so the same excess
@@ -890,7 +893,9 @@ void MultiSystem::_reduceSubSystemToQuota(const SystemPtr& sys, const Datetime& 
     double parent_num = std::min(need_back_num, m_tm->getPosition(date, stock).number);
     TradeRecord parent_tr;
     if (parent_num > 0.0) {
-        parent_tr = m_tm->sell(date, stock, close_price, parent_num, 0.0, 0.0, close_price,
+        price_t exec_price =
+          _slippagePrice(m_sp, stock, date, close_price, _getSrcBar(date, stock), false, false);
+        parent_tr = m_tm->sell(date, stock, exec_price, parent_num, 0.0, 0.0, close_price,
                                PART_PORTFOLIO, "MultiSystem");
     }
     if (!parent_tr.isNull()) {
@@ -1089,8 +1094,10 @@ void MultiSystem::_executePendingCalibration(const Datetime& date, KQuery::KType
         const Datetime leg_date = is_parent ? date : _subLegDate(a.sys, date);
         price_t price = 0.0;
         bool tradable = false;
+        KRecord src_today = Null<KRecord>();
         if (is_parent) {
             price = _getOpenPrice(date, a.stock);
+            src_today = _getSrcBar(date, a.stock);
             tradable = _isTradableAt(date, a.stock, leg_is_buy);
         } else {
             const KData to = a.sys ? a.sys->getTO() : KData();
@@ -1107,18 +1114,21 @@ void MultiSystem::_executePendingCalibration(const Datetime& date, KQuery::KType
                 if (src && pos < src->size()) {
                     const KRecord& bar = src->getKRecord(pos);
                     price = bar.openPrice;
+                    src_today = bar;
                     const KRecord* preday = pos == 0 ? nullptr : &src->getKRecord(pos - 1);
                     tradable = _isTradableBar(bar, preday, leg_is_buy);
                 } else {
                     // A composite or a TO bound to another instrument: fall back to the parent raw
                     // probe
                     price = _getOpenPrice(leg_date, a.stock);
+                    src_today = _getSrcBar(leg_date, a.stock);
                     tradable = _isTradableAt(leg_date, a.stock, leg_is_buy);
                 }
             } else {
                 // A leg stamped outside the member trading object (a replay clamp): fall back to
                 // the axis-day bar
                 price = _getOpenPrice(leg_date, a.stock);
+                src_today = _getSrcBar(leg_date, a.stock);
                 tradable = _isTradableAt(leg_date, a.stock, leg_is_buy);
             }
         }
@@ -1148,15 +1158,20 @@ void MultiSystem::_executePendingCalibration(const Datetime& date, KQuery::KType
             if (a.kind == CalibrationKind::SUB_SELL) {
                 double num = std::min(a.number, sub_tm->getPosition(leg_date, a.stock).number);
                 if (num > 0.0) {
-                    sub_tm->sell(leg_date, a.stock, price, num, 0.0, 0.0, price, PART_PORTFOLIO,
-                                 "MultiSystem");
+                    price_t exec_price = _slippagePrice(a.sys->m_sp, a.stock, leg_date, price,
+                                                        src_today, false, false);
+                    sub_tm->sell(leg_date, a.stock, exec_price, num, 0.0, 0.0, price,
+                                 PART_PORTFOLIO, "MultiSystem");
                 }
             } else {
                 double num = std::min(a.number, sub_tm->getShortPosition(a.stock).number);
                 if (num > 0.0) {
-                    _topUpCoverCash(sub_tm, _mmAutoCheckin(a.sys), leg_date, a.stock, price, num);
-                    sub_tm->buyShort(leg_date, a.stock, price, num, 0.0, 0.0, price, PART_PORTFOLIO,
-                                     "MultiSystem");
+                    price_t exec_price =
+                      _slippagePrice(a.sys->m_sp, a.stock, leg_date, price, src_today, true, true);
+                    _topUpCoverCash(sub_tm, _mmAutoCheckin(a.sys), leg_date, a.stock, exec_price,
+                                    num);
+                    sub_tm->buyShort(leg_date, a.stock, exec_price, num, 0.0, 0.0, price,
+                                     PART_PORTFOLIO, "MultiSystem");
                 }
             }
             continue;
@@ -1168,7 +1183,9 @@ void MultiSystem::_executePendingCalibration(const Datetime& date, KQuery::KType
             double need = a.number;
             double num = std::min(need, m_tm->getPosition(date, a.stock).number);
             if (num > 0.0) {
-                TradeRecord tr = m_tm->sell(date, a.stock, price, num, 0.0, 0.0, price,
+                price_t exec_price =
+                  _slippagePrice(m_sp, a.stock, date, price, src_today, false, false);
+                TradeRecord tr = m_tm->sell(date, a.stock, exec_price, num, 0.0, 0.0, price,
                                             PART_PORTFOLIO, "MultiSystem");
                 if (!tr.isNull()) {
                     out.push_back(tr);
@@ -1188,8 +1205,10 @@ void MultiSystem::_executePendingCalibration(const Datetime& date, KQuery::KType
             double need = a.number;
             double num = std::min(need, m_tm->getShortPosition(a.stock).number);
             if (num > 0.0) {
-                _topUpCoverCash(m_tm, m_auto_checkin, date, a.stock, price, num);
-                TradeRecord tr = m_tm->buyShort(date, a.stock, price, num, 0.0, 0.0, price,
+                price_t exec_price =
+                  _slippagePrice(m_sp, a.stock, date, price, src_today, true, true);
+                _topUpCoverCash(m_tm, m_auto_checkin, date, a.stock, exec_price, num);
+                TradeRecord tr = m_tm->buyShort(date, a.stock, exec_price, num, 0.0, 0.0, price,
                                                 PART_PORTFOLIO, "MultiSystem");
                 if (!tr.isNull()) {
                     out.push_back(tr);
@@ -1291,14 +1310,19 @@ void MultiSystem::_clearSubSystemLedger(const SystemPtr& sys, const Datetime& da
                 }
                 continue;
             }
+            KRecord src_today = _getSrcBar(date, stk);
             double num = sub_tm->getPosition(date, stk).number;
             if (num > 0.0) {
-                sub_tm->sell(date, stk, p, num, 0.0, 0.0, p, PART_PORTFOLIO, "MultiSystem");
+                price_t exec_price =
+                  _slippagePrice(sys->m_sp, stk, date, p, src_today, false, false);
+                sub_tm->sell(date, stk, exec_price, num, 0.0, 0.0, p, PART_PORTFOLIO,
+                             "MultiSystem");
             }
             double short_num = sub_tm->getShortPosition(stk).number;
             if (short_num > 0.0) {
-                _topUpCoverCash(sub_tm, _mmAutoCheckin(sys), date, stk, p, short_num);
-                sub_tm->buyShort(date, stk, p, MAX_DOUBLE, 0.0, 0.0, p, PART_PORTFOLIO,
+                price_t exec_price = _slippagePrice(sys->m_sp, stk, date, p, src_today, true, true);
+                _topUpCoverCash(sub_tm, _mmAutoCheckin(sys), date, stk, exec_price, short_num);
+                sub_tm->buyShort(date, stk, exec_price, MAX_DOUBLE, 0.0, 0.0, p, PART_PORTFOLIO,
                                  "MultiSystem");
             }
         }
@@ -1380,17 +1404,20 @@ void MultiSystem::_liquidateParent(const SystemPtr& sys, const Datetime& date,
             }
             continue;
         }
+        KRecord src_today = _getSrcBar(date, stk);
         if (long_num > 0.0) {
-            TradeRecord tr = m_tm->sell(date, stk, price, long_num, 0.0, 0.0, price, PART_PORTFOLIO,
-                                        "MultiSystem");
+            price_t exec_price = _slippagePrice(m_sp, stk, date, price, src_today, false, false);
+            TradeRecord tr = m_tm->sell(date, stk, exec_price, long_num, 0.0, 0.0, price,
+                                        PART_PORTFOLIO, "MultiSystem");
             if (!tr.isNull()) {
                 out.push_back(tr);
             }
         }
         if (short_num > 0.0) {
             // Cover the short book (MAX_DOUBLE is capped at the actual short)
-            _topUpCoverCash(m_tm, m_auto_checkin, date, stk, price, short_num);
-            TradeRecord tr = m_tm->buyShort(date, stk, price, short_num, 0.0, 0.0, price,
+            price_t exec_price = _slippagePrice(m_sp, stk, date, price, src_today, true, true);
+            _topUpCoverCash(m_tm, m_auto_checkin, date, stk, exec_price, short_num);
+            TradeRecord tr = m_tm->buyShort(date, stk, exec_price, short_num, 0.0, 0.0, price,
                                             PART_PORTFOLIO, "MultiSystem");
             if (!tr.isNull()) {
                 out.push_back(tr);
@@ -1479,11 +1506,16 @@ void MultiSystem::_reduceCompositeToQuota(const SystemPtr& sys, const Datetime& 
             }
             return;
         }
-        sub_tm->sell(date, stk, close_price, num, 0.0, 0.0, close_price, PART_PORTFOLIO,
+        KRecord src_today = _getSrcBar(date, stk);
+        price_t sub_exec =
+          _slippagePrice(sys->m_sp, stk, date, close_price, src_today, false, false);
+        sub_tm->sell(date, stk, sub_exec, num, 0.0, 0.0, close_price, PART_PORTFOLIO,
                      "MultiSystem");
         double parent_num = std::min(num, m_tm->getPosition(date, stk).number);
         if (parent_num > 0.0) {
-            TradeRecord tr = m_tm->sell(date, stk, close_price, parent_num, 0.0, 0.0, close_price,
+            price_t parent_exec =
+              _slippagePrice(m_sp, stk, date, close_price, src_today, false, false);
+            TradeRecord tr = m_tm->sell(date, stk, parent_exec, parent_num, 0.0, 0.0, close_price,
                                         PART_PORTFOLIO, "MultiSystem");
             if (!tr.isNull()) {
                 out_executed.push_back(tr);
@@ -1533,9 +1565,14 @@ void MultiSystem::_reduceCompositeToQuota(const SystemPtr& sys, const Datetime& 
                     sum_parent += a.number;
                 }
             }
-            double sub_target =
-              std::floor(std::min(sum_sub, hold) * keep_ratio / min_num) * min_num;
-            double parent_target = std::floor(sum_parent * keep_ratio / min_num) * min_num;
+            double sub_target = floorToMultiple(std::min(sum_sub, hold) * keep_ratio, min_num);
+            double parent_target = floorToMultiple(sum_parent * keep_ratio, min_num);
+            if (!std::isfinite(sub_target)) {
+                sub_target = 0.0;
+            }
+            if (!std::isfinite(parent_target)) {
+                parent_target = 0.0;
+            }
             parent_target = std::min(parent_target, sub_target);
             trim_kind(stk, CalibrationKind::SUB_SELL, sub_target);
             trim_kind(stk, CalibrationKind::PARENT_SELL, parent_target);
@@ -1577,10 +1614,13 @@ void MultiSystem::_reduceCompositeToQuota(const SystemPtr& sys, const Datetime& 
             }
             if (close_price <= 0.0) {
                 // Suspended: queue the pro-rata leg so the excess is sold at the next quoted open
-                double num = std::floor(hold * ratio / min_num) * min_num;
+                double num = floorToMultiple(hold * ratio, min_num);
                 num = std::min(num, hold);
                 num = std::max(0.0, num - planned);
-                num = std::floor(num / min_num) * min_num;
+                num = floorToMultiple(num, min_num);
+                if (!std::isfinite(num)) {
+                    num = 0.0;
+                }
                 if (num > 0.0) {
                     m_pending_calibration.push_back({CalibrationKind::SUB_SELL, sys, stk, num});
                     double parent_num = std::min(num, m_tm->getPosition(date, stk).number);
@@ -1594,10 +1634,13 @@ void MultiSystem::_reduceCompositeToQuota(const SystemPtr& sys, const Datetime& 
                 }
                 continue;
             }
-            double num = std::floor(value * ratio / close_price / min_num) * min_num;
+            double num = floorToMultiple(value * ratio / close_price, min_num);
             num = std::min(num, hold);
             num = std::max(0.0, num - planned);
-            num = std::floor(num / min_num) * min_num;
+            num = floorToMultiple(num, min_num);
+            if (!std::isfinite(num)) {
+                num = 0.0;
+            }
             sell_part(stk, num, close_price);
         }
     }
@@ -1623,7 +1666,7 @@ void MultiSystem::_reduceCompositeToQuota(const SystemPtr& sys, const Datetime& 
                 continue;
             }
             double held = remaining[stk];
-            if (held < min_num) {
+            if (held < min_num && !nearly_equal(held, min_num)) {
                 continue;
             }
             double num = std::min(min_num, held);
@@ -2122,8 +2165,12 @@ TradeSuggestionList MultiSystem::_netSuggestions(const Datetime& date,
         price_t buy_price{0.0};
         price_t sell_price{0.0};
         price_t clear_price{0.0};
+        SystemPtr sys;
+        bool mirror_same_time{false};
     };
-    std::map<std::pair<Stock, bool>, Leg> legs;
+    // Net mirror and parent legs separately (different SP bases); split mirrors further by timing
+    // and source sub-system so one group's price basis never overwrites another's
+    std::map<std::tuple<Stock, bool, bool, bool, const System*>, Leg> legs;
     for (const auto& s : suggestions) {
         if (s.stock.isNull() || s.plan_price <= 0.0) {
             continue;
@@ -2132,7 +2179,12 @@ TradeSuggestionList MultiSystem::_netSuggestions(const Datetime& date,
             s.type != SuggestionType::CLEAR) {
             continue;
         }
-        Leg& leg = legs[std::make_pair(s.stock, s.short_side)];
+        const bool is_mirror = (s.from == PART_SYSTEM);
+        const bool same_time = is_mirror && s.mirror_same_time;
+        const System* sys_key = is_mirror ? s.sys.get() : nullptr;
+        Leg& leg = legs[std::make_tuple(s.stock, s.short_side, is_mirror, same_time, sys_key)];
+        leg.sys = s.sys;
+        leg.mirror_same_time = same_time;
         double num = std::abs(s.number);
         if (s.type == SuggestionType::BUY) {
             leg.buy += num;
@@ -2150,8 +2202,9 @@ TradeSuggestionList MultiSystem::_netSuggestions(const Datetime& date,
     TradeSuggestionList result;
     HKU_IF_RETURN(!m_tm, result);
     for (const auto& item : legs) {
-        const Stock& stock = item.first.first;
-        const bool short_side = item.first.second;
+        const Stock& stock = std::get<0>(item.first);
+        const bool short_side = std::get<1>(item.first);
+        const bool is_mirror = std::get<2>(item.first);
         const Leg& leg = item.second;
         double current =
           short_side ? m_tm->getShortPosition(stock).number : m_tm->getPosition(date, stock).number;
@@ -2180,17 +2233,66 @@ TradeSuggestionList MultiSystem::_netSuggestions(const Datetime& date,
         }
         TradeSuggestion s;
         s.stock = stock;
+        s.sys = leg.sys;
         s.short_side = short_side;
         s.type = net > 0.0 ? SuggestionType::BUY : SuggestionType::SELL;
         s.number = std::abs(net);
         s.plan_price = price;
+        s.from = is_mirror ? PART_SYSTEM : PART_SIGNAL;
+        s.mirror_same_time = is_mirror && leg.mirror_same_time;
         result.push_back(s);
     }
     return result;
 }
 
+price_t MultiSystem::_slippagePrice(const SlippagePtr& sp, const Stock& stock, const Datetime& date,
+                                    price_t plan_price, const KRecord& src_today, bool buy,
+                                    bool short_side) const {
+    price_t price = plan_price;
+    if (sp) {
+        price = buy ? (short_side ? sp->getRealBuyShortPrice(date, plan_price)
+                                  : sp->getRealBuyPrice(date, plan_price))
+                    : (short_side ? sp->getRealSellShortPrice(date, plan_price)
+                                  : sp->getRealSellPrice(date, plan_price));
+    }
+    if (!std::isfinite(price) || price <= 0.0) {
+        price = plan_price;
+    } else {
+        price = roundEx(price, stock.isNull() ? 2 : stock.precision());
+    }
+    if (src_today.isValid() && (price < src_today.lowPrice || price > src_today.highPrice)) {
+        price = std::min(std::max(price, src_today.lowPrice), src_today.highPrice);
+    }
+    return price;
+}
+
+KRecord MultiSystem::_getSrcBar(const Datetime& date, const Stock& stock) {
+    if (stock.isNull()) {
+        return Null<KRecord>();
+    }
+    KData kdata = _getStockSrcKData(stock);
+    size_t pos = kdata.getPos(date);
+    return pos == Null<size_t>() ? Null<KRecord>() : kdata.getKRecord(pos);
+}
+
+price_t MultiSystem::_suggestionExecPrice(const Datetime& date, const TradeSuggestion& s) {
+    // A same-time mirror keeps the member's real fill price (already SP-adjusted, no fixup clamp)
+    if (s.from == PART_SYSTEM && s.mirror_same_time) {
+        return s.plan_price;
+    }
+    // Parent legs use the parent SP; a mirror leg uses its own sub-system's SP only (never the
+    // parent SP, even when its source system is unknown)
+    SlippagePtr sp = m_sp;
+    if (s.from == PART_SYSTEM) {
+        sp = s.sys ? s.sys->m_sp : SlippagePtr();
+    }
+    return _slippagePrice(sp, s.stock, date, s.plan_price, _getSrcBar(date, s.stock),
+                          s.type == SuggestionType::BUY, s.short_side);
+}
+
 void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestionList& suggestions,
-                                      KQuery::KType ktype, TradeRecordList& out_trades) {
+                                      KQuery::KType ktype, TradeRecordList& out_trades,
+                                      bool check_tradable_all) {
     TradeSuggestionList netted = _netSuggestions(date, suggestions);
     // The parent target is decided here, before any leg is placed, so the attribution can tell an
     // unfilled target from a position that was never intended
@@ -2200,7 +2302,7 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
     // A mode A leg is the parent's own target delta: a bar the parent cannot trade is skipped like
     // a missing quote (the intent is re-sampled at the next rebalancing close). The mode B legs
     // mirror the sub-system fills, which the sub-system itself gated already
-    const bool check_tradable = (m_mode == "A");
+    const bool check_tradable = check_tradable_all;
     // The parent places its own legs, so it has to book the L3 gap like a sub-system would:
     // a size clipped here is the "second ordering friction" the attribution must be able to see
     auto ledger_l3 = [&](const TradeSuggestion& s, bool cut, AttributionDecisionCause cause,
@@ -2218,9 +2320,22 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
         m_ledger_session->recordParentLeg(date, s.stock, s.plan_price, s.short_side, cause,
                                           resolved_in, resolved_out, cut, market_refusal);
     };
+    // The slippage result of a leg is resolved once per batch and reused: the cash feasibility
+    // estimate and the order must share the same price, and a stateful model (e.g. a random
+    // slippage) must not be consumed twice for one leg
+    std::vector<price_t> exec_prices(netted.size(), 0.0);
+    std::vector<bool> exec_priced(netted.size(), false);
+    auto leg_exec_price = [&](size_t i) -> price_t {
+        if (!exec_priced[i]) {
+            exec_prices[i] = _suggestionExecPrice(date, netted[i]);
+            exec_priced[i] = true;
+        }
+        return exec_prices[i];
+    };
     // The cash-generating group runs first (sell a long, open a short) so that the freed cash backs
     // the cash-consuming group (cover a short, buy a long) that runs afterwards
-    for (const auto& s : netted) {
+    for (size_t i = 0; i < netted.size(); ++i) {
+        const TradeSuggestion& s = netted[i];
         if (s.stock.isNull()) {
             continue;
         }
@@ -2239,20 +2354,29 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
         if (num <= 0.0) {
             continue;
         }
-        if (s.short_side && s.type == SuggestionType::SELL) {
+        double min_trade = s.stock.minTradeNumber();
+        if (s.short_side) {
             // A netted short open must still respect the lot size
-            double min_trade = s.stock.minTradeNumber();
             if (min_trade > 0.0) {
-                num = std::floor(num / min_trade) * min_trade;
-                if (num < min_trade) {
+                num = floorToMultiple(num, min_trade);
+                if (!std::isfinite(num) || num < min_trade) {
                     ledger_l3(s, true, AttributionDecisionCause::LotSize, s.number, 0.0);
                     continue;
                 }
             }
+        } else if (min_trade > 0.0) {
+            // A full odd-lot liquidation (CLEAR folded into SELL) is declared as a whole position
+            // sell, which the trade manager accepts without a board-lot check
+            double hold = m_tm->getPosition(date, s.stock).number;
+            if (num < min_trade && !nearly_equal(num, min_trade) && hold > 0.0 &&
+                nearly_equal(num, hold)) {
+                num = MAX_DOUBLE;
+            }
         }
         // No quote (e.g. suspended): a 0-price sell would wipe the holding, skip it
-        AttributionDecisionCause untradable =
-          s.plan_price <= 0.0 ? AttributionDecisionCause::Suspended : AttributionDecisionCause::None;
+        AttributionDecisionCause untradable = s.plan_price <= 0.0
+                                                ? AttributionDecisionCause::Suspended
+                                                : AttributionDecisionCause::None;
         if (untradable == AttributionDecisionCause::None && check_tradable) {
             untradable = _untradableReasonAt(date, s.stock, false);
         }
@@ -2263,9 +2387,10 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
             ledger_l3(s, false, untradable, num, 0.0, true);
             continue;
         }
-        TradeRecord tr = s.short_side ? m_tm->sellShort(date, s.stock, s.plan_price, num, 0.0, 0.0,
+        price_t exec_price = leg_exec_price(i);
+        TradeRecord tr = s.short_side ? m_tm->sellShort(date, s.stock, exec_price, num, 0.0, 0.0,
                                                         s.plan_price, PART_SYSTEM, "MultiSystem")
-                                      : m_tm->sell(date, s.stock, s.plan_price, num, 0.0, 0.0,
+                                      : m_tm->sell(date, s.stock, exec_price, num, 0.0, 0.0,
                                                    s.plan_price, PART_SYSTEM, "MultiSystem");
         if (tr.isNull()) {
             ledger_l3(s, false, AttributionDecisionCause::None, num, 0.0);
@@ -2285,24 +2410,24 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
     // manager leg by leg: a margin-accounted leg pays its margin, a plain one the full notional.
     // The requirement always includes the commission, otherwise the last leg of a topped-up batch
     // is rejected
-    auto buy_cost_total = [&](const TradeSuggestion& s, double qty) {
-        return m_tm->toAccount(s.stock, qty * s.plan_price * s.stock.unit() +
-                                          m_tm->getBuyCost(date, s.stock, s.plan_price, qty).total);
+    auto buy_cost_total = [&](const TradeSuggestion& s, double qty, price_t exec_price) {
+        return m_tm->toAccount(s.stock, qty * exec_price * s.stock.unit() +
+                                          m_tm->getBuyCost(date, s.stock, exec_price, qty).total);
     };
     // The cash an opening of the long leg really pays, exactly like TradeManager::buy does
-    auto leg_cash_need = [&](const TradeSuggestion& s, double qty) {
+    auto leg_cash_need = [&](const TradeSuggestion& s, double qty, price_t exec_price) {
         if (!m_tm->isMarginAccounted(s.stock)) {
-            return buy_cost_total(s, qty);
+            return buy_cost_total(s, qty, exec_price);
         }
         price_t locked =
-          m_tm->getOpenMarginToLock(date, s.stock, s.plan_price, qty, MarginSide::LONG);
+          m_tm->getOpenMarginToLock(date, s.stock, exec_price, qty, MarginSide::LONG);
         // A model reporting no requirement cannot book the holding by margin, so the trade manager
         // falls back to the cash books and the leg pays the full notional
         if (!(locked > 0.0)) {
-            return buy_cost_total(s, qty);
+            return buy_cost_total(s, qty, exec_price);
         }
         return m_tm->toAccount(s.stock,
-                               locked + m_tm->getBuyCost(date, s.stock, s.plan_price, qty).total);
+                               locked + m_tm->getBuyCost(date, s.stock, exec_price, qty).total);
     };
     // The cover quantity of a short leg: capped at the short book and rounded down to board lots.
     // A leg that would leave a remainder below one lot takes the whole book instead: the trade
@@ -2318,15 +2443,20 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
         if (min_trade <= 0.0) {
             return qty;
         }
-        qty = std::floor(qty / min_trade) * min_trade;
-        return (short_num - qty < min_trade) ? short_num : qty;
+        qty = floorToMultiple(qty, min_trade);
+        if (!std::isfinite(qty)) {
+            return 0.0;  // An out-of-range lot quotient: refuse instead of returning a NaN cover
+        }
+        double remainder = short_num - qty;
+        return (remainder < min_trade && !nearly_equal(remainder, min_trade)) ? short_num : qty;
     };
     double need_plain_cover_cash = 0.0;  // only the plain books pay cash for a cover
     // The scale denominator: exactly the cash the long legs pay, i.e. the margin or the full
     // notional. It is also what the optional top-up must deposit, aligned with
     // System::_autoCheckin
     double need_buy_cash = 0.0;
-    for (const auto& s : netted) {
+    for (size_t i = 0; i < netted.size(); ++i) {
+        const TradeSuggestion& s = netted[i];
         if (s.stock.isNull() || s.plan_price <= 0.0) {
             continue;
         }
@@ -2341,7 +2471,7 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
             // A margin-accounted short returns its margin and settles the profit instead of paying
             // the notional, so only the plain books need the cash
             if (m_tm->getShortPosition(s.stock).margin <= 0.0) {
-                need_plain_cover_cash += buy_cost_total(s, qty);
+                need_plain_cover_cash += buy_cost_total(s, qty, leg_exec_price(i));
             }
             continue;
         }
@@ -2349,12 +2479,13 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
         if (min_trade <= 0.0) {
             continue;
         }
-        if (std::floor(s.number / min_trade) * min_trade < min_trade) {
+        double aligned = floorToMultiple(s.number, min_trade);
+        if (!std::isfinite(aligned) || aligned < min_trade) {
             continue;  // Below one lot: the leg is never ordered
         }
         // The requirement is measured on the intent the scale is applied to, not on the lot
         // aligned quantity: flooring twice would leave the batch one lot per leg above the cash
-        need_buy_cash += leg_cash_need(s, s.number);
+        need_buy_cash += leg_cash_need(s, s.number, leg_exec_price(i));
     }
     price_t cash = m_tm->getFunds(date, ktype).cash;
     // The optional top-up (aligned with MoneyManagerBase::auto_checkin): deposit the gap the legs
@@ -2398,12 +2529,14 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
 
     // The short covers: a netted cover buys back the targeted quantity (capped at the current
     // short book)
-    for (const auto& s : netted) {
+    for (size_t i = 0; i < netted.size(); ++i) {
+        const TradeSuggestion& s = netted[i];
         if (s.stock.isNull() || !s.short_side || s.type != SuggestionType::BUY) {
             continue;
         }
-        AttributionDecisionCause untradable =
-          s.plan_price <= 0.0 ? AttributionDecisionCause::Suspended : AttributionDecisionCause::None;
+        AttributionDecisionCause untradable = s.plan_price <= 0.0
+                                                ? AttributionDecisionCause::Suspended
+                                                : AttributionDecisionCause::None;
         if (untradable == AttributionDecisionCause::None && check_tradable) {
             untradable = _untradableReasonAt(date, s.stock, true);
         }
@@ -2427,7 +2560,8 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
         // The requested quantity is the order quantity, not the whole short book: a partial cover
         // must not record the remainder as a cut
         const double requested = num >= MAX_DOUBLE ? short_num : num;
-        TradeRecord tr = m_tm->buyShort(date, s.stock, s.plan_price, num, 0.0, 0.0, s.plan_price,
+        price_t exec_price = leg_exec_price(i);
+        TradeRecord tr = m_tm->buyShort(date, s.stock, exec_price, num, 0.0, 0.0, s.plan_price,
                                         PART_SYSTEM, "MultiSystem");
         if (tr.isNull()) {
             ledger_l3(s, false, AttributionDecisionCause::CashInsufficient, requested, 0.0);
@@ -2440,15 +2574,17 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
         }
     }
 
-    for (const auto& s : netted) {
+    for (size_t i = 0; i < netted.size(); ++i) {
+        const TradeSuggestion& s = netted[i];
         if (s.stock.isNull() || s.type != SuggestionType::BUY || s.short_side) {
             continue;  // The short covers have already run above
         }
         if (s.number <= 0.0) {
             continue;
         }
-        AttributionDecisionCause untradable =
-          s.plan_price <= 0.0 ? AttributionDecisionCause::Suspended : AttributionDecisionCause::None;
+        AttributionDecisionCause untradable = s.plan_price <= 0.0
+                                                ? AttributionDecisionCause::Suspended
+                                                : AttributionDecisionCause::None;
         if (untradable == AttributionDecisionCause::None && check_tradable) {
             untradable = _untradableReasonAt(date, s.stock, true);
         }
@@ -2466,13 +2602,18 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
             ledger_l3(s, false, AttributionDecisionCause::LotSize, s.number, 0.0);
             continue;
         }
-        double qty = std::floor(s.number * cash_scale / min_trade) * min_trade;
+        double qty = floorToMultiple(s.number * cash_scale, min_trade);
+        if (!std::isfinite(qty)) {
+            ledger_l3(s, false, AttributionDecisionCause::LotSize, s.number, 0.0);
+            continue;
+        }
+        price_t exec_price = leg_exec_price(i);
         if (qty >= min_trade && m_tm->isMarginAccounted(s.stock)) {
             // A margin-accounted leg pays only its margin, so the cash on hand buys more than the
             // notional; the cash shrinks after every fill, hence the buying power is re-evaluated
             // leg by leg, otherwise the tail of the batch is rejected by the TM
             constexpr double BUY_POWER_MARGIN = 0.995;
-            double cap_qty = m_tm->getMaxOpenNumber(date, s.stock, s.plan_price,
+            double cap_qty = m_tm->getMaxOpenNumber(date, s.stock, exec_price,
                                                     cash * BUY_POWER_MARGIN, MarginSide::LONG);
             // A model reporting no requirement books the leg by cash: the trade manager decides
             if (cap_qty > 0.0 && cap_qty < qty) {
@@ -2485,14 +2626,15 @@ void MultiSystem::_executeSuggestions(const Datetime& date, const TradeSuggestio
         // The gap between the planned quantity and what the parent account can afford is exactly
         // the second-ordering friction, so it is booked before the order goes out
         if (qty + 1e-9 < s.number) {
-            const bool cash_bound = qty < min_trade && s.number >= min_trade;
+            const bool cash_bound = qty < min_trade && !nearly_equal(qty, min_trade) &&
+                                    (s.number >= min_trade || nearly_equal(s.number, min_trade));
             ledger_l3(s, true,
                       cash_bound ? AttributionDecisionCause::CashInsufficient
                                  : AttributionDecisionCause::LotSize,
                       s.number, std::max(0.0, qty));
         }
-        if (qty >= min_trade) {
-            TradeRecord tr = m_tm->buy(date, s.stock, s.plan_price, qty, 0.0, 0.0, s.plan_price,
+        if (qty >= min_trade || nearly_equal(qty, min_trade)) {
+            TradeRecord tr = m_tm->buy(date, s.stock, exec_price, qty, 0.0, 0.0, s.plan_price,
                                        PART_SYSTEM, "MultiSystem");
             if (tr.isNull()) {
                 ledger_l3(s, false, AttributionDecisionCause::CashInsufficient, qty, 0.0);
@@ -2617,15 +2759,15 @@ MomentResult MultiSystem::runMomentOnOpen(const Datetime& datetime) {
     if (!m_trade_on_close && !m_open_pending_suggestions.empty()) {
         TradeSuggestionList executable;
         TradeSuggestionList retry;
-        // A mode A leg is the parent's own target delta: a bar the parent cannot trade defers the
-        // leg as well (the retried legs are superseded by the newest batch at the next rebalancing
-        // close). The mode B legs mirror the sub-system fills, already gated by the sub-system
-        const bool check_tradable = (m_mode == "A");
+        // A cross-day queued batch (both a parent target leg and a cross-day mirror leg) is
+        // executed at this open: re-price it to this open's market basis and gate on tradability
+        // (the same-open mirror batch never queues here and is gated by the member itself)
         for (auto& s : m_open_pending_suggestions) {
             price_t op = _getOpenPrice(datetime, s.stock);
             const bool pending_is_buy = (s.type == SuggestionType::BUY);
-            if (op > 0.0 && (!check_tradable || _isTradableAt(datetime, s.stock, pending_is_buy))) {
+            if (op > 0.0 && _isTradableAt(datetime, s.stock, pending_is_buy)) {
                 s.plan_price = op;
+                s.mirror_same_time = false;
                 executable.push_back(s);
             } else {
                 retry.push_back(s);  // No quote or not tradable: leave it to the next open
@@ -2633,7 +2775,7 @@ MomentResult MultiSystem::runMomentOnOpen(const Datetime& datetime) {
         }
         KQuery::KType kt = m_kdata.getQuery().kType();
         if (!executable.empty()) {
-            _executeSuggestions(datetime, executable, kt, executed_open);
+            _executeSuggestions(datetime, executable, kt, executed_open, true);
             for (auto& tr : executed_open) {
                 result.tradesOnOpen.push_back(tr);
                 m_trade_list.push_back(tr);
@@ -2736,6 +2878,39 @@ MomentResult MultiSystem::runMomentOnOpen(const Datetime& datetime) {
         }
     }
 
+    // Mode B toc=false: mirror member open fills in this open at the member fill price (no parent
+    // SP) as one batch. Clear the consumed buffer so the close stage does not mirror them again.
+    if (getMode() == "B" && !m_trade_on_close) {
+        TradeSuggestionList suggestions;
+        KQuery::KType kt = m_kdata.getQuery().kType();
+        for (size_t i = 0; i < m_sys_list.size(); ++i) {
+            if (m_open_trades[i].empty()) {
+                continue;
+            }
+            TradeSuggestionList open_sug =
+              _toSuggestions(m_sys_list[i], m_open_trades[i], m_sub_funds_before[i], datetime);
+            m_open_trades[i].clear();
+            for (auto& s : open_sug) {
+                s.mirror_same_time = true;
+                suggestions.push_back(s);
+            }
+        }
+        if (!suggestions.empty()) {
+            const auto ledger_before = suggestions;
+            getAF()->allocateTargets(datetime, m_tm, suggestions, AllocateFundsBase::Weights(),
+                                     m_kdata.getQuery(), getMode());
+            if (m_ledger_session) {
+                m_ledger_session->recordAfRewrite(datetime, ledger_before, suggestions);
+            }
+            TradeRecordList mirror_trades;
+            _executeSuggestions(datetime, suggestions, kt, mirror_trades);
+            for (auto& tr : mirror_trades) {
+                result.tradesOnOpen.push_back(tr);
+                m_trade_list.push_back(tr);
+            }
+        }
+    }
+
     // The turnover of the rebalancing executions at this open: the deferred calibration legs (a
     // toc=false rebalancing or a toc=true suspended close), a batch queued on a rebalancing close
     // and the mode C fills (a continuous-mirror batch of the modes A/B is not rebalancing turnover
@@ -2751,9 +2926,9 @@ MomentResult MultiSystem::runMomentOnOpen(const Datetime& datetime) {
             if (m_open_pending_adjust) {
                 adjust_date = pending_date;
                 assets = pending_assets;
-            } else if (getMode() == "C") {
-                // The mode C surfaced fills keep the last rebalance attribution; a mirror-only
-                // batch of the modes A / B is not rebalancing turnover and is not recorded
+            } else if (getMode() == "C" || getMode() == "B") {
+                // The mode C surfaced fills and the mode B open mirrors keep the last rebalance
+                // attribution; a mirror on a non-rebalancing day is not rebalancing turnover
                 adjust_date = m_open_turnover_date;
                 assets = m_open_turnover_assets;
             }
@@ -3132,6 +3307,18 @@ TradeRecordList MultiSystem::_closePhase(const Datetime& datetime) {
         return executed;
     }
 
+    // A member's open fill reaching the parent at the close is a cross-time mirror: it is repriced
+    // at the parent's close basis with the member's own SP. Without a close quote the member's fill
+    // price stays the basis instead of a 0 plan price dropping the leg
+    auto apply_close_mirror_basis = [&](TradeSuggestion& s) {
+        price_t close_price = _getClosePrice(datetime, s.stock);
+        if (close_price > 0.0) {
+            s.plan_price = close_price;
+            s.mirror_same_time = false;
+        } else {
+            s.mirror_same_time = true;
+        }
+    };
     double parent_total_assets = m_tm->getFunds(datetime, ktype).total_assets();
     for (size_t i = 0; i < m_sys_list.size(); ++i) {
         SystemPtr sys = m_sys_list[i];
@@ -3199,6 +3386,7 @@ TradeRecordList MultiSystem::_closePhase(const Datetime& datetime) {
                 TradeSuggestionList subsug =
                   _toSuggestions(sys, open_trades, m_sub_funds_before[i], datetime);
                 for (auto& s : subsug) {
+                    apply_close_mirror_basis(s);
                     suggestions.push_back(s);
                 }
             }
@@ -3210,12 +3398,21 @@ TradeRecordList MultiSystem::_closePhase(const Datetime& datetime) {
         // trade (the immediate buy/sell), it is merged and translated into the parent suggestion
         // (mode A/B share this glue). The open buffer is consumed once merged, to avoid the
         // duplicate merging when the close is driven multiple times in the same day.
-        TradeRecordList sub_trades = m_open_trades[i];
+        TradeRecordList open_trades = m_open_trades[i];
         m_open_trades[i].clear();
-        sub_trades.insert(sub_trades.end(), sub.tradesOnClose.begin(), sub.tradesOnClose.end());
+        if (!open_trades.empty()) {
+            // A member's open fill reached the parent at the close: cross-time mirror
+            TradeSuggestionList open_sug =
+              _toSuggestions(sys, open_trades, m_sub_funds_before[i], datetime);
+            for (auto& s : open_sug) {
+                apply_close_mirror_basis(s);
+                suggestions.push_back(s);
+            }
+        }
         TradeSuggestionList subsug =
-          _toSuggestions(sys, sub_trades, m_sub_funds_before[i], datetime);
+          _toSuggestions(sys, sub.tradesOnClose, m_sub_funds_before[i], datetime);
         for (auto& s : subsug) {
+            s.mirror_same_time = true;
             suggestions.push_back(s);
         }
         SubSystemContext ctx;
@@ -3455,7 +3652,7 @@ TradeRecordList MultiSystem::_closePhaseModeA(const Datetime& datetime, bool is_
     }
     if (m_trade_on_close) {
         if (!suggestions.empty()) {
-            _executeSuggestions(datetime, suggestions, ktype, executed);
+            _executeSuggestions(datetime, suggestions, ktype, executed, true);
         }
     } else if (!suggestions.empty()) {
         _queueOpenPending(datetime, suggestions, is_adjust);
@@ -3921,8 +4118,10 @@ void MultiSystem::_forceSellSubTree(const SystemPtr& sys, const Datetime& date, 
         if (price <= 0.0 || !_isTradableAt(date, stk, false)) {
             continue;  // No quote or not tradable: the liquidation is left to the next session
         }
+        price_t exec_price =
+          _slippagePrice(m_sp, stk, date, price, _getSrcBar(date, stk), false, false);
         TradeRecord tr =
-          m_tm->sell(date, stk, price, num, 0.0, 0.0, price, PART_PORTFOLIO, "MultiSystem");
+          m_tm->sell(date, stk, exec_price, num, 0.0, 0.0, price, PART_PORTFOLIO, "MultiSystem");
         if (!tr.isNull()) {
             out.push_back(tr);
         }
@@ -4435,8 +4634,7 @@ price_t MultiSystem::_getLastClosePrice(const Datetime& date, const Stock& stock
     return lo == 0 ? 0.0 : kdata.getKRecord(lo - 1).closePrice;
 }
 
-AttributionDecisionCause MultiSystem::_untradableReason(const KRecord& today,
-                                                        const KRecord* preday,
+AttributionDecisionCause MultiSystem::_untradableReason(const KRecord& today, const KRecord* preday,
                                                         bool is_buy) const {
     // A one-price bar is either a one-price board or a padded suspension bar; the board locks out
     // only one side, so the fill follows the System entry guards
@@ -4452,8 +4650,9 @@ AttributionDecisionCause MultiSystem::_untradableReason(const KRecord& today,
         }
     }
     // A bar without any trade carries no fill (a padded suspension bar, or a zero-volume minute)
-    return today.transAmount != 0.0 && today.transCount != 0.0 ? AttributionDecisionCause::None
-                                                               : AttributionDecisionCause::Suspended;
+    return today.transAmount != 0.0 && today.transCount != 0.0
+             ? AttributionDecisionCause::None
+             : AttributionDecisionCause::Suspended;
 }
 
 bool MultiSystem::_isTradableBar(const KRecord& today, const KRecord* preday, bool is_buy) const {
@@ -4545,13 +4744,15 @@ TradeRecordList MultiSystem::_forceSellDelisted(const Datetime& date) {
         if (kdata.empty()) {
             continue;
         }
-        price_t price = kdata.getKRecord(kdata.size() - 1).closePrice;
+        KRecord src_today = kdata.getKRecord(kdata.size() - 1);
+        price_t price = src_today.closePrice;
+        price_t exec_price = _slippagePrice(m_sp, pos.stock, date, price, src_today, false, false);
         // The shadow books of the sub-systems must be flattened as well
         for (auto& sys : m_sys_list) {
-            _clearStockInSubTree(sys, pos.stock, date, price, "DELIST");
+            _clearStockInSubTree(sys, pos.stock, date, price, src_today, "DELIST");
         }
-        TradeRecord tr =
-          m_tm->sell(date, pos.stock, price, MAX_DOUBLE, 0.0, 0.0, price, PART_SYSTEM, "DELIST");
+        TradeRecord tr = m_tm->sell(date, pos.stock, exec_price, MAX_DOUBLE, 0.0, 0.0, price,
+                                    PART_SYSTEM, "DELIST");
         if (!tr.isNull()) {
             result.push_back(tr);
         }
@@ -4570,13 +4771,15 @@ TradeRecordList MultiSystem::_forceSellDelisted(const Datetime& date) {
         if (kdata.empty()) {
             continue;
         }
-        price_t price = kdata.getKRecord(kdata.size() - 1).closePrice;
+        KRecord src_today = kdata.getKRecord(kdata.size() - 1);
+        price_t price = src_today.closePrice;
+        price_t exec_price = _slippagePrice(m_sp, pos.stock, date, price, src_today, true, true);
         // The shadow books of the sub-systems must be flattened as well
         for (auto& sys : m_sys_list) {
-            _clearStockInSubTree(sys, pos.stock, date, price, "DELIST");
+            _clearStockInSubTree(sys, pos.stock, date, price, src_today, "DELIST");
         }
-        _topUpCoverCash(m_tm, m_auto_checkin, date, pos.stock, price, pos.number);
-        TradeRecord tr = m_tm->buyShort(date, pos.stock, price, MAX_DOUBLE, 0.0, 0.0, price,
+        _topUpCoverCash(m_tm, m_auto_checkin, date, pos.stock, exec_price, pos.number);
+        TradeRecord tr = m_tm->buyShort(date, pos.stock, exec_price, MAX_DOUBLE, 0.0, 0.0, price,
                                         PART_SYSTEM, "DELIST");
         if (!tr.isNull()) {
             result.push_back(tr);
@@ -4586,27 +4789,35 @@ TradeRecordList MultiSystem::_forceSellDelisted(const Datetime& date) {
 }
 
 void MultiSystem::_clearStockInSubTree(const SystemPtr& sys, const Stock& stock,
-                                       const Datetime& date, price_t price, const string& remark) {
+                                       const Datetime& date, price_t price,
+                                       const KRecord& src_today, const string& remark) {
     if (!sys) {
         return;
     }
     TMPtr tm = sys->getTM();
     if (tm && tm != m_tm) {
         // The member-side legs book at the member-visible time: this runs before the same-day
-        // drive, which is shifted before the raw day (see _subLegDate)
+        // drive, which is shifted before the raw day (see _subLegDate). The clamp bar stays the
+        // caller's price-source bar: a delisted instrument has no bar at this date, and a
+        // margin-call price comes from the axis-day open
         Datetime sub_date = _subLegDate(sys, date);
         if (tm->getPosition(sub_date, stock).number > 0.0) {
-            tm->sell(sub_date, stock, price, MAX_DOUBLE, 0.0, 0.0, price, PART_PORTFOLIO, remark);
+            price_t exec_price =
+              _slippagePrice(sys->m_sp, stock, sub_date, price, src_today, false, false);
+            tm->sell(sub_date, stock, exec_price, MAX_DOUBLE, 0.0, 0.0, price, PART_PORTFOLIO,
+                     remark);
         }
         double short_num = tm->getShortPosition(stock).number;
         if (short_num > 0.0) {
-            _topUpCoverCash(tm, _mmAutoCheckin(sys), sub_date, stock, price, short_num);
-            tm->buyShort(sub_date, stock, price, MAX_DOUBLE, 0.0, 0.0, price, PART_PORTFOLIO,
+            price_t exec_price =
+              _slippagePrice(sys->m_sp, stock, sub_date, price, src_today, true, true);
+            _topUpCoverCash(tm, _mmAutoCheckin(sys), sub_date, stock, exec_price, short_num);
+            tm->buyShort(sub_date, stock, exec_price, MAX_DOUBLE, 0.0, 0.0, price, PART_PORTFOLIO,
                          remark);
         }
     }
     for (auto& sub : sys->getSubSystemList()) {
-        _clearStockInSubTree(sub, stock, date, price, remark);
+        _clearStockInSubTree(sub, stock, date, price, src_today, remark);
     }
 }
 
@@ -4636,17 +4847,22 @@ TradeRecordList MultiSystem::_liquidateParentOnOpen(const Datetime& date) {
         }
         // The shadow books follow the parent: a member must not keep a position the real account
         // no longer holds (the delisting path takes the same measure)
+        KRecord src_today = _getSrcBar(date, pos.stock);
         for (auto& sys : m_sys_list) {
-            _clearStockInSubTree(sys, pos.stock, date, price, "MARGIN_CALL");
+            _clearStockInSubTree(sys, pos.stock, date, price, src_today, "MARGIN_CALL");
         }
         TradeRecord tr;
         if (is_long) {
-            tr = m_tm->sell(date, pos.stock, price, MAX_DOUBLE, 0.0, 0.0, price, PART_SYSTEM,
+            price_t exec_price =
+              _slippagePrice(m_sp, pos.stock, date, price, src_today, false, false);
+            tr = m_tm->sell(date, pos.stock, exec_price, MAX_DOUBLE, 0.0, 0.0, price, PART_SYSTEM,
                             "MARGIN_CALL");
         } else {
-            _topUpCoverCash(m_tm, m_auto_checkin, date, pos.stock, price, pos.number);
-            tr = m_tm->buyShort(date, pos.stock, price, MAX_DOUBLE, 0.0, 0.0, price, PART_SYSTEM,
-                                "MARGIN_CALL");
+            price_t exec_price =
+              _slippagePrice(m_sp, pos.stock, date, price, src_today, true, true);
+            _topUpCoverCash(m_tm, m_auto_checkin, date, pos.stock, exec_price, pos.number);
+            tr = m_tm->buyShort(date, pos.stock, exec_price, MAX_DOUBLE, 0.0, 0.0, price,
+                                PART_SYSTEM, "MARGIN_CALL");
         }
         if (!tr.isNull()) {
             result.push_back(tr);

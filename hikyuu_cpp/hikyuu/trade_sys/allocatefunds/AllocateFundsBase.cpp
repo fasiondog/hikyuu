@@ -524,6 +524,8 @@ void AllocateFundsBase::_toTargets(const Datetime& date, const TradeManagerPtr& 
         double cur_net = cur_long - cur_short;
         double delta = target_shares - cur_net;
         double min_trade = stock.minTradeNumber();
+        double abs_delta = std::fabs(delta);
+        double aligned = (min_trade > 0.0) ? floorToMultiple(abs_delta, min_trade) : abs_delta;
         auto make = [&](SuggestionType type, double number, bool short_side) {
             TradeSuggestion o;
             o.stock = stock;
@@ -544,7 +546,7 @@ void AllocateFundsBase::_toTargets(const Datetime& date, const TradeManagerPtr& 
             orders.push_back(make(SuggestionType::BUY, cur_short, true));
             continue;
         }
-        if (min_trade > 0.0 && std::fabs(delta) < min_trade) {
+        if (min_trade > 0.0 && abs_delta < min_trade && !nearly_equal(abs_delta, min_trade)) {
             // Below one lot: no trade — except a clearance (a flat target), otherwise a residual
             // position below one lot would stay untradable forever (the skip would always fire)
             if (delta == 0.0 || target_shares != 0.0) {
@@ -557,26 +559,44 @@ void AllocateFundsBase::_toTargets(const Datetime& date, const TradeManagerPtr& 
             }
             continue;
         }
+        if (delta == 0.0) {
+            continue;
+        }
+        // A non-finite aligned delta is a dirty quote/position; skip instead of emitting NaN
+        if (min_trade > 0.0 && target_shares != 0.0 &&
+            (!std::isfinite(aligned) || aligned < min_trade)) {
+            continue;
+        }
+        // A flat target closes the entire position without board-lot rounding
+        double qty = (target_shares == 0.0) ? abs_delta : aligned;
         if (cur_net >= 0.0 && target_shares >= 0.0) {
             if (delta > 0.0) {
-                orders.push_back(make(SuggestionType::BUY, delta, false));
+                orders.push_back(make(SuggestionType::BUY, qty, false));
             } else {
-                orders.push_back(make(SuggestionType::SELL, -delta, false));
+                orders.push_back(make(SuggestionType::SELL, qty, false));
             }
         } else if (cur_net <= 0.0 && target_shares <= 0.0) {
             if (delta > 0.0) {
-                orders.push_back(make(SuggestionType::BUY, delta, true));  // cover
+                orders.push_back(make(SuggestionType::BUY, qty, true));  // cover
             } else {
-                orders.push_back(make(SuggestionType::SELL, -delta, true));  // add short
+                orders.push_back(make(SuggestionType::SELL, qty, true));  // add short
             }
         } else if (cur_net > 0.0 && target_shares < 0.0) {
             // Long -> short: sell the long, then open the short
             orders.push_back(make(SuggestionType::SELL, cur_long, false));
-            orders.push_back(make(SuggestionType::SELL, -target_shares, true));
+            double target_qty =
+              (min_trade > 0.0) ? floorToMultiple(-target_shares, min_trade) : -target_shares;
+            if (std::isfinite(target_qty) && (min_trade <= 0.0 || target_qty >= min_trade)) {
+                orders.push_back(make(SuggestionType::SELL, target_qty, true));
+            }
         } else {
             // Short -> long: cover the short, then buy the long
             orders.push_back(make(SuggestionType::BUY, cur_short, true));
-            orders.push_back(make(SuggestionType::BUY, target_shares, false));
+            double target_qty =
+              (min_trade > 0.0) ? floorToMultiple(target_shares, min_trade) : target_shares;
+            if (std::isfinite(target_qty) && (min_trade <= 0.0 || target_qty >= min_trade)) {
+                orders.push_back(make(SuggestionType::BUY, target_qty, false));
+            }
         }
     }
     // The exchange rules: an opening order (a long buy / a short sell / a short cover) must be a
@@ -588,9 +608,10 @@ void AllocateFundsBase::_toTargets(const Datetime& date, const TradeManagerPtr& 
         const bool needs_lot =
           (o.type == SuggestionType::BUY) || (o.type == SuggestionType::SELL && o.short_side);
         double min_trade = o.stock.minTradeNumber();
-        if (needs_lot && min_trade > 0.0 && o.number < min_trade) {
-            HKU_DEBUG("Skip the opening leg of {} ({:.0f}), it is below one lot",
-                      o.stock.market_code(), o.number);
+        if (needs_lot && min_trade > 0.0 && o.number < min_trade &&
+            !nearly_equal(o.number, min_trade)) {
+            HKU_DEBUG("Skip the opening leg of {} ({}), it is below one lot", o.stock.market_code(),
+                      o.number);
             continue;
         }
         filtered.push_back(o);
@@ -639,7 +660,15 @@ void AllocateFundsBase::_checkRisk(const Datetime& date, const TradeManagerPtr& 
               (s.plan_price > 0.0)
                 ? cap / (tm ? tm->toAccount(s.stock, s.plan_price * u) : s.plan_price * u)
                 : 0.0;
-            s.number = max_shares > current ? max_shares - current : 0.0;
+            double clipped = max_shares > current ? max_shares - current : 0.0;
+            double min_trade = s.stock.minTradeNumber();
+            if (clipped > 0.0 && min_trade > 0.0) {
+                clipped = floorToMultiple(clipped, min_trade);
+            }
+            if (!std::isfinite(clipped) || (min_trade > 0.0 && clipped < min_trade)) {
+                clipped = 0.0;
+            }
+            s.number = clipped;
             s.plan_cash = s.number * s.plan_price * u;  // Keep the exposed suggestion consistent
         }
     }

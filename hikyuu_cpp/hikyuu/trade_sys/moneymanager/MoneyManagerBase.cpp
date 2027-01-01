@@ -13,6 +13,7 @@
 
 #include "hikyuu/plugin/interface/AttributionRecorderInterface.h"
 #include "hikyuu/StockManager.h"
+#include "hikyuu/utilities/arithmetic.h"
 
 namespace hku {
 
@@ -177,8 +178,8 @@ double MoneyManagerBase::getSellNumber(const Datetime& datetime, const Stock& st
         // The stop-loss liquidation cannot close the T+n locked shares either
         const double liquidate = _capSellNumber(datetime, stock, MAX_DOUBLE);
         const double held = m_tm->getHoldNumber(datetime, stock);
-        intent_id = mm_record_intent(ledger, datetime, stock, from, -MAX_DOUBLE, price, false,
-                                     -held);
+        intent_id =
+          mm_record_intent(ledger, datetime, stock, from, -MAX_DOUBLE, price, false, -held);
         if (ledger) {
             // The target is flat: the shares the T+n lock holds back are a gap, not a position
             // the strategy wants to keep
@@ -245,7 +246,8 @@ double MoneyManagerBase::_capSellNumber(const Datetime& datetime, const Stock& s
     double sellable = m_tm->getHoldNumber(datetime, stock) - locked;
     // A part below minTradeNumber (e.g. the odd lot left by a dividend) would be rejected by the
     // trade manager, so treat it as nothing sellable
-    HKU_IF_RETURN(sellable < stock.minTradeNumber(), 0.0);
+    double min_trade = stock.minTradeNumber();
+    HKU_IF_RETURN(sellable < min_trade && !nearly_equal(sellable, min_trade), 0.0);
     return n > sellable ? sellable : n;
 }
 
@@ -293,7 +295,7 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
       datetime, stock.market_code(), stock.name(), price, getSystemPartName(from));
 
     // A NaN risk (e.g. from a NaN stop-loss price) fails the "risk <= 0.0" test and would be
-    // propagated down to the int64_t cast of the trade quantity
+    // propagated into the computed trade quantity
     HKU_INFO_IF_RETURN(!(risk > 0.0), 0.0,
                        "risk not positive (Maybe single-line price board, can ignored)! "
                        "Datetime({}) Stock({} {}) price({:<.3f}) risk({:<.2f}) Part({})",
@@ -314,15 +316,14 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
 
     double n = _getBuyNumber(datetime, stock, price, risk, from);
     auto* ledger = m_attribution_recorder;
-    uint16_t intent_id =
-      mm_record_intent(ledger, datetime, stock, from, n, price, false);
+    uint16_t intent_id = mm_record_intent(ledger, datetime, stock, from, n, price, false);
     if (ledger && std::isfinite(n)) {
         const auto hold = m_tm->getHoldNumber(datetime, stock);
         const auto short_hold = m_tm->getShortHoldNumber(datetime, stock);
         ledger->recordMoneyManagerTarget(datetime, stock, hold + n, short_hold, false);
     }
     double min_trade = stock.minTradeNumber();
-    if (n < min_trade) {
+    if (n < min_trade && !nearly_equal(n, min_trade)) {
         HKU_TRACE("Ignore! Is less than the minimum number of transactions({:<.4f}<{}) {}", n,
                   min_trade, stock.market_code());
         if (ledger) {
@@ -331,8 +332,7 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
         return 0.0;
     }
 
-    // A non-finite quotient (NaN, or a division by a dirty minTradeNumber) and an out-of-range
-    // one both make the int64_t cast below undefined behaviour
+    // Keep the lot quotient finite and in range so floorToMultiple below never returns NaN
     double lot_count = n / min_trade;
     HKU_WARN_IF_RETURN(
       !std::isfinite(lot_count) || !(lot_count >= 0.0) || lot_count > MAX_INT64_CAST_VALUE, 0.0,
@@ -342,9 +342,9 @@ double MoneyManagerBase::getBuyNumber(const Datetime& datetime, const Stock& sto
 
     // Convert it into an integer multiple of the minimum trade quantity
     const double before_lot = n;
-    n = int64_t(lot_count) * min_trade;
+    n = floorToMultiple(n, min_trade);
     // Only a real alignment is worth a record: a no-op would just noise the chain
-    if (n != before_lot) {
+    if (!nearly_equal(n, before_lot)) {
         mm_record_cut(ledger, datetime, stock, before_lot, n, price, false,
                       AttributionDecisionCause::LotSize, true, intent_id);
     }
@@ -429,18 +429,17 @@ double MoneyManagerBase::getSellShortNumber(const Datetime& datetime, const Stoc
 
     double n = _getSellShortNumber(datetime, stock, price, risk, from);
     auto* ledger = m_attribution_recorder;
-    uint16_t intent_id =
-      mm_record_intent(ledger, datetime, stock, from, n, price, true);
+    uint16_t intent_id = mm_record_intent(ledger, datetime, stock, from, n, price, true);
     if (ledger && std::isfinite(n)) {
         const auto hold = m_tm->getHoldNumber(datetime, stock);
         const auto short_hold = m_tm->getShortHoldNumber(datetime, stock);
         ledger->recordMoneyManagerTarget(datetime, stock, hold, short_hold + n, false);
     }
 
-    // Align to the lot size and clamp to maxTradeNumber, mirroring getBuyNumber: the trade
-    // manager rejects a fractional or an oversized quantity
+    // Align to minTradeNumber and cap at maxTradeNumber, mirroring getBuyNumber (TM itself only
+    // checks the min/max bounds, not lot multiples)
     double min_trade = stock.minTradeNumber();
-    if (n < min_trade) {
+    if (n < min_trade && !nearly_equal(n, min_trade)) {
         HKU_TRACE("Ignore! Is less than the minimum number of transactions({:<.4f}<{}) {}", n,
                   min_trade, stock.market_code());
         if (ledger) {
@@ -457,8 +456,8 @@ double MoneyManagerBase::getSellShortNumber(const Datetime& datetime, const Stoc
       datetime, stock.market_code(), stock.name(), price, n, min_trade);
 
     const double before_lot = n;
-    n = int64_t(lot_count) * min_trade;
-    if (n != before_lot) {
+    n = floorToMultiple(n, min_trade);
+    if (!nearly_equal(n, before_lot)) {
         mm_record_cut(ledger, datetime, stock, before_lot, n, price, true,
                       AttributionDecisionCause::LotSize, true, intent_id);
     }
