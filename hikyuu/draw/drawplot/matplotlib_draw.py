@@ -8,11 +8,11 @@ import os
 import logging
 import numpy as np
 import matplotlib
-import seaborn as sns
 import math
 from typing import Union
 from matplotlib.pylab import Rectangle, gca, gcf, figure, ylabel, axes, draw
 from matplotlib import rcParams
+from matplotlib.colors import TwoSlopeNorm
 from matplotlib.font_manager import FontManager, _log as fm_logger
 from matplotlib.lines import Line2D, TICKLEFT, TICKRIGHT
 from matplotlib.ticker import FuncFormatter, FixedLocator
@@ -513,6 +513,27 @@ def ibar(
     # draw()
 
 
+def _draw_heatmap(axes, pivot_data, annot_matrix, vmin, vmax):
+    """Draw an annotated year-month return heatmap with a colorbar centered at 0."""
+    data = np.ma.masked_invalid(pivot_data.to_numpy(dtype=float))
+    im = axes.imshow(data, cmap='RdYlGn_r', norm=TwoSlopeNorm(vcenter=0, vmin=vmin, vmax=vmax), aspect='auto')
+    axes.set_xticks(range(len(pivot_data.columns)))
+    axes.set_xticklabels([str(c) for c in pivot_data.columns])
+    axes.set_yticks(range(len(pivot_data.index)))
+    axes.set_yticklabels([str(y) for y in pivot_data.index], rotation=0)
+    multiline = any('\n' in text for row in annot_matrix for text in row)
+    text_kwargs = {'fontsize': 7, 'linespacing': 1.3} if multiline else {}
+    for i in range(data.shape[0]):
+        for j in range(data.shape[1]):
+            value = data[i, j]
+            if annot_matrix[i][j] and not np.ma.is_masked(value):
+                r, g, b, _ = im.cmap(im.norm(value))
+                luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                color = 'white' if luminance < 0.4 else 'black'
+                axes.text(j, i, annot_matrix[i][j], ha='center', va='center', color=color, **text_kwargs)
+    axes.figure.colorbar(im, ax=axes)
+
+
 def iheatmap(ind, axes=None):
     """
     Draw the year-month return heatmap of the indicator
@@ -560,7 +581,11 @@ def iheatmap(ind, axes=None):
 
     pivot_data = monthly.pivot_table(index='year', columns='month', values='return')
 
-    sns.heatmap(pivot_data, cmap='RdYlGn_r', center=0, annot=True, fmt="<.2f", ax=axes)
+    annot_matrix = [[f'{v:.2f}' if np.isfinite(v) else '' for v in row]
+                    for row in pivot_data.to_numpy(dtype=float)]
+    max_abs_return = monthly['return'].abs().max()
+    v_limit = max(max_abs_return, 5)
+    _draw_heatmap(axes, pivot_data, annot_matrix, -v_limit, v_limit)
     # Set the title and the axis labels
     axes.set_title(htr('Year-Month Return (%) Heatmap'))
     axes.set_xlabel(htr('Month'))
@@ -1113,7 +1138,7 @@ def tm_heatmap(tm, start_date, end_date=None, axes=None, show_high_low=False):
     max_abs_return = monthly['return'].abs().max()
     v_limit = max(max_abs_return, 5)
 
-    sns.heatmap(pivot_data, cmap='RdYlGn_r', center=0, vmin=-v_limit, vmax=v_limit, annot=annot_matrix, fmt='', ax=axes)
+    _draw_heatmap(axes, pivot_data, annot_matrix, -v_limit, v_limit)
     # Set the title and the axis labels
     axes.set_title(htr('{} Year-Month Return (%) Heatmap').format(tm.name))
     axes.set_xlabel(htr('Month'))
