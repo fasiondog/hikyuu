@@ -566,6 +566,17 @@ KData Strategy::getLastKData(const Stock& stk, size_t lastnum, const KQuery::KTy
     return ret;
 }
 
+/** Floor a positive order quantity to lots without exceeding the requested quantity (the grid
+ *  value may exceed it by a few ULPs, which would make an exact close sell more than the holding)
+ */
+static double floorOrderNumber(double number, double unit) {
+    double aligned = floorToMultiple(number, unit);
+    if (std::isfinite(aligned) && aligned > number) {
+        return number;
+    }
+    return aligned;
+}
+
 TradeRecord Strategy::order(const Stock& stk, double num, const string& remark) {
     TradeRecord ret;
     HKU_ASSERT(m_tm);
@@ -583,7 +594,7 @@ TradeRecord Strategy::order(const Stock& stk, double num, const string& remark) 
         //                    "Ignore! {} {} order num({}) is less than min trade number({})!",
         //                    stk.market_code(), stk.name(), num, min_trade_num);
         HKU_IF_RETURN(num < min_trade_num, ret);
-        double buy_num = truncToMultiple(num, min_trade_num);
+        double buy_num = floorOrderNumber(num, min_trade_num);
         HKU_WARN_IF_RETURN(!std::isfinite(buy_num), ret,
                            "{} {} order num({}) is not representable!", stk.market_code(),
                            stk.name(), num);
@@ -612,7 +623,7 @@ TradeRecord Strategy::order(const Stock& stk, double num, const string& remark) 
                                    stk.market_code(), stk.name());
                 closed = hold;
             } else {
-                double close_num = truncToMultiple(abs_num, min_trade_num);
+                double close_num = floorOrderNumber(abs_num, min_trade_num);
                 HKU_WARN_IF_RETURN(!std::isfinite(close_num), ret,
                                    "{} {} order num({}) is not representable!", stk.market_code(),
                                    stk.name(), abs_num);
@@ -627,7 +638,7 @@ TradeRecord Strategy::order(const Stock& stk, double num, const string& remark) 
                 }
                 closed = close_num;
             }
-            double short_num = truncToMultiple(abs_num - closed, min_trade_num);
+            double short_num = floorOrderNumber(abs_num - closed, min_trade_num);
             HKU_WARN_IF_RETURN(!std::isfinite(short_num), ret,
                                "{} {} order num({}) is not representable!", stk.market_code(),
                                stk.name(), abs_num);
@@ -644,7 +655,7 @@ TradeRecord Strategy::order(const Stock& stk, double num, const string& remark) 
             }
             return ret;
         }
-        double sell_num = truncToMultiple(abs_num, min_trade_num);
+        double sell_num = floorOrderNumber(abs_num, min_trade_num);
         HKU_WARN_IF_RETURN(!std::isfinite(sell_num), ret,
                            "{} {} order num({}) is not representable!", stk.market_code(),
                            stk.name(), abs_num);
@@ -689,7 +700,7 @@ TradeRecord Strategy::orderValue(const Stock& stk, price_t value, const string& 
     if (value > 0.0) {
         // Convert it into an integer multiple of the minimum trade quantity
         // (consistent with the MoneyManagerBase::getBuyNumber convention)
-        double n = truncToMultiple(value / price, min_trade);
+        double n = floorOrderNumber(value / price, min_trade);
         HKU_WARN_IF_RETURN(!std::isfinite(n), ret,
                            "{} {} order value({}) is not representable at price({})!",
                            stk.market_code(), stk.name(), value, price);

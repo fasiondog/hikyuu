@@ -180,4 +180,38 @@ TEST_CASE("test_Strategy_orderValue_overflow") {
     CHECK_EQ(tr.business, BUSINESS_INVALID);
 }
 
+/** @par Test points */
+TEST_CASE("test_Strategy_order_fractional_lot") {
+    KRecord today_bar(Datetime::now());
+    today_bar.openPrice = today_bar.highPrice = today_bar.lowPrice = today_bar.closePrice = 10.0;
+
+    Stock stock("TEST", "FRAC", "Fractional Lot Test", 1, true, Datetime(199001010000),
+                Datetime(209901010000), 0.01, 0.01, 2, 100, 1000000);
+    stock.minTradeNumber(0.1);
+    stock.setKRecordList({today_bar}, KQuery::DAY);
+    REQUIRE_UNARY(!stock.isNull());
+
+    Strategy strategy("test_Strategy_order_fractional_lot");
+    auto tm = crtTM(Datetime(200001010000), 1000000.0, TC_Zero());
+    strategy.setTM(tm);
+
+    /** @arg 0.7 @0.1 keeps the 7th lot despite 0.7 / 0.1 being 6.999... */
+    TradeRecord tr = strategy.order(stock, 0.7);
+    CHECK_EQ(tr.business, BUSINESS_BUY);
+    CHECK_EQ(tr.number, doctest::Approx(0.7));
+
+    /** @arg selling the exact fractional holding does not exceed it by a ULP */
+    tm->sell(Datetime::now(), stock, 10.0, MAX_DOUBLE);
+    REQUIRE_UNARY(tm->buy(Datetime::now(), stock, 10.0, 0.7).business == BUSINESS_BUY);
+    tr = strategy.order(stock, -0.7);
+    CHECK_EQ(tr.business, BUSINESS_SELL);
+    CHECK_EQ(tr.number, doctest::Approx(0.7));
+    CHECK_EQ(tm->getHoldNumber(Datetime::now(), stock), doctest::Approx(0.0));
+
+    /** @arg orderValue on a fractional value aligns to the lot without losing the 7th */
+    tr = strategy.orderValue(stock, 7.0);
+    CHECK_EQ(tr.business, BUSINESS_BUY);
+    CHECK_EQ(tr.number, doctest::Approx(0.7));
+}
+
 /** @} */

@@ -546,7 +546,14 @@
     .. py:method:: update_with_weight(self, date)
     
         根据权息信息更新当前持仓及交易记录，必须按时间顺序被调用
-        
+
+        送转股按整股入账（``BUSINESS_GIFT``，及借券池、空头对应的 ``BUSINESS_BORROW_ADJUST`` /
+        ``BUSINESS_SHORT_ADJUST``）。实际由中国结算按“循环进位 / 精确算法”分配零碎股：按各证券账户的
+        零碎股份数量从大到小排序，依次给每户补 1 股，直到送转总数分配完，尾数相同者随机排序；另有少数
+        “零碎股转现金”方案。因此同一笔送转在不同账户可能进位也可能舍尾。单账户回测无法复现全市场账户
+        排序，此处对整股持仓采用舍尾取整（向下取整到整股）的近似，不提供配置项；持仓本身为小数（如
+        数字币、外汇或小数份额）时不作整股截断，保留按比例计算的小数部分。
+
         :param Datetime date: 当前时刻
         
     .. py:method:: fetch_asset_info_from_broker(self, broker[, date=Datetime.now()])

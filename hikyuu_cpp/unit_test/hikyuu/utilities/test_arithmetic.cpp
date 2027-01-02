@@ -299,6 +299,19 @@ TEST_CASE("test_floorToMultiple") {
 }
 
 /** @par Test points */
+TEST_CASE("test_roundUpEx") {
+    /** @arg ordinary ceiling to the requested decimal places */
+    CHECK_EQ(roundUpEx(12.7102, 2), 12.72);
+    CHECK_EQ(roundUpEx(3.4299, 2), 3.43);
+    CHECK_EQ(roundUpEx(10.3, 2), 10.3);
+
+    /** @arg a value a few ULPs above an exact boundary is not bumped by a tick */
+    CHECK_EQ(roundUpEx(11.000000000000002, 2), 11.0);
+    CHECK_EQ(roundUpEx(10.000000000000002, 2), 10.0);
+    CHECK_EQ(roundUpEx(0.0, 2), 0.0);
+}
+
+/** @par Test points */
 TEST_CASE("test_ceilToMultiple") {
     /** @arg integer lot grid: ordinary ceil and exact multiple */
     CHECK_EQ(ceilToMultiple(333.0, 100.0), 400.0);

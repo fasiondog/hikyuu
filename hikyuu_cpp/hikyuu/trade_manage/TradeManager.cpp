@@ -2384,6 +2384,39 @@ FundsList TradeManager::getFundsList(const DatetimeList& dates, const KQuery::KT
     return result;
 }
 
+/**
+ * Whether a quantity is a whole number of units (within a few ULPs). Whole-share holdings follow
+ * the A-share whole-share rounding rules; fractional holdings (crypto, FX, fractional-share
+ * brokers) keep their exact proportional quantity.
+ */
+static bool isWholeQuantity(double number) {
+    return std::isfinite(number) && nearly_equal(number, std::round(number));
+}
+
+/**
+ * Stock gifts (bonus shares and capitalized shares) are credited in whole shares for whole-share
+ * holdings. In reality the China Securities Depository and Clearing Corporation allocates odd-lot
+ * fractions with the "rolling carry / exact" algorithm: the odd-lot shares of all accounts holding
+ * the security are sorted in descending order and each account is rounded up by one share in turn
+ * until the total gift is exhausted, with ties broken randomly; a few issues instead convert odd
+ * lots to cash. A single-account backtest cannot reproduce that market-wide ordering, so the
+ * odd-lot remainder is truncated (floored to a whole share) here, with no configurable policy. A
+ * fractional holding is not subject to that whole-share rule and keeps the proportional amount.
+ */
+static double giftShares(double number, double old_number) {
+    if (!std::isfinite(number) || number <= 0.0) {
+        return 0.0;
+    }
+    return isWholeQuantity(old_number) ? floorToMultiple(number, 1.0) : number;
+}
+
+/** Scale the accumulated quantity by the share-change ratio, staying on whole shares for
+ *  whole-share holdings and keeping the exact fraction for fractional holdings */
+static double scaleTotalQuantity(double total_number, double old_number, double new_number) {
+    double scaled = total_number * (new_number / old_number);
+    return isWholeQuantity(old_number) ? ceilToMultiple(scaled, 1.0) : scaled;
+}
+
 /******************************************************************************
  *  Every time a trade operation is executed, adjust the held position and the cash records
  * according to the ex-rights/ex-dividend information first A lazy update strategy is adopted, i.e.
@@ -2447,8 +2480,9 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
                 new_trade_buffer.push_back(record);
             }
 
-            double addcount =
-              (position.number / 10.0) * (weight_iter->countAsGift() + weight_iter->increasement());
+            double addcount = giftShares(
+              (position.number / 10.0) * (weight_iter->countAsGift() + weight_iter->increasement()),
+              position.number);
             if (addcount != 0.0) {
                 // A gift only rescales the quantity: scaling the accumulated number by the same
                 // ratio keeps the averaged cost on the new price, and unlike "+= addcount" it
@@ -2457,7 +2491,7 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
                 position.number += addcount;
                 if (old_number > 0.0) {
                     position.totalNumber =
-                      roundUp(position.totalNumber * (position.number / old_number), 0);
+                      scaleTotalQuantity(position.totalNumber, old_number, position.number);
                 }
                 TradeRecord record(stock, weight_iter->datetime(), BUSINESS_GIFT, 0.0, 0.0, 0.0,
                                    addcount, CostRecord(), 0.0, m_cash, PART_INVALID);
@@ -2466,15 +2500,16 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
 
             if (weight_iter->suogu() > 0.0) {
                 const double old_number = position.number;
+                const bool whole = isWholeQuantity(old_number);
                 double suogu_number = old_number * weight_iter->suogu();
                 double change_number = 0.0;
                 if (suogu_number < old_number) {
-                    // The share contraction adopts the round-up
-                    position.number = roundUp(suogu_number, 0);
+                    // The share contraction adopts the round-up (whole-share holdings only)
+                    position.number = whole ? ceilToMultiple(suogu_number, 1.0) : suogu_number;
                     change_number = position.number - old_number;
                 } else if (suogu_number > old_number) {
-                    // The share expansion adopts the truncation
-                    position.number = roundDown(suogu_number, 0);
+                    // The share expansion adopts the truncation (whole-share holdings only)
+                    position.number = whole ? floorToMultiple(suogu_number, 1.0) : suogu_number;
                     change_number = position.number - old_number;
                 }
 
@@ -2484,7 +2519,7 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
                     // buyMoney / totalNumber once part of the holding was sold
                     if (old_number > 0.0) {
                         position.totalNumber =
-                          roundUp(position.totalNumber * (position.number / old_number), 0);
+                          scaleTotalQuantity(position.totalNumber, old_number, position.number);
                     }
                     TradeRecord record(stock, weight_iter->datetime(), BUSINESS_SUOGU, 0.0, 0.0,
                                        0.0, change_number, CostRecord(), 0.0, m_cash, PART_INVALID);
@@ -2524,8 +2559,9 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
                 new_trade_buffer.push_back(record);
             }
 
-            double addcount =
-              (borrow.number / 10.0) * (weight_iter->countAsGift() + weight_iter->increasement());
+            double addcount = giftShares(
+              (borrow.number / 10.0) * (weight_iter->countAsGift() + weight_iter->increasement()),
+              borrow.number);
             if (addcount != 0.0) {
                 double new_number = borrow.number + addcount;
                 double factor = new_number / borrow.number;
@@ -2540,14 +2576,16 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
             }
 
             if (weight_iter->suogu() > 0.0) {
-                double suogu_number = borrow.number * weight_iter->suogu();
-                double new_number = borrow.number;
-                if (suogu_number < borrow.number) {
-                    // The share contraction adopts the round-up
-                    new_number = roundUp(suogu_number, 0);
-                } else if (suogu_number > borrow.number) {
-                    // The share expansion adopts the truncation
-                    new_number = roundDown(suogu_number, 0);
+                const double old_number = borrow.number;
+                const bool whole = isWholeQuantity(old_number);
+                double suogu_number = old_number * weight_iter->suogu();
+                double new_number = old_number;
+                if (suogu_number < old_number) {
+                    // The share contraction adopts the round-up (whole-share holdings only)
+                    new_number = whole ? ceilToMultiple(suogu_number, 1.0) : suogu_number;
+                } else if (suogu_number > old_number) {
+                    // The share expansion adopts the truncation (whole-share holdings only)
+                    new_number = whole ? floorToMultiple(suogu_number, 1.0) : suogu_number;
                 }
 
                 double change_number = new_number - borrow.number;
@@ -2586,8 +2624,9 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
                 continue;
             }
 
-            double addcount =
-              (position.number / 10.0) * (weight_iter->countAsGift() + weight_iter->increasement());
+            double addcount = giftShares(
+              (position.number / 10.0) * (weight_iter->countAsGift() + weight_iter->increasement()),
+              position.number);
             if (addcount != 0.0) {
                 // Same ratio scaling as the long side: the short average cost follows the halved
                 // price after a gift even when part of the short was already covered
@@ -2595,7 +2634,7 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
                 position.number += addcount;
                 if (old_number > 0.0) {
                     position.totalNumber =
-                      roundUp(position.totalNumber * (position.number / old_number), 0);
+                      scaleTotalQuantity(position.totalNumber, old_number, position.number);
                 }
                 TradeRecord record(stock, weight_iter->datetime(), BUSINESS_SHORT_ADJUST, 0.0, 0.0,
                                    0.0, addcount, CostRecord(), 0.0, m_cash, PART_INVALID);
@@ -2604,13 +2643,14 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
 
             if (weight_iter->suogu() > 0.0) {
                 const double old_number = position.number;
+                const bool whole = isWholeQuantity(old_number);
                 double suogu_number = old_number * weight_iter->suogu();
                 double change_number = 0.0;
                 if (suogu_number < old_number) {
-                    position.number = roundUp(suogu_number, 0);
+                    position.number = whole ? ceilToMultiple(suogu_number, 1.0) : suogu_number;
                     change_number = position.number - old_number;
                 } else if (suogu_number > old_number) {
-                    position.number = roundDown(suogu_number, 0);
+                    position.number = whole ? floorToMultiple(suogu_number, 1.0) : suogu_number;
                     change_number = position.number - old_number;
                 }
 
@@ -2620,7 +2660,7 @@ void TradeManager::updateWithWeight(const Datetime& datetime) {
                     // side
                     if (old_number > 0.0) {
                         position.totalNumber =
-                          roundUp(position.totalNumber * (position.number / old_number), 0);
+                          scaleTotalQuantity(position.totalNumber, old_number, position.number);
                     }
                     TradeRecord record(stock, weight_iter->datetime(), BUSINESS_SHORT_ADJUST, 0.0,
                                        0.0, 0.0, change_number, CostRecord(), 0.0, m_cash,

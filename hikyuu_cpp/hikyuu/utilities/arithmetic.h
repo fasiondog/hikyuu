@@ -312,6 +312,15 @@ inline double ceilToMultiple(double number, double unit) {
     return units * unit;
 }
 
+/**
+ * Round a non-negative number up to ndigits decimal places, tolerating a few ULPs above an exact
+ * boundary (e.g. 11.000000000000002 at 2 digits stays 11.00 instead of becoming 11.01). Returns NaN
+ * when the scaled quotient is non-finite or beyond the int64 range.
+ */
+inline double roundUpEx(double number, int ndigits) {
+    return ceilToMultiple(number, std::pow(10.0, -ndigits));
+}
+
 /** Convert an ASCII string to lowercase */
 inline void to_lower(std::string &s) noexcept {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });

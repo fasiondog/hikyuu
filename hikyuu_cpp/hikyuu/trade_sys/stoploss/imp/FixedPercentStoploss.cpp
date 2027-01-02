@@ -52,7 +52,7 @@ price_t FixedPercentStoploss::_getShortPrice(const Datetime& datetime, price_t p
     HKU_IF_RETURN(!std::isfinite(price) || price <= 0.0, 0.0);
     Stock stock = m_kdata.getStock();
     int precision = stock.isNull() ? 2 : stock.precision();
-    return roundUp(price * (1 + getParam<double>("p")), precision);
+    return roundUpEx(price * (1 + getParam<double>("p")), precision);
 }
 
 void FixedPercentStoploss::_calculate() {}

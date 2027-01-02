@@ -1468,6 +1468,60 @@ TEST_CASE("test_TradeManager_updateWithWeight_gift_average_price") {
       1e-6);
 }
 
+/** @par Test point: stock gifts are credited in whole shares and the odd-lot remainder is
+ *  truncated (sh600000 turns 3 shares per 10 on 2006-05-12, so 101 shares receive 30, not 30.3) */
+TEST_CASE("test_TradeManager_updateWithWeight_gift_whole_shares") {
+    StockManager& sm = StockManager::instance();
+    Stock stk = sm.getStock("sh600000");
+    const Datetime trade_dt(200605100000L);
+    const Datetime weight_dt(200605120000L);
+
+    /** @arg the long position receives only the whole-share gift amount */
+    {
+        TradeManagerPtr tm = crtTM(Datetime(199901010000), 100000, TC_Zero());
+        tm->buy(trade_dt, stk, 10.0, 101);
+        tm->getFunds(weight_dt);
+        CHECK_EQ(tm->getPosition(weight_dt, stk).number, 131.0);
+        bool found_gift = false;
+        for (const auto& t : tm->getTradeList()) {
+            if (t.business == BUSINESS_GIFT) {
+                found_gift = true;
+                CHECK_EQ(t.number, 30.0);
+            }
+        }
+        CHECK_UNARY(found_gift);
+    }
+
+    /** @arg the accumulated quantity scales by the ratio without an off-by-one from ceil */
+    {
+        TradeManagerPtr tm = crtTM(Datetime(199901010000), 100000, TC_Zero());
+        tm->buy(trade_dt, stk, 10.0, 147);
+        tm->getFunds(weight_dt);
+        const PositionRecord position = tm->getPosition(weight_dt, stk);
+        CHECK_EQ(position.number, 191.0);
+        CHECK_EQ(position.totalNumber, 191.0);
+    }
+
+    /** @arg a fractional holding keeps the proportional gift and total quantity (crypto/FX-like) */
+    {
+        TradeManagerPtr tm = crtTM(Datetime(199901010000), 100000, TC_Zero());
+        CHECK_EQ(tm->buy(trade_dt, stk, 10.0, 100.5).business, BUSINESS_BUY);
+        tm->getFunds(weight_dt);
+        const PositionRecord position = tm->getPosition(weight_dt, stk);
+        CHECK_EQ(position.number, doctest::Approx(130.65));
+        CHECK_EQ(position.totalNumber, doctest::Approx(130.65));
+    }
+
+    /** @arg the borrowed pool and the short position follow the same whole-share truncation */
+    {
+        TradeManagerPtr tm = crtTM(Datetime(199901010000), 1000000, TC_Zero());
+        CHECK_UNARY(tm->borrowStock(trade_dt, stk, 10.0, 101));
+        CHECK_EQ(tm->sellShort(trade_dt, stk, 10.0, 101).business, BUSINESS_SELL_SHORT);
+        CHECK_EQ(tm->getDebtNumber(weight_dt, stk), 131.0);
+        CHECK_EQ(tm->getShortHoldNumber(weight_dt, stk), 131.0);
+    }
+}
+
 /** @par Test point: test addTradeRecord */
 TEST_CASE("test_TradeManager_addTradeRecord") {
     StockManager& sm = StockManager::instance();

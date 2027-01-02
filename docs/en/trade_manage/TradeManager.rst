@@ -557,7 +557,19 @@ sub-system account's rate, so sub-systems should carry the same ``currency_rates
     .. py:method:: update_with_weight(self, date)
     
         Update the current positions and trade records according to dividend/equity adjustment information; must be called in chronological order
-        
+
+        Stock gifts are credited in whole shares (``BUSINESS_GIFT``, and ``BUSINESS_BORROW_ADJUST`` /
+        ``BUSINESS_SHORT_ADJUST`` for the borrowed pool and the short position). In reality the China
+        Securities Depository and Clearing Corporation allocates odd-lot fractions with the "rolling
+        carry / exact" algorithm: the odd-lot shares of all accounts holding the security are sorted in
+        descending order and each account is rounded up by one share in turn until the total gift is
+        exhausted, with ties broken randomly; a few issues instead convert odd lots to cash. Thus the
+        same gift may be rounded up or truncated depending on the account. A single-account backtest
+        cannot reproduce that market-wide ordering, so the odd-lot remainder is truncated (floored to a
+        whole share) for whole-share holdings, with no configurable policy; a fractional holding
+        (crypto, FX or fractional shares) keeps its proportional fraction without whole-share
+        truncation.
+
         :param Datetime date: the current moment
         
     .. py:method:: fetch_asset_info_from_broker(self, broker[, date=Datetime.now()])
