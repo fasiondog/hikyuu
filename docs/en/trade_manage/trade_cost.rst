@@ -20,6 +20,7 @@ Shanghai-Shenzhen A-share Trade Cost Algorithm
 
 * TC_FixedA is the rolling default cost model and always reflects the latest-year rates; the year-named models (TC_FixedAPre2015 / 2015 / 2017) stay frozen for historical backtests.
 * Since 2022-04-29 the transfer fee is 0.01‰ of turnover (both directions, Shanghai, Shenzhen and Beijing); since 2023-08-28 the sell-side stamp duty is 0.5‰.
+* When the above cost models are applied to other Shanghai/Shenzhen/Beijing exchange securities (including ETFs, funds, B-shares and bonds), commission, stamp duty and transfer fee amounts charged by the model are rounded to 0.01 (for B-shares, 0.01 of their settlement currency such as USD or HKD), independent of the price tick (3 decimals for ETFs).
 
 .. py:function:: TC_FixedA([commission=0.0003, lowest_commission=5.0, stamptax=0.0005, transferfee=0.00001])
 
@@ -106,7 +107,8 @@ The calculation rules are as follows:: python
     Buy: commission (minimum 5 yuan)
     Sell: commission (minimum 5 yuan)
     
-    No stamp duty or transfer fee.
+    No stamp duty or transfer fee
+    Commission is rounded to the nearest 0.01 yuan (half up), independent of the 3-decimal price tick.
 
 .. py:function:: TC_FixedETF([commission=0.0001, lowest_commission=5.0])
 
@@ -176,7 +178,7 @@ fee and the extra charges both land in CostRecord.others.
 
 .. py:function:: TC_Fixed([commission=0.0, lowest_commission=0.0, stamptax=0.0, per_lot=0.0, others=0.0])
 
-    The generic fixed-rate trade cost algorithm for the futures, FX and crypto markets
+    The generic fixed-rate trade cost algorithm for the futures, FX and crypto markets; amount-based fees on futures and Shanghai/Shenzhen/Beijing exchange securities (including ETFs, funds, B-shares and bonds) are rounded to 0.01, while other assets such as FX and crypto keep their own precision
 
     :param float commission: the commission rate of the turnover
     :param float lowest_commission: the minimum commission, applied as

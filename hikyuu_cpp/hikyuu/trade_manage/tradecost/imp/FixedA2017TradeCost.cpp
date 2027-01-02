@@ -26,7 +26,7 @@ FixedA2017TradeCost::~FixedA2017TradeCost() {}
 
 price_t FixedA2017TradeCost::_calcTransferFee(const Stock& stock, price_t value, double) const {
     // From 2017 the Shenzhen market also charges the transfer fee, in both directions
-    return roundEx(value * getParam<price_t>("transferfee"), stock.precision());
+    return roundEx(value * getParam<price_t>("transferfee"), _feePrecision(stock));
 }
 
 TradeCostPtr FixedA2017TradeCost::_clone() {

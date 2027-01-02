@@ -4,6 +4,7 @@
 
 #include "FixedETFTradeCost.h"
 #include "hikyuu/part/PartRegister.h"
+#include "hikyuu/utilities/arithmetic.h"
 
 #if HKU_SUPPORT_SERIALIZATION
 BOOST_CLASS_EXPORT(hku::FixedETFTradeCost)
@@ -30,10 +31,9 @@ CostRecord FixedETFTradeCost::getBuyCost(const Datetime& datetime, const Stock& 
                                          price_t price, double num) const {
     CostRecord result;
     HKU_WARN_IF_RETURN(stock.isNull(), result, "Stock is Null!");
-    int precision = stock.precision();
     price_t value = price * num;
     HKU_IF_RETURN(value <= 0, result);
-    result.commission = roundEx(value * getParam<price_t>("commission"), precision);
+    result.commission = roundEx(value * getParam<price_t>("commission"), _feePrecision(stock));
     price_t lowestCommission = getParam<price_t>("lowest_commission");
     if (result.commission < lowestCommission) {
         result.commission = lowestCommission;
@@ -47,10 +47,9 @@ CostRecord FixedETFTradeCost::getSellCost(const Datetime& datetime, const Stock&
                                           price_t price, double num) const {
     CostRecord result;
     HKU_WARN_IF_RETURN(stock.isNull(), result, "Stock is Null!");
-    int precision = stock.precision();
     price_t value = price * num;
     HKU_IF_RETURN(value <= 0, result);
-    result.commission = roundEx(value * getParam<price_t>("commission"), precision);
+    result.commission = roundEx(value * getParam<price_t>("commission"), _feePrecision(stock));
     price_t lowestCommission = getParam<price_t>("lowest_commission");
     if (result.commission < lowestCommission) {
         result.commission = lowestCommission;

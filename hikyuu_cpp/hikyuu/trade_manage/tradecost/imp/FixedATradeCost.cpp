@@ -35,7 +35,7 @@ FixedATradeCost::~FixedATradeCost() {}
 
 price_t FixedATradeCost::_calcTransferFee(const Stock& stock, price_t value, double) const {
     // Transfer fee by turnover value, charged on all markets in both directions
-    return roundEx(value * getParam<price_t>("transferfee"), stock.precision());
+    return roundEx(value * getParam<price_t>("transferfee"), _feePrecision(stock));
 }
 
 TradeCostPtr FixedATradeCost::_clone() {

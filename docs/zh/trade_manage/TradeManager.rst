@@ -8,7 +8,7 @@
 
 公共参数：
 
-    * **precision=2** *(int)* : 价格计算精度
+    * **precision=2** *(int)* : 账户货币结算精度，现金、市值及交易费用均按此精度四舍五入（默认 2 即分）
     * **support_borrow_cash=False** *(bool)* : 是否自动融资
     * **support_borrow_stock=False** *(bool)* : 是否自动融券
     * **save_action=True** *(bool)* : 是否保存 Python 命令序列
@@ -21,7 +21,8 @@
 多币种口径：``currency_rates`` 非空时，**账户层**金额（现金收支、持仓市值与权益、保证金、出入库、分红等，以及
 ``PositionRecord.margin``、``TradeRecord.margin``、``TradeRecord.cash``）均折算为账户计价货币；
 **记录层**字段保持证券自身货币：``PositionRecord`` 其余金额字段（buyMoney/sellMoney/openBasis/settleBasis/totalCost/totalRisk）、
-``TradeRecord`` 单价与费用、``BorrowRecord.value`` 等。资金接口（现金、权益、``get_available_margin``、
+``TradeRecord`` 单价与费用、``BorrowRecord.value`` 等。``getBuyCost`` 等接口返回的 ``CostRecord`` 同属标的货币口径，
+在 TM 边界先按账户 ``precision`` 网格舍入，再按 ``currency_rates`` 折算入账。资金接口（现金、权益、``get_available_margin``、
 ``get_max_open_number`` 的 ``available``）均为本币，``available`` 由账户折算后交给保证金模型；
 ``get_open_margin`` 与 ``get_maintain_margin`` 例外，返回保证金模型原币结果，由账户内部折算后记账。
 非法的 ``currency_rates`` 表达式在设置时抛异常，须重设合法值后再保存账户。组合账户（MultiSystem）以子系统账户汇率汇总建议，
@@ -73,7 +74,7 @@
         
     .. py:attribute:: precision 
         
-        （只读）价格精度，同公共参数"precision"
+        （只读）账户货币结算精度，同公共参数"precision"
         
     .. py:attribute:: broker_last_datetime
     

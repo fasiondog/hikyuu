@@ -6,6 +6,9 @@
  */
 
 #include "TradeCostBase.h"
+#include "hikyuu/StockTypeInfo.h"
+
+static constexpr int CENT_PRECISION = 2;
 
 #if HKU_SUPPORT_SERIALIZATION
 BOOST_CLASS_EXPORT(hku::TradeCostBase)
@@ -30,6 +33,24 @@ HKU_API std::ostream& operator<<(std::ostream& os, const TradeCostPtr& tc) {
 TradeCostBase::TradeCostBase(const string& name) : m_name(name) {}
 
 TradeCostBase::~TradeCostBase() {}
+
+int TradeCostBase::_feePrecision(const Stock& stock) {
+    switch (stock.type()) {
+        case STOCKTYPE_A:
+        case STOCKTYPE_GEM:
+        case STOCKTYPE_START:
+        case STOCKTYPE_A_BJ:
+        case STOCKTYPE_ETF:
+        case STOCKTYPE_FUND:
+        case STOCKTYPE_B:
+        case STOCKTYPE_ND:
+        case STOCKTYPE_BOND:
+        case 12:  // Futures: no STOCKTYPE_* macro defined for 12; fees settle in cents, not ticks
+            return CENT_PRECISION;
+        default:
+            return stock.precision();
+    }
+}
 
 void TradeCostBase::baseCheckParam(const string& name) const {}
 void TradeCostBase::paramChanged() {}

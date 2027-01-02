@@ -29,7 +29,7 @@ price_t FixedA2015TradeCost::_calcTransferFee(const Stock& stock, price_t value,
     if (stock.market() != "SH") {
         return 0.0;
     }
-    return roundEx(value * getParam<price_t>("transferfee"), stock.precision());
+    return roundEx(value * getParam<price_t>("transferfee"), _feePrecision(stock));
 }
 
 TradeCostPtr FixedA2015TradeCost::_clone() {

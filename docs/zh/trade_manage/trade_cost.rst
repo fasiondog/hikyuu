@@ -20,6 +20,7 @@
 
 * TC_FixedA 为滚动默认成本模型，始终对应最新年份的费率；各年份模型（TC_FixedAPre2015 / 2015 / 2017）保持冻结，用于历史回测。
 * 2022年4月29日起过户费降为成交金额的千分之0.01（沪深京双向收取）；2023年8月28日起卖出印花税降为千分之0.5。
+* 沪深京交易所标的（含 ETF、基金、B 股、债券）适用上述成本模型时，模型计收的佣金、印花税与过户费均按 0.01 四舍五入（B 股按其美元、港币等结算货币的 0.01），与报价精度无关（ETF 报价为三位小数）。
 
 .. py:function:: TC_FixedA([commission=0.0003, lowest_commission=5.0, stamptax=0.0005, transferfee=0.00001])
 
@@ -100,6 +101,7 @@ ETF交易成本算法
     卖出：佣金（最低5元）
     
     无印花税和过户费
+    佣金按人民币「分」（0.01元）四舍五入，与ETF报价的三位小数精度无关。
 
 .. py:function:: TC_FixedETF([commission=0.0001, lowest_commission=5.0])
 
@@ -160,7 +162,7 @@ ETF交易成本算法
 
 .. py:function:: TC_Fixed([commission=0.0, lowest_commission=0.0, stamptax=0.0, per_lot=0.0, others=0.0])
 
-    通用固定费率交易成本算法，覆盖期货、外汇、数字货币等无专用成本模型的市场
+    通用固定费率交易成本算法，覆盖期货、外汇、数字货币等无专用成本模型的市场；期货与沪深京交易所证券（含 ETF、基金、B 股、债券）按金额计收的费用按 0.01 四舍五入，外汇、数字货币等其他资产沿用标的自身精度
 
     :param float commission: 佣金比例（按成交金额）
     :param float lowest_commission: 最低佣金值，按 ``max(佣金比例 × 成交金额, 最低佣金)``

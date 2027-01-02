@@ -8,7 +8,7 @@ Trade management can be understood as a simulated brokerage account that execute
 
 Common parameters:
 
-    * **precision=2** *(int)* : price calculation precision
+    * **precision=2** *(int)* : account currency settlement precision; cash, market value and trade fees are rounded to this decimal grid (2 = cents by default)
     * **support_borrow_cash=False** *(bool)* : whether to automatically borrow cash (financing / margin)
     * **support_borrow_stock=False** *(bool)* : whether to automatically borrow securities for short selling
     * **save_action=True** *(bool)* : whether to save the Python command sequences
@@ -23,7 +23,10 @@ flows, position market value and equity, margin, deposited/withdrawn aggregates,
 ``PositionRecord.margin``, ``TradeRecord.margin``, ``TradeRecord.cash``) convert into the account
 currency. The **record-level** fields stay in the security's own currency: the remaining money fields
 of ``PositionRecord`` (buyMoney/sellMoney/openBasis/settleBasis/totalCost/totalRisk), the price and
-cost of ``TradeRecord``, and ``BorrowRecord.value``. The fund interfaces are in the account currency
+cost of ``TradeRecord``, and ``BorrowRecord.value``. ``CostRecord`` values returned by ``getBuyCost``
+and related interfaces are likewise in the security's own currency: they are first rounded to the
+account ``precision`` grid at the TM boundary and then converted at ``currency_rates`` before booking.
+The fund interfaces are in the account currency
 (cash, equity, ``get_available_margin``, and the ``available`` of ``get_max_open_number``, which the
 account converts before passing to the margin model). ``get_open_margin`` and ``get_maintain_margin``
 are exceptions: they return the raw margin-model result in the security's own currency, converted by
@@ -77,7 +80,7 @@ sub-system account's rate, so sub-systems should carry the same ``currency_rates
         
     .. py:attribute:: precision 
         
-        (Read-only) the price precision, same as the common parameter "precision"
+        (Read-only) the account currency settlement precision, same as the common parameter "precision"
         
     .. py:attribute:: broker_last_datetime
     

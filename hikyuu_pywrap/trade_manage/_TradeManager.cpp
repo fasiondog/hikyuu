@@ -288,7 +288,7 @@ The trade management can be understood as a simulated account performing the sim
 
 Common parameters:
 
-    - precision=2 (int) : the price calculation accuracy
+    - precision=2 (int) : the account currency settlement precision, rounding cash, market value and trade fees (2 = cents by default)
     - support_borrow_cash=False (bool) : whether to finance automatically
     - support_borrow_stock=False (bool) : whether to short the securities automatically
     - save_action=True (bool) : whether to save the Python command sequences
@@ -322,9 +322,9 @@ Common parameters:
         "last_datetime", &TradeManagerBase::lastDatetime,
         "(Read-only) the date of the last trade; note that it is unrelated to the trade type; if "
         "no trade has occurred, return the account establishment date")
-      .def_property_readonly(
-        "precision", &TradeManagerBase::precision,
-        "(Read-only) the price precision, the same as the common parameter 'precision'")
+      .def_property_readonly("precision", &TradeManagerBase::precision,
+                             "(Read-only) the account currency settlement precision, the same as "
+                             "the common parameter 'precision'")
 
       .def_property("cost_func", get_costFunc, set_costFunc, "The trade cost algorithm")
 

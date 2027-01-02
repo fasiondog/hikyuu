@@ -42,7 +42,7 @@ CostRecord FixedTradeCost::getBuyCost(const Datetime& datetime, const Stock& sto
     price_t value = price * num * stock.unit();
     HKU_IF_RETURN(value <= 0.0, result);
 
-    int precision = stock.precision();
+    int precision = _feePrecision(stock);
     result.commission = roundEx(value * getParam<price_t>("commission"), precision);
     price_t lowest_commission = getParam<price_t>("lowest_commission");
     if (result.commission < lowest_commission) {
@@ -60,7 +60,7 @@ CostRecord FixedTradeCost::getSellCost(const Datetime& datetime, const Stock& st
     price_t value = price * num * stock.unit();
     HKU_IF_RETURN(value <= 0.0, result);
 
-    int precision = stock.precision();
+    int precision = _feePrecision(stock);
     result.commission = roundEx(value * getParam<price_t>("commission"), precision);
     price_t lowest_commission = getParam<price_t>("lowest_commission");
     if (result.commission < lowest_commission) {

@@ -141,6 +141,10 @@ protected:
         return m_is_python_object;
     }
 
+    /** Fee rounding precision: domestic exchange securities and futures settle fees in cents
+     * regardless of their price tick; other assets keep stock.precision() */
+    static int _feePrecision(const Stock& stock);
+
 protected:
     string m_name;
     bool m_is_python_object{false};

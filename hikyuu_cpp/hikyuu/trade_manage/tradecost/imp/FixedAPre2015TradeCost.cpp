@@ -49,7 +49,7 @@ price_t FixedAPre2015TradeCost::_calcTransferFee(const Stock& stock, price_t, do
     if (stock.market() != "SH") {
         return 0.0;
     }
-    return num > 1000 ? roundEx(getParam<price_t>("transferfee") * num, stock.precision())
+    return num > 1000 ? roundEx(getParam<price_t>("transferfee") * num, _feePrecision(stock))
                       : getParam<price_t>("lowest_transferfee");
 }
 

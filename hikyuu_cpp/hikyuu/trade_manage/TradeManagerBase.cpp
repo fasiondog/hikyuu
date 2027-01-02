@@ -11,6 +11,7 @@
 #include "hikyuu/plugin/device.h"
 #include "TradeManagerBase.h"
 #include "Performance.h"
+#include "hikyuu/utilities/arithmetic.h"
 
 #if HKU_SUPPORT_SERIALIZATION
 BOOST_CLASS_EXPORT(hku::TradeManagerBase)
@@ -20,7 +21,7 @@ namespace hku {
 
 TradeManagerBase::TradeManagerBase(const string& name, const TradeCostPtr& costFunc)
 : m_name(name), m_costfunc(costFunc), m_broker_last_datetime(Datetime::now()) {
-    setParam<int>("precision", 2);  // Calculation precision
+    setParam<int>("precision", 2);  // Account currency settlement precision
     // Off by default so plain cash books stay unchanged
     setParam<bool>("margin_accounting", false);
     setParam<bool>("settle_with_close", true);
@@ -29,6 +30,24 @@ TradeManagerBase::TradeManagerBase(const string& name, const TradeCostPtr& costF
     setParam<int>("annual_days", 365);
     // The fixed rate of each foreign market, see currency_rates
     setParam<string>("currency_rates", "");
+}
+
+CostRecord TradeManagerBase::_roundCost(const CostRecord& cost) const {
+    int precision = getParam<int>("precision");
+    CostRecord result;
+    result.commission = roundEx(cost.commission, precision);
+    result.stamptax = roundEx(cost.stamptax, precision);
+    result.transferfee = roundEx(cost.transferfee, precision);
+    result.others = roundEx(cost.others, precision);
+    // Keep total consistent with the rounded components for standard records, while preserving a
+    // custom total that does not equal the component sum
+    price_t component_sum = cost.commission + cost.stamptax + cost.transferfee + cost.others;
+    result.total =
+      nearly_equal(cost.total, component_sum)
+        ? roundEx(result.commission + result.stamptax + result.transferfee + result.others,
+                  precision)
+        : roundEx(cost.total, precision);
+    return result;
 }
 
 shared_ptr<TradeManagerBase> TradeManagerBase::clone() {

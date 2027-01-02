@@ -255,7 +255,8 @@ public:
      */
     CostRecord getBuyCost(const Datetime& datetime, const Stock& stock, price_t price,
                           double num) const {
-        return m_costfunc ? m_costfunc->getBuyCost(datetime, stock, price, num) : CostRecord();
+        return m_costfunc ? _roundCost(m_costfunc->getBuyCost(datetime, stock, price, num))
+                          : CostRecord();
     }
 
     /**
@@ -268,7 +269,8 @@ public:
      */
     CostRecord getSellCost(const Datetime& datetime, const Stock& stock, price_t price,
                            double num) const {
-        return m_costfunc ? m_costfunc->getSellCost(datetime, stock, price, num) : CostRecord();
+        return m_costfunc ? _roundCost(m_costfunc->getSellCost(datetime, stock, price, num))
+                          : CostRecord();
     }
 
     /**
@@ -277,7 +279,8 @@ public:
      * @param cash cash amount
      */
     CostRecord getBorrowCashCost(const Datetime& datetime, price_t cash) {
-        return m_costfunc ? m_costfunc->getBorrowCashCost(datetime, cash) : CostRecord();
+        return m_costfunc ? _roundCost(m_costfunc->getBorrowCashCost(datetime, cash))
+                          : CostRecord();
     }
 
     /**
@@ -288,8 +291,9 @@ public:
      */
     CostRecord getReturnCashCost(const Datetime& borrow_datetime, const Datetime& return_datetime,
                                  price_t cash) {
-        return m_costfunc ? m_costfunc->getReturnCashCost(borrow_datetime, return_datetime, cash)
-                          : CostRecord();
+        return m_costfunc
+                 ? _roundCost(m_costfunc->getReturnCashCost(borrow_datetime, return_datetime, cash))
+                 : CostRecord();
     }
 
     /**
@@ -301,7 +305,7 @@ public:
      */
     CostRecord getBorrowStockCost(const Datetime& datetime, const Stock& stock, price_t price,
                                   double num) {
-        return m_costfunc ? m_costfunc->getBorrowStockCost(datetime, stock, price, num)
+        return m_costfunc ? _roundCost(m_costfunc->getBorrowStockCost(datetime, stock, price, num))
                           : CostRecord();
     }
 
@@ -315,8 +319,8 @@ public:
      */
     CostRecord getReturnStockCost(const Datetime& borrow_datetime, const Datetime& return_datetime,
                                   const Stock& stock, price_t price, double num) {
-        return m_costfunc ? m_costfunc->getReturnStockCost(borrow_datetime, return_datetime, stock,
-                                                           price, num)
+        return m_costfunc ? _roundCost(m_costfunc->getReturnStockCost(
+                              borrow_datetime, return_datetime, stock, price, num))
                           : CostRecord();
     }
 
@@ -1053,6 +1057,9 @@ protected:
                  ? lastDatetime()
                  : Datetime(datetime.year(), datetime.month(), datetime.day(), 23, 59);
     }
+
+    /** Converge a cost record to the account's settlement precision */
+    CostRecord _roundCost(const CostRecord& cost) const;
 
     /** Replay accumulator shared by the snapshot replay and the derived account views */
     struct ReplayHolding {
