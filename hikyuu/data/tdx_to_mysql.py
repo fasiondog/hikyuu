@@ -181,8 +181,8 @@ def tdx_import_day_data_from_file(connect, filename, ktype, market, stock_record
                     and record[6] >= 0:
                 buf.append(
                     (
-                        record[0] * 10000, record[1] * 0.01, record[2] * 0.01, record[3] * 0.01,
-                        record[4] * 0.01, round(record[5] * 0.001),
+                        record[0] * 10000, record[1] / 100.0, record[2] / 100.0,
+                        record[3] / 100.0, record[4] / 100.0, round(record[5] * 0.001),
                         record[6] if stktype == 2 else round(record[6] * 0.01)
                     )
                 )

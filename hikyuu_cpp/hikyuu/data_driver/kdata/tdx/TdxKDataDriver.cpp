@@ -28,10 +28,10 @@ struct TdxDayData {
 
     void toKRecord(KRecord& record) {
         record.datetime = Datetime(uint64_t(date) * 10000);
-        record.openPrice = price_t(open) * 0.01;
-        record.highPrice = price_t(high) * 0.01;
-        record.lowPrice = price_t(low) * 0.01;
-        record.closePrice = price_t(close) * 0.01;
+        record.openPrice = price_t(open) / 100.0;
+        record.highPrice = price_t(high) / 100.0;
+        record.lowPrice = price_t(low) / 100.0;
+        record.closePrice = price_t(close) / 100.0;
         record.transAmount = price_t(amount) * 0.0001;
         record.transCount = price_t(vol);
         // Note: the volume unit of the indices is shares, unlike the HDF5 data which is in lots

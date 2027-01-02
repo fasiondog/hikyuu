@@ -691,10 +691,10 @@ KRecordList H5KDataDriver::_getBaseKRecordList(const string& market, const strin
             H5ReadRecords(dataset, start_ix, total, pBuf.get());
             for (hsize_t i = 0; i < total; i++) {
                 record.datetime = Datetime(pBuf[i].datetime);
-                record.openPrice = price_t(pBuf[i].openPrice) * 0.001;
-                record.highPrice = price_t(pBuf[i].highPrice) * 0.001;
-                record.lowPrice = price_t(pBuf[i].lowPrice) * 0.001;
-                record.closePrice = price_t(pBuf[i].closePrice) * 0.001;
+                record.openPrice = price_t(pBuf[i].openPrice) / 1000.0;
+                record.highPrice = price_t(pBuf[i].highPrice) / 1000.0;
+                record.lowPrice = price_t(pBuf[i].lowPrice) / 1000.0;
+                record.closePrice = price_t(pBuf[i].closePrice) / 1000.0;
                 record.transAmount = price_t(pBuf[i].transAmount) * 0.1;
                 record.transCount = price_t(pBuf[i].transCount);
                 result.push_back(record);
@@ -771,10 +771,10 @@ KRecordList H5KDataDriver::_getIndexKRecordList(const string& market, const stri
             H5ReadRecords(base_dataset, p_index_buf[0].start, base_len, p_base_buf.get());
             for (hsize_t i = 0; i < base_len; i++) {
                 base_records[i].datetime = Datetime(p_base_buf[i].datetime);
-                base_records[i].openPrice = price_t(p_base_buf[i].openPrice) * 0.001;
-                base_records[i].highPrice = price_t(p_base_buf[i].highPrice) * 0.001;
-                base_records[i].lowPrice = price_t(p_base_buf[i].lowPrice) * 0.001;
-                base_records[i].closePrice = price_t(p_base_buf[i].closePrice) * 0.001;
+                base_records[i].openPrice = price_t(p_base_buf[i].openPrice) / 1000.0;
+                base_records[i].highPrice = price_t(p_base_buf[i].highPrice) / 1000.0;
+                base_records[i].lowPrice = price_t(p_base_buf[i].lowPrice) / 1000.0;
+                base_records[i].closePrice = price_t(p_base_buf[i].closePrice) / 1000.0;
                 base_records[i].transAmount = price_t(p_base_buf[i].transAmount) * 0.1;
                 base_records[i].transCount = price_t(p_base_buf[i].transCount);
             }
@@ -873,7 +873,7 @@ TimeLineList H5KDataDriver::_getTimeLine(const string& market, const string& cod
         result.reserve(total + 2);
         for (hsize_t i = 0; i < total; i++) {
             record.datetime = Datetime(pBuf[i].datetime);
-            record.price = price_t(pBuf[i].price) * 0.001;
+            record.price = price_t(pBuf[i].price) / 1000.0;
             record.vol = price_t(pBuf[i].vol);
             result.push_back(record);
         }
@@ -1012,7 +1012,7 @@ TimeLineList H5KDataDriver::_getTimeLine(const string& market, const string& cod
         result.reserve(total + 2);
         for (hsize_t i = 0; i < total; i++) {
             record.datetime = Datetime(pBuf[i].datetime);
-            record.price = price_t(pBuf[i].price) * 0.001;
+            record.price = price_t(pBuf[i].price) / 1000.0;
             record.vol = price_t(pBuf[i].vol);
             result.push_back(record);
         }
@@ -1092,7 +1092,7 @@ TransList H5KDataDriver::_getTransList(const string& market, const string& code,
             Datetime d(number);
             record.datetime =
               Datetime(d.year(), d.month(), d.day(), d.hour(), d.minute(), (long)second);
-            record.price = price_t(pBuf[i].price) * 0.001;
+            record.price = price_t(pBuf[i].price) / 1000.0;
             record.vol = price_t(pBuf[i].vol);
             record.direct = int(pBuf[i].buyorsell);
             result.push_back(record);
@@ -1240,7 +1240,7 @@ TransList H5KDataDriver::_getTransList(const string& market, const string& code,
             Datetime d(number);
             record.datetime =
               Datetime(d.year(), d.month(), d.day(), d.hour(), d.minute(), (long)second);
-            record.price = price_t(pBuf[i].price) * 0.001;
+            record.price = price_t(pBuf[i].price) / 1000.0;
             record.vol = price_t(pBuf[i].vol);
             record.direct = int(pBuf[i].buyorsell);
             result.push_back(record);
