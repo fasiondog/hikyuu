@@ -68,7 +68,8 @@ public:
         return m_freeCount;
     }
 
-    /** Share expansion/contraction ratio (suogu) */
+    /** Share expansion/contraction ratio (suogu), normalized to 6 decimal places: TDX stores it as
+     *  float32 whose representation noise would otherwise perturb whole-share rounding */
     price_t suogu() const noexcept {
         return m_suogu;
     }

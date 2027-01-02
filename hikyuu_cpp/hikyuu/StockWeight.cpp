@@ -6,6 +6,7 @@
  */
 
 #include "StockWeight.h"
+#include "hikyuu/utilities/arithmetic.h"
 
 namespace hku {
 
@@ -44,6 +45,6 @@ StockWeight::StockWeight(const Datetime& datetime, price_t countAsGift, price_t 
   m_increasement(increasement),
   m_totalCount(totalCount),
   m_freeCount(freeCount),
-  m_suogu(suogu) {}
+  m_suogu(roundEx(suogu, 6)) {}
 
 }  // namespace hku

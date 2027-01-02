@@ -97,7 +97,7 @@ def pytdx_import_weight_to_mysql(pytdx_api, connect, market):
                         last_free_count = new_last_db_weight[9]
                     if xdxr['suogu'] is not None:
                         # etf 扩缩股
-                        new_last_db_weight[10] = xdxr['suogu']
+                        new_last_db_weight[10] = round(xdxr['suogu'], 6)
                         update_last_db_weight = True
                     continue
                 if date not in records:
@@ -111,7 +111,7 @@ def pytdx_import_weight_to_mysql(pytdx_api, connect, market):
                         0,  # countOfIncreasement, pytdx 不区分送股和转增股，统一记在送股
                         xdxr['houzongguben'] if xdxr['houzongguben'] is not None else last_total_count,  # totalCount
                         xdxr['panhouliutong'] if xdxr['panhouliutong'] is not None else last_free_count,  # freeCount
-                        xdxr["suogu"] if xdxr["suogu"] is not None else 0
+                        round(xdxr["suogu"], 6) if xdxr["suogu"] is not None else 0
                     ]
                 else:
                     if xdxr['songzhuangu'] is not None:
@@ -127,7 +127,7 @@ def pytdx_import_weight_to_mysql(pytdx_api, connect, market):
                     if xdxr['panhouliutong'] is not None:
                         records[date][8] = xdxr['panhouliutong']
                     if xdxr['suogu'] is not None:
-                        records[date][9] = xdxr['suogu']
+                        records[date][9] = round(xdxr['suogu'], 6)
                 if xdxr['houzongguben'] is not None:
                     last_total_count = xdxr['houzongguben']
                 if xdxr['panhouliutong'] is not None:

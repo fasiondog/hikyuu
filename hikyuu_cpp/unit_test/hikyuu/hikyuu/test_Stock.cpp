@@ -186,6 +186,19 @@ TEST_CASE("test_Stock_getWeight") {
 }
 
 /** @par Test points */
+TEST_CASE("test_StockWeight_suogu_normalized") {
+    /** @arg TDX float32 representation noise on suogu is removed at construction */
+    StockWeight tdx_noisy(Datetime(202501220000L), 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0,
+                          0.010000032372772694);
+    CHECK_EQ(tdx_noisy.suogu(), 0.01);
+
+    /** @arg arbitrary decimal ratios keep 6 decimal places */
+    StockWeight arbitrary(Datetime(202501220000L), 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0,
+                          0.2788901925086975);
+    CHECK_EQ(arbitrary.suogu(), 0.278890);
+}
+
+/** @par Test points */
 TEST_CASE("test_Stock_getCount") {
     StockManager& sm = StockManager::instance();
 
