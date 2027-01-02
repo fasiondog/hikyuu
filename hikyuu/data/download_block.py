@@ -4,6 +4,13 @@
 # Create on: 2025-10-05
 #    Author: fasiondog
 
+import time
+import math
+import random
+import requests
+import warnings
+import pandas as pd
+from io import BytesIO
 from hikyuu.data.common import modifiy_code
 from hikyuu.util import *
 from hikyuu.fetcher.stock.zh_block_em import *
@@ -245,6 +252,32 @@ def down_em_all_dybk_info():
         hku_info(f'{i+1}|{total} 获取地域板块{blk_name}成分: {len(stk_codes)}')
 
 
+def _fetch_index_cons_cnindex(blk_code) -> list:
+    """获取国证指数官网样本成分代码列表（含各历史日期，取最新日期的全量样本）"""
+    url = "https://www.cnindex.com.cn/sample-detail/download-history"
+    r = requests.get(url, params={"indexcode": blk_code}, timeout=30)
+    r.raise_for_status()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        df = pd.read_excel(BytesIO(r.content))
+    if df.empty:
+        return []
+    latest = df[df["日期"] == df["日期"].max()]
+    return latest["样本代码"].astype(str).str.split(".").str[0].str.zfill(6).to_list()
+
+
+def _fetch_index_cons_csindex(blk_code) -> list:
+    """获取中证指数官网成分代码列表"""
+    url = (f"https://oss-ch.csindex.com.cn/static/html/csindex/public/"
+           f"uploads/file/autofile/cons/{blk_code}cons.xls")
+    r = requests.get(url, timeout=15)
+    r.raise_for_status()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        df = pd.read_excel(BytesIO(r.content))
+    return df["成份券代码Constituent Code"].astype(str).str.split(".").str[0].str.zfill(6).to_list()
+
+
 @hku_catch(trace=False)
 @timeout(60*10)
 def download_all_zsbk_info():
@@ -253,42 +286,35 @@ def download_all_zsbk_info():
     if not os.path.exists(save_path):
         os.makedirs(save_path)
 
-    blk_info = ak.index_stock_info()
+    # 新浪行情中心指数列表（含沪深两所 000/399 前缀代码与名称）
+    url = ("http://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+           "Market_Center.getHQNodeDataSimple")
+    r = requests.get(url, params={"page": "1", "num": "5000", "sort": "symbol",
+                                  "asc": "1", "node": "hs_s", "_s_r_a": "page"}, timeout=15)
+    r.raise_for_status()
+    pairs = [(row['symbol'][2:], row['name']) for row in r.json()
+             if row['symbol'].startswith(('sh000', 'sz399'))]
+    # 沪深指数交替排列，避免深指覆盖
+    merged = []
+    codes_000 = [p for p in pairs if p[0].startswith('000')]
+    codes_399 = [p for p in pairs if p[0].startswith('399')]
+    for i in range(max(len(codes_000), len(codes_399))):
+        if i < len(codes_000):
+            merged.append(codes_000[i])
+        if i < len(codes_399):
+            merged.append(codes_399[i])
     time.sleep(random.uniform(1, 3))
-
-    blk_info['index_code'] = blk_info['index_code'].astype(str)  # 确保是字符串类型
-    df_000 = blk_info[blk_info['index_code'].str.startswith('000')].reset_index(drop=True)  # 000前缀
-    df_399 = blk_info[blk_info['index_code'].str.startswith('399')].reset_index(drop=True)  # 399前缀
-
-    # 2. 交替合并两个DataFrame
-    merged_rows = []
-    max_length = max(len(df_000), len(df_399))  # 取两个DataFrame的最大长度
-
-    for i in range(max_length):
-        # 先加000前缀的行（如果存在）
-        if i < len(df_000):
-            merged_rows.append(df_000.iloc[i])
-        # 再加399前缀的行（如果存在）
-        if i < len(df_399):
-            merged_rows.append(df_399.iloc[i])
-
-    # 3. 转换为DataFrame
-    blk_info = pd.DataFrame(merged_rows).reset_index(drop=True)
 
     not_need_blks = set(["000012", "000013", "000022", "000061", "000101", "000188",
                          "000817", "000847", "000849", "000850", "000851", "000853",
                          "000854", "000856", "000857", "000858", "000923", "000973",
                          "000974", "000996", "000997", "000999", "399415", "399416"])
 
-    failed_sina = 0
+    failed_cnindex = 0
     failed_csindex = 0
     blk_set = {}
-    blk_codes = blk_info["index_code"]
-    blk_names = blk_info["display_name"]
-    total = len(blk_codes)
-    for i in range(total):
-        blk_name = blk_names[i]
-        blk_code = blk_codes[i]
+    total = len(merged)
+    for i, (blk_code, blk_name) in enumerate(merged):
         # 沪深指数有重复，避免深指覆盖
         if blk_name in blk_set or blk_code in not_need_blks:
             continue
@@ -300,16 +326,14 @@ def download_all_zsbk_info():
 
         try:
             if blk_code[:3] == "399":
-                if failed_sina > 10:
+                if failed_cnindex > 10:
                     continue
-                stk_codes = ak.index_stock_cons(symbol=blk_code)
-                stk_codes = stk_codes['品种代码'].to_list()
-                failed_sina = 0
+                stk_codes = _fetch_index_cons_cnindex(blk_code)
+                failed_cnindex = 0
             else:
                 if failed_csindex > 10:
                     continue
-                stk_codes = ak.index_stock_cons_csindex(symbol=blk_code)
-                stk_codes = stk_codes['成分券代码'].to_list()
+                stk_codes = _fetch_index_cons_csindex(blk_code)
                 failed_csindex = 0
 
             stk_codes = [modifiy_code(code) for code in stk_codes]
@@ -321,15 +345,15 @@ def download_all_zsbk_info():
             break
         except (ConnectionError, ConnectionAbortedError, ConnectionResetError, ConnectionRefusedError):
             if blk_code[:3] == "399":
-                hku_warn("ConnectionError! Sina closed!")
-                failed_sina = 100
+                hku_warn("ConnectionError! CNIndex closed!")
+                failed_cnindex = 100
             else:
                 hku_warn("ConnectionError! CSIndex closed!")
                 failed_csindex = 100
         except Exception as e:
             print(f"Failed! {i}, {blk_code}, {blk_name}! {type(e).__name__}: {str(e)}")
             if blk_code[:3] == "399":
-                failed_sina += 1
+                failed_cnindex += 1
             else:
                 failed_csindex += 1
             # raise e

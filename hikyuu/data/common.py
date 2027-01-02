@@ -24,13 +24,14 @@
 
 import requests
 import re
-import akshare as ak
 import pandas as pd
 import datetime
 import json
 import os
 import math
 import shutil
+import warnings
+from io import BytesIO
 from hikyuu.util import *
 
 
@@ -161,39 +162,117 @@ def _is_default_cache(cache_file):
     return _load_local_cache(cache_file) == default_data
 
 
+def _fetch_sz_stock_list() -> pd.DataFrame:
+    """从深圳证券交易所官网下载股票列表 xlsx，返回含 code/name 列的 DataFrame"""
+    url = "https://www.szse.cn/api/report/ShowReport"
+    ind_list = [
+        ("tab1", "A股代码", "A股简称"),
+        ("tab2", "B股代码", "B股简称"),
+    ]
+    df = None
+    for tabkey, code_col, name_col in ind_list:
+        r = requests.get(url, params={"SHOWTYPE": "xlsx", "CATALOGID": "1110", "TABKEY": tabkey},
+                         timeout=15)
+        r.raise_for_status()
+        # 交易所导出的 xlsx 普遍缺少默认样式，忽略 openpyxl 的样式告警
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            tmp_df = pd.read_excel(BytesIO(r.content))
+        tmp_df = tmp_df.dropna(subset=[code_col])
+        tmp_df = pd.DataFrame({
+            # 代码列读入后可能为数值型，需去掉小数部分并补足前导零
+            "code": tmp_df[code_col].astype(str).str.split(".", expand=True).iloc[:, 0].str.zfill(6),
+            "name": tmp_df[name_col],
+        })
+        df = pd.concat([df, tmp_df]) if df is not None else tmp_df
+    return df
+
+
+def _fetch_sh_stock_list() -> pd.DataFrame:
+    """从上海证券交易所官网查询股票列表，返回含 code/name 列的 DataFrame"""
+    url = "https://query.sse.com.cn/sseQuery/commonQuery.do"
+    headers = {
+        "Host": "query.sse.com.cn",
+        "Referer": "https://www.sse.com.cn/assortment/stock/list/share/",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/81.0.4044.138 Safari/537.36",
+    }
+    ind_list = [("1", "A_STOCK_CODE"), ("2", "B_STOCK_CODE"), ("8", "A_STOCK_CODE")]
+    df = None
+    for stock_type, code_col in ind_list:
+        params = {
+            "STOCK_TYPE": stock_type,
+            "REG_PROVINCE": "",
+            "CSRC_CODE": "",
+            "STOCK_CODE": "",
+            "sqlId": "COMMON_SSE_CP_GPJCTPZ_GPLB_GP_L",
+            "COMPANY_STATUS": "2,4,5,7,8",
+            "type": "inParams",
+            "isPagination": "true",
+            "pageHelp.cacheSize": "1",
+            "pageHelp.beginPage": "1",
+            "pageHelp.pageSize": "10000",
+            "pageHelp.pageNo": "1",
+            "pageHelp.endPage": "1",
+        }
+        r = requests.get(url, params=params, headers=headers, timeout=15)
+        r.raise_for_status()
+        tmp_df = pd.DataFrame(r.json().get("result") or [])
+        if tmp_df.empty:
+            continue
+        tmp_df = pd.DataFrame({
+            "code": tmp_df[code_col].astype(str).str.zfill(6),
+            "name": tmp_df["SEC_NAME_CN"],
+        })
+        df = pd.concat([df, tmp_df]) if df is not None else tmp_df
+    return df
+
+
+def _fetch_bj_stock_list() -> pd.DataFrame:
+    """从北京证券交易所官网分页查询股票列表，返回含 code/name 列的 DataFrame"""
+    url = "https://www.bse.cn/nqxxController/nqxxCnzq.do"
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                             "(KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36"}
+    payload = {"page": 0, "typejb": "T", "xxfcbj[]": "2", "xxzqdm": "",
+               "sortfield": "xxzqdm", "sorttype": "asc"}
+
+    def _post_json(page):
+        payload["page"] = page
+        r = requests.post(url, data=payload, headers=headers, timeout=15)
+        r.raise_for_status()
+        text = r.text
+        return json.loads(text[text.find("["): text.rfind("]") + 1])
+
+    first = _post_json(0)[0]
+    contents = list(first["content"])
+    for page in range(1, first["totalPages"]):
+        contents.extend(_post_json(page)[0]["content"])
+    if not contents:
+        return pd.DataFrame(columns=["code", "name"])
+    return pd.DataFrame(contents)[["xxzqdm", "xxzqjc"]].rename(
+        columns={"xxzqdm": "code", "xxzqjc": "name"})
+
+
 @timeout(30)
 def _fetch_stk_code_name_list(market: str) -> list:
     """从网络获取指定证券交易所股票代码与名称列表"""
     # 获取深圳股票代码表
     if market == MARKET.SZ:
-        ind_list = ["A股列表", "B股列表"]
-        df = None
-        for ind in ind_list:
-            tmp_df = ak.stock_info_sz_name_code(ind)
-            tmp_df.rename(columns={'A股代码': 'code', 'A股简称': 'name'}, inplace=True)
-            df = pd.concat([df, tmp_df]) if df is not None else tmp_df
-        hku_info("获取深圳证券交易所股票数量: {}", len(df) if df is not None else 0)
-        return df[['code', 'name']].to_dict(orient='records') if df is not None else []
+        df = _fetch_sz_stock_list()
 
     # 获取上证股票代码表
-    if market == MARKET.SH:
-        ind_list = ["主板A股", "主板B股", "科创板"]
-        df = None
-        for ind in ind_list:
-            tmp_df = ak.stock_info_sh_name_code(ind)
-            tmp_df.rename(columns={'证券代码': 'code', '证券简称': 'name'}, inplace=True)
-            df = pd.concat([df, tmp_df]) if df is not None else tmp_df
-        hku_info("获取上海证券交易所股票数量: {}", len(df) if df is not None else 0)
-        return df[['code', 'name']].to_dict(orient='records') if df is not None else []
+    elif market == MARKET.SH:
+        df = _fetch_sh_stock_list()
 
     # 获取北京股票代码表
-    if market == MARKET.BJ:
-        df = ak.stock_info_bj_name_code()
-        df.rename(columns={'证券代码': 'code', '证券简称': 'name'}, inplace=True)
-        hku_info("获取北京证券交易所股票数量: {}", len(df) if df is not None else 0)
-        return df[['code', 'name']].to_dict(orient='records') if df is not None else []
+    elif market == MARKET.BJ:
+        df = _fetch_bj_stock_list()
 
-    return []
+    else:
+        return []
+
+    hku_info("获取{}市场股票数量: {}", market, len(df) if df is not None else 0)
+    return df[['code', 'name']].to_dict(orient='records') if df is not None else []
 
 
 @hku_catch(ret=[], trace=True)
@@ -235,18 +314,22 @@ def get_stk_code_name_list(market: str) -> list:
 
 @timeout(60)
 def _fetch_index_code_name_list() -> list:
-    """从网络获取所有股票指数代码名称列表"""
-    for name in ('index_zh_spot_sina', 'stock_zh_index_spot_sina',
-                 'index_zh_spot_em', 'stock_zh_index_spot_em', 'stock_zh_index_spot'):
-        if hasattr(ak, name):
-            df = getattr(ak, name)()
+    """从网络获取所有股票指数代码名称列表（新浪财经行情中心）"""
+    url = ("http://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+           "Market_Center.getHQNodeDataSimple")
+    rows = []
+    page = 1
+    while True:
+        r = requests.get(url, params={"page": page, "num": 5000, "sort": "symbol",
+                                      "asc": "1", "node": "hs_s", "_s_r_a": "page"}, timeout=15)
+        r.raise_for_status()
+        page_rows = r.json()
+        rows.extend(page_rows)
+        if len(page_rows) < 5000:
             break
-    else:
-        hku_error("未找到可用的 akshare 指数行情接口")
-        return []
-    res = [{'market_code': df.loc[i]['代码'].upper(), 'name': df.loc[i]['名称']} for i in range(len(df))]
-    ret = [v for v in res if len(v['market_code']) == 8]
-    return ret
+        page += 1
+    ret = [{'market_code': row['symbol'].upper(), 'name': row['name']} for row in rows]
+    return [v for v in ret if len(v['market_code']) == 8]
 
 
 @hku_catch(ret=[], trace=True)
@@ -278,19 +361,48 @@ def get_index_code_name_list() -> list:
     return []
 
 
-@timeout(30)
+@timeout(60)
 def _fetch_delist_stock_list(market: str) -> list:
     """从网络获取指定证券交易所退市股票代码列表"""
     de_list = []
     if market == MARKET.SH:
-        df = ak.stock_info_sh_delist()
-        if not df.empty:
-            de_list = [str(code) for code in df['公司代码']]
+        headers = {
+            "Host": "query.sse.com.cn",
+            "Referer": "https://www.sse.com.cn/",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/97.0.4692.71 Safari/537.36",
+        }
+        params = {
+            "sqlId": "COMMON_SSE_CP_GPJCTPZ_GPLB_GP_L",
+            "isPagination": "true",
+            "STOCK_CODE": "",
+            "CSRC_CODE": "",
+            "REG_PROVINCE": "",
+            "STOCK_TYPE": "1,2,8",
+            "COMPANY_STATUS": "3",
+            "type": "inParams",
+            "pageHelp.cacheSize": "1",
+            "pageHelp.beginPage": "1",
+            "pageHelp.pageSize": "10000",
+            "pageHelp.pageNo": "1",
+            "pageHelp.endPage": "1",
+        }
+        r = requests.get("https://query.sse.com.cn/commonQuery.do", params=params,
+                         headers=headers, timeout=15)
+        r.raise_for_status()
+        rows = r.json().get("result") or []
+        de_list = [str(row["COMPANY_CODE"]).strip().zfill(6) for row in rows]
     elif market == MARKET.SZ:
-        for t in ['暂停上市公司', '终止上市公司']:
-            df = ak.stock_info_sz_delist(t)
+        for tabkey in ("tab1", "tab2"):  # tab1: 暂停上市, tab2: 终止上市
+            r = requests.get("https://www.szse.cn/api/report/ShowReport",
+                             params={"SHOWTYPE": "xlsx", "CATALOGID": "1793_ssgs", "TABKEY": tabkey},
+                             timeout=15)
+            r.raise_for_status()
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", UserWarning)
+                df = pd.read_excel(BytesIO(r.content))
             if not df.empty:
-                de_list.extend(str(code) for code in df['证券代码'])
+                de_list.extend(str(code).split(".")[0].zfill(6) for code in df["证券代码"].dropna())
     return de_list
 
 
@@ -330,44 +442,70 @@ g_last_get_fund_code_name_list_date = datetime.date(1990, 12, 9)
 
 # 数据源漏收但仍在交易的基金，固定补入基金代码表
 g_extra_fund_list = {
-    'SH': {'511880': '银华日利ETF', '511990': '华宝添益ETF'}  # 沪市货币ETF，同花顺及上交所接口均未收录
+    'SH': {'511880': '银华日利ETF', '511990': '华宝添益ETF'}  # 沪市货币ETF，数据源接口均未收录
 }
+
+
+def _fetch_sina_fund_list(node: str) -> list:
+    """获取新浪基金行情节点列表，返回 [{'symbol': 'sz159998', 'name': ...}, ...]"""
+    url = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/jsonp.php/"
+           "IO.XSRV2.CallbackList['hikyuu']/Market_Center.getHQNodeDataSimple")
+    params = {"page": "1", "num": "5000", "sort": "symbol", "asc": "0", "node": node}
+    r = requests.get(url, params=params, timeout=15)
+    r.raise_for_status()
+    text = r.text
+    return json.loads(text[text.find("([") + 1: text.rfind(")")])
 
 
 @timeout(60)
 def _fetch_fund_code_name_list() -> dict:
-    """从网络获取各市场基金代码名称列表 (来源: 同花顺 ETF/LOF + 上交所 ETF + 新浪封闭式基金)"""
+    """从网络获取各市场基金代码名称列表 (来源: 新浪 ETF/LOF/封闭式基金 + 上交所 ETF)"""
     new_list = {m: {} for m in g_market_list}
-    for ind in ('ETF', 'LOF'):
+
+    def _merge_sina(node):
+        for row in _fetch_sina_fund_list(node):
+            code = str(row['symbol']).strip()
+            code_market = code[:2].upper()
+            if code_market in g_market_list:
+                new_list[code_market].setdefault(code[2:], str(row['name']).strip())
+
+    # 新浪 ETF/LOF 为主来源
+    for node in ('etf_hq_fund', 'lof_hq_fund'):
         try:
-            df = ak.fund_etf_category_ths(symbol=ind)
+            _merge_sina(node)
         except Exception as e:
-            hku_error("获取同花顺 {} 列表失败! {}", ind, str(e))
-            continue
-        for _, row in df.iterrows():
-            code = str(row['基金代码']).strip()
-            if not code or code[0] not in ('1', '5'):
-                continue
-            code_market = MARKET.SZ if code[0] == '1' else MARKET.SH
-            new_list[code_market][code] = str(row['基金名称']).strip()
+            hku_error("获取新浪 {} 列表失败! {}", node, str(e))
 
     # 上交所 ETF 补充
     try:
-        df = ak.fund_etf_scale_sse()
-        for _, row in df.iterrows():
-            code = str(row['基金代码']).strip()
-            new_list[MARKET.SH].setdefault(code, str(row['基金简称']).strip())
+        headers = {
+            "Host": "query.sse.com.cn",
+            "Referer": "https://www.sse.com.cn/",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/88.0.4324.150 Safari/537.36",
+        }
+        params = {
+            "isPagination": "true",
+            "pageHelp.pageSize": "10000",
+            "pageHelp.pageNo": "1",
+            "pageHelp.beginPage": "1",
+            "pageHelp.cacheSize": "1",
+            "pageHelp.endPage": "1",
+            "sqlId": "COMMON_SSE_ZQPZ_ETFZL_XXPL_ETFGM_SEARCH_L",
+            "STAT_DATE": "",
+        }
+        r = requests.get("https://query.sse.com.cn/commonQuery.do", params=params,
+                         headers=headers, timeout=15)
+        r.raise_for_status()
+        for row in r.json().get("result") or []:
+            code = str(row["SEC_CODE"]).strip().zfill(6)
+            new_list[MARKET.SH].setdefault(code, str(row["SEC_NAME"]).strip())
     except Exception as e:
         hku_error("获取上交所 ETF 列表失败! {}", str(e))
 
     # 新浪封闭式基金补充 REIT
     try:
-        df = ak.fund_etf_category_sina('封闭式基金')
-        for _, row in df.iterrows():
-            code = str(row['代码']).strip()
-            code_market = code[:2].upper()
-            if code_market in g_market_list:
-                new_list[code_market].setdefault(code[2:], str(row['名称']).strip())
+        _merge_sina('close_fund')
     except Exception as e:
         hku_error("获取新浪封闭式基金列表失败! {}", str(e))
 
@@ -385,7 +523,7 @@ def _fetch_fund_code_name_list() -> dict:
 @hku_catch(ret=[], trace=True)
 def get_fund_code_name_list(market: str) -> list:
     """
-    获取基金代码名称列表 (来源: 同花顺 ETF/LOF + 上交所 ETF + 新浪封闭式基金)
+    获取基金代码名称列表 (来源: 新浪 ETF/LOF/封闭式基金 + 上交所 ETF)
     先尝试从网络获取并保存到本地缓存，网络异常时直接从本地缓存获取
     """
     # 保证一天只获取一次基金代码表，防止对数据源的频繁访问；
@@ -467,12 +605,44 @@ CN_HOLIDAY_MARKETS = ("SH", "SZ", "BJ", "SHF", "DCE", "CZC", "CFE", "GFE", "INE"
 @hku_catch(ret=[], trace=True)
 @timeout(60)
 def get_china_bond10_rate(start_date="19901219"):
-    """获取中国国债收益率10年"""
-    # akshare 1.20.41 将 bond_zh_us_rate 更名为 bond_zh_us_yield_em
-    ak_func = ak.bond_zh_us_yield_em if hasattr(ak, 'bond_zh_us_yield_em') else ak.bond_zh_us_rate
-    bond_zh_us_rate_df = ak_func(start_date)
-    df = bond_zh_us_rate_df[['中国国债收益率10年', '日期']].dropna()
-    return [(v[1].strftime('%Y%m%d'), int(v[0]*10000)) for v in df.values]
+    """获取中国国债收益率10年（东方财富数据中心）"""
+    url = "https://datacenter.eastmoney.com/api/data/get"
+    params = {
+        "type": "RPTA_WEB_TREASURYYIELD",
+        "sty": "ALL",
+        "st": "SOLAR_DATE",
+        "sr": "-1",
+        "token": "894050c76af8597a853f5b408b759f5d",
+        "ps": "500",
+    }
+    start_date = str(start_date).replace("-", "")
+    ret = []
+    rows = []
+    page = 1
+    total_pages = None
+    while total_pages is None or page <= total_pages:
+        params.update({"p": page, "pageNo": page, "pageNum": page})
+        r = requests.get(url, params=params, timeout=15)
+        r.raise_for_status()
+        result = r.json().get("result") or {}
+        data = result.get("data") or []
+        if total_pages is None:
+            total_pages = int(result.get("pages") or 0)
+        if not data:
+            break
+        # 数据按日期倒序分页，已覆盖到 start_date 即可停止
+        rows.extend(data)
+        last_date = str(data[-1].get("SOLAR_DATE") or "")
+        if last_date[:10].replace("-", "") <= start_date:
+            break
+        page += 1
+    for row in rows:
+        date = str(row.get("SOLAR_DATE") or "")[:10].replace("-", "")
+        rate = row.get("EMM00166466")  # 中国国债收益率10年
+        if date and date >= start_date and rate is not None:
+            ret.append((date, int(rate * 10000)))
+    ret.sort()  # 按日期升序返回
+    return ret
 
 
 def modifiy_code(code):

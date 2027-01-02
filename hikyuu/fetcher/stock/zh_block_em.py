@@ -8,7 +8,6 @@ import requests
 import math
 import time
 import random
-import akshare as ak
 import pandas as pd
 import re
 from functools import lru_cache
@@ -171,7 +170,6 @@ def fetch_paginated_data(url: str, base_params: dict, timeout: int = 15):
 
 def stock_board_concept_name_em() -> pd.DataFrame:
     """
-    from akshare
     东方财富网-行情中心-沪深京板块-概念板块-名称
     https://quote.eastmoney.com/center/boardlist.html#concept_board
     :return: 概念板块-名称
